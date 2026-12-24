@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+    <defs>
+      <linearGradient id="of_l2-dark" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stop-color="#313843"/>
+        <stop offset="48%" stop-color="#1B1F28"/>
+        <stop offset="100%" stop-color="#0D1016"/>
+      </linearGradient>
+      <linearGradient id="of_l2-red" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stop-color="#FF7250"/>
+        <stop offset="48%" stop-color="#F04436"/>
+        <stop offset="100%" stop-color="#D21D26"/>
+      </linearGradient>
+      <linearGradient id="of_l2-white" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF"/>
+        <stop offset="100%" stop-color="#EAEEF5"/>
+      </linearGradient>
+      <filter id="of_l2-shadow" x="-30%" y="-30%" width="160%" height="175%">
+        <feDropShadow dx="0" dy="22" stdDeviation="24" flood-color="#0B1020" flood-opacity=".24"/>
+      </filter>
+      <filter id="of_l2-barShadow" x="-20%" y="-30%" width="140%" height="170%">
+        <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity=".32"/>
+      </filter>
+    </defs>
+    
+      <path d="M268,182 L808,166 C838,165 856,188 848,216 L732,812 C725,838 704,852 676,850 L206,826 C178,824 164,802 170,776 L242,210 C245,192 254,182 268,182 Z" fill="url(#of_l2-dark)" stroke-linejoin="round"/>
+      <path d="M268,182 L808,166 C838,165 856,188 848,216 L732,812 C725,838 704,852 676,850 L206,826 C178,824 164,802 170,776 L242,210 C245,192 254,182 268,182 Z" fill="none" stroke="#FFFFFF" stroke-opacity=".22" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M268,182 L808,166" stroke="#FFFFFF" stroke-opacity=".38" stroke-width="4" stroke-linecap="round"/>
+    <path d="M244,452 L382,566 L244,680" fill="none" stroke="url(#of_l2-white)" stroke-width="58" stroke-linejoin="miter" stroke-miterlimit="6" stroke-linecap="butt"/><path d="M780,452 L642,566 L780,680" fill="none" stroke="url(#of_l2-red)" stroke-width="58" stroke-linejoin="miter" stroke-miterlimit="6" stroke-linecap="butt"/><g filter="url(#of_l2-barShadow)"><path d="M220,308 L808,278 L814,348 L226,378 Z" fill="url(#of_l2-red)"/><path d="M224,313 L806,283" stroke="#FFFFFF" stroke-opacity=".34" stroke-width="4"/></g></svg>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="festival.css">
+<style>
+  html, body { background: #F7F9FC; }
+  .wrap { width: 1180px; padding: 18px 20px 16px; background: #F7F9FC; }
+  .grid { display: grid; grid-template-columns: repeat(3, 372px); gap: 22px; }
+</style>
+</head>
+<body class="theme-light">
+<div class="wrap"><div class="grid" id="gif-grid"></div></div>
+<script src="festival.js"></script>
+<script>
+const cards = [
+  { theme:'xmas', card:{ hLogo:'lal', aLogo:'bos', home:'湖人', away:'凯尔特人', hRec:'西部第4 · 20胜8负', aRec:'东部第2 · 23胜5负', score:'118 : 112', started:true, live:true, status:'第4节 · 05:18', wp:{title:'实时胜率参考 · ESPN', hp:64.5, hpText:'64.5'}, seed:11 } },
+  { theme:'spring', card:{ hLogo:'gs', aLogo:'den', home:'勇士', away:'掘金', hRec:'西部第6 · 18胜11负', aRec:'西部第3 · 22胜7负', score:'102 : 99', started:true, live:true, status:'第3节 · 08:41', wp:{title:'实时胜率参考 · ESPN', hp:53.8, hpText:'53.8'}, seed:21 } },
+  { theme:'ny', card:{ hLogo:'lal', aLogo:'gs', home:'湖人', away:'勇士', hRec:'西部第4 · 20胜8负', aRec:'西部第6 · 18胜11负', score:'09:00', started:false, live:false, status:'未开始', wp:{title:'赛前模型预测 · ESPN', hp:52.4, hpText:'52.4'}, seed:32 } },
+];
+document.getElementById('gif-grid').innerHTML = cards.map(c =>
+  `<div class="stage theme-light">${groupHeaderHtml(c.theme)}${cardHtml(c.card, c.theme, 'std', false)}</div>`
+).join('');
+window.drawAll(Number(new URLSearchParams(location.search).get('t') || 0));
+</script>
+</body>
+</html>

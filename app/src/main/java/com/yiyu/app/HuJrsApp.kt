@@ -1,0 +1,45 @@
+package com.yiyu.app
+
+import android.app.Application
+import android.content.Context
+import android.os.Build
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.Uri
+import coil3.gif.AnimatedImageDecoder
+import coil3.gif.GifDecoder
+import coil3.memory.MemoryCache
+import com.yiyu.app.data.AppRepository
+import com.yiyu.app.data.HttpStringMapper
+import com.yiyu.app.data.OkHttpImageFetcher
+import com.yiyu.app.data.auth.CookieStore
+import com.yiyu.app.data.auth.LocalCookieStore
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+class HuJrsApp : Application(), SingletonImageLoader.Factory {
+
+    val cookieStore: CookieStore by lazy { LocalCookieStore(this) }
+    val repository: AppRepository by lazy { AppRepository(this, cookieStore) }
+
+    override fun newImageLoader(context: Context): ImageLoader {
+        val httpCache = okhttp3.Cache(File(context.cacheDir, "image_http_cache"), 64L * 1024L * 1024L)
+        val imageClient = okhttp3.OkHttpClient.Builder()
+            .cache(httpCache)
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .build()
+        return ImageLoader.Builder(context)
+            .memoryCache(MemoryCache.Builder().maxSizePercent(context, 0.25).build())
+            .components {
+                add(HttpStringMapper(), String::class)
+                add(OkHttpImageFetcher.Factory(imageClient), Uri::class)
+                if (Build.VERSION.SDK_INT >= 28) {
+                    add(AnimatedImageDecoder.Factory())
+                } else {
+                    add(GifDecoder.Factory())
+                }
+            }
+            .build()
+    }
+}

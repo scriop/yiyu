@@ -1,0 +1,63 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<link rel="stylesheet" href="festival.css"><style>
+  html, body { background: #E9EDF4; }
+  .sheet { width: 1262px; padding: 26px 28px 24px; }
+  .sheet h1 { font-size: 26px; line-height: 34px; font-weight: 800; color: #10141F; }
+  .sheet .sub { font-size: 13px; line-height: 20px; color: #5A6069; margin-top: 6px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 386px); gap: 22px; margin-bottom: 18px; }
+  .row-tag { font-size: 13px; font-weight: 700; color: #4B5566; margin: 0 2px 10px; }
+  .note-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 2px; }
+  .note-pill { background: #FFFFFF; border-radius: 999px; padding: 6px 12px; font-size: 12px; color: #4B5566; font-weight: 600; }
+</style></head><body>
+<div class="sheet"><h1>三大主节日（标准版）· 春节改烟花、元旦换新小元素</h1><div class="sub">统一为标准浓度：春节改为卡片上周期绽放的红金烟花 + 福字章；元旦改为金蓝派对帽 + 顶部撒花纸屑带 + 彩色纸屑飘落；圣诞保持队徽圣诞帽 + 顶部积雪 + 飘雪。烟花与彩屑为轻透明细线层，文字始终清晰。</div>
+<div class="row-tag">浅色模式 · 直播中（实时胜率）与 未开赛（赛前模型预测）</div><div class="grid" id="light-grid"></div>
+<div class="row-tag">深色模式 · 紧凑完赛卡与 直播/赛前变体</div><div class="grid" id="dark-grid" style="margin-bottom:14px"></div>
+<div class="note-bar"><span class="note-pill">圣诞大战：圣诞帽 + 顶部积雪 + 飘雪</span><span class="note-pill">新春贺岁：红金烟花绽放 + 福字章 + 烟花签</span><span class="note-pill">元旦快乐：金蓝派对帽 + 撒花顶边 + 彩纸屑飘落</span></div>
+</div>
+<script src="festival-v2.js"></script>
+<script>
+const lightData = [
+  { theme: 'xmas', cards: [
+    { hLogo:'lal', aLogo:'bos', home:'湖人', away:'凯尔特人', hRec:'西部第4 · 20胜8负', aRec:'东部第2 · 23胜5负', score:'118 : 112', started:true, live:true, status:'第4节 · 05:18', wp:{title:'实时胜率参考 · ESPN', hp:64.5, hpText:'64.5'}, seed:11 },
+    { hLogo:'gs', aLogo:'dal', home:'勇士', away:'独行侠', hRec:'西部第6 · 18胜11负', aRec:'西部第5 · 19胜10负', score:'09:30', started:false, live:false, status:'未开始', wp:{title:'赛前模型预测 · ESPN', hp:48.6, hpText:'48.6'}, seed:12 },
+  ]},
+  { theme: 'spring', cards: [
+    { hLogo:'gs', aLogo:'den', home:'勇士', away:'掘金', hRec:'西部第6 · 18胜11负', aRec:'西部第3 · 22胜7负', score:'102 : 99', started:true, live:true, status:'第3节 · 08:41', wp:{title:'实时胜率参考 · ESPN', hp:53.8, hpText:'53.8'}, seed:21 },
+    { hLogo:'lal', aLogo:'ny', home:'湖人', away:'尼克斯', hRec:'西部第4 · 20胜8负', aRec:'东部第3 · 21胜9负', score:'11:00', started:false, live:false, status:'未开始', wp:{title:'赛前模型预测 · ESPN', hp:58, hpText:'58'}, seed:22 },
+  ]},
+  { theme: 'ny', cards: [
+    { hLogo:'okc', aLogo:'phx', home:'雷霆', away:'太阳', hRec:'西部第1 · 26胜3负', aRec:'西部第7 · 17胜12负', score:'121 : 108', started:true, live:false, status:'11:30 · 已结束', homeWin:true, wp:null, seed:31 },
+    { hLogo:'lal', aLogo:'gs', home:'湖人', away:'勇士', hRec:'西部第4 · 20胜8负', aRec:'西部第6 · 18胜11负', score:'09:00', started:false, live:false, status:'未开始', wp:{title:'赛前模型预测 · ESPN', hp:52.4, hpText:'52.4'}, seed:32 },
+  ]},
+];
+const darkData = [
+  { theme: 'xmas', cards: [
+    { hLogo:'mil', aLogo:'phi', home:'雄鹿', away:'76人', hRec:'东部第5 · 17胜13负', aRec:'东部第8 · 15胜15负', score:'114 : 117', started:true, live:false, status:'09:00 · 已结束', awayWin:true, wp:null, seed:41 },
+    { hLogo:'den', aLogo:'phx', home:'掘金', away:'太阳', hRec:'西部第3 · 22胜7负', aRec:'西部第7 · 17胜12负', score:'06:00', started:false, live:false, status:'未开始', wp:{title:'赛前模型预测 · ESPN', hp:51.4, hpText:'51.4'}, seed:42 },
+  ]},
+  { theme: 'spring', cards: [
+    { hLogo:'bos', aLogo:'phi', home:'凯尔特人', away:'76人', hRec:'东部第2 · 23胜5负', aRec:'东部第8 · 15胜15负', score:'118 : 110', started:true, live:false, status:'09:30 · 已结束', homeWin:true, wp:null, seed:51 },
+    { hLogo:'ny', aLogo:'mil', home:'尼克斯', away:'雄鹿', hRec:'东部第3 · 21胜9负', aRec:'东部第5 · 17胜13负', score:'88 : 91', started:true, live:true, status:'第4节 · 02:36', wp:{title:'实时胜率参考 · ESPN', hp:38.5, hpText:'38.5'}, seed:52 },
+  ]},
+  { theme: 'ny', cards: [
+    { hLogo:'gs', aLogo:'lal', home:'勇士', away:'湖人', hRec:'西部第6 · 18胜11负', aRec:'西部第4 · 20胜8负', score:'105 : 108', started:true, live:true, status:'第4节 · 01:12', wp:{title:'实时胜率参考 · ESPN', hp:41, hpText:'41'}, seed:61 },
+    { hLogo:'okc', aLogo:'den', home:'雷霆', away:'掘金', hRec:'西部第1 · 26胜3负', aRec:'西部第3 · 22胜7负', score:'08:30', started:false, live:false, status:'未开始', wp:{title:'赛前模型预测 · ESPN', hp:57.5, hpText:'57.5'}, seed:62 },
+  ]},
+];
+
+function renderGridV2(data, dark, mountId) {
+  const el = document.getElementById(mountId);
+  el.innerHTML = data.map(col => `
+    <div class="stage ${dark ? 'theme-dark' : 'theme-light'}">
+      ${groupHeaderV2(col.theme, col.lg)}
+      ${col.cards.map(c => cardHtmlV2(c, col.theme, dark)).join('')}
+    </div>`).join('');
+}
+renderGridV2(lightData, false, 'light-grid');
+renderGridV2(darkData, true, 'dark-grid');
+const params = new URLSearchParams(location.search);
+const fixedT = params.get('t');
+if (fixedT !== null) { window.drawAll(Number(fixedT)); }
+else { const loop = (t) => { window.drawAll(t); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+</script>
+</body></html>

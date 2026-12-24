@@ -1,0 +1,277 @@
+package com.yiyu.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.Role
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yiyu.app.data.MatchFilterLogic
+import com.yiyu.app.data.TeamFilterOption
+import com.yiyu.app.ui.components.AppIcon
+import com.yiyu.app.ui.components.AppIcons
+import com.yiyu.app.ui.components.MatchTeamBadge
+import com.yiyu.app.ui.components.SubPageScaffold
+import com.yiyu.app.ui.components.pressScaleFeedback
+import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
+import com.yiyu.app.ui.liquidglass.solidGlassButton
+import com.yiyu.app.ui.liquidglass.tintedGlassButton
+import com.yiyu.app.ui.liquidglass.LiquidTheme
+import com.yiyu.app.ui.liquidglass.glassCapsule
+import com.yiyu.app.ui.liquidglass.glassCard
+import com.yiyu.app.ui.state.TeamFilterViewModel
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TeamFilterScreen(
+    vm: TeamFilterViewModel,
+    onBack: () -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val matches by vm.matches.collectAsStateWithLifecycle()
+    val loading by vm.loading.collectAsStateWithLifecycle()
+    var query by remember { mutableStateOf("") }
+
+    val groups = remember(matches) { MatchFilterLogic.buildTeamFilterGroups(matches) }
+    val selected = settings.matchTeamFilter
+    val filteredGroups = remember(groups, query) {
+        val q = query.trim()
+        if (q.isEmpty()) groups
+        else groups.map { g -> g.copy(teams = g.teams.filter { it.teamName.contains(q, ignoreCase = true) }) }
+            .filter { it.teams.isNotEmpty() }
+    }
+
+    SubPageScaffold(
+        title = "筛选球队",
+        onBack = onBack,
+        bottomBar = { _ ->
+            Box(
+                modifier = Modifier
+                    .pressScaleFeedback(targetScale = 0.90f, enabled = !settings.motionReduced)
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .glassCapsule(backdrop = null)
+                    .clickable(role = Role.Button, onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(
+                    text = if (selected.isEmpty()) "显示全部赛程" else "完成 · 已选 ${selected.size} 支球队",
+                    style = TextStyle(
+                        color = colors.accent,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        lineHeight = 21.sp,
+                        letterSpacing = 0.sp,
+                        lineHeightStyle = LiquidLineHeightStyle,
+                    ),
+                )
+            }
+        },
+    ) { pad ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = pad,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item(key = "tf_search", contentType = "search") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .glassCapsule(backdrop = null)
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AppIcon(pathData = AppIcons.Search, tint = colors.text3, size = 18.dp, strokeWidth = 2f)
+                    Spacer(Modifier.size(8.dp))
+                    BasicTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        textStyle = TextStyle(
+                            color = colors.text1,
+                            fontSize = 15.sp,
+                            lineHeight = 20.sp,
+                            letterSpacing = 0.sp,
+                            lineHeightStyle = LiquidLineHeightStyle,
+                        ),
+                        decorationBox = { inner ->
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                if (query.isEmpty()) {
+                                    BasicText(
+                                        "搜索球队名称，如：勇士 / 湖人",
+                                        style = TextStyle(color = colors.text3, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                    )
+                                }
+                                inner()
+                            }
+                        },
+                    )
+                    if (query.isNotEmpty()) {
+                        BasicText(
+                            "清除",
+                            style = TextStyle(color = colors.accent, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                            modifier = Modifier.clickable(role = Role.Button) { query = "" }.padding(start = 8.dp),
+                        )
+                    }
+                }
+            }
+
+            item(key = "tf_summary", contentType = "summary") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BasicText(
+                        text = if (selected.isEmpty()) "未选择球队时显示全部赛程" else "已选 ${selected.size} 支球队，仅显示相关场次",
+                        style = TextStyle(color = colors.text2, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        maxLines = 1,
+                    )
+                    if (selected.isNotEmpty()) {
+                        BasicText(
+                            "重置",
+                            style = TextStyle(color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(role = Role.Button) { vm.setSelected(emptySet()) }
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+            }
+
+            when {
+                loading && groups.isEmpty() -> {
+                    item(key = "tf_loading", contentType = "loading") {
+                        Box(Modifier.fillMaxWidth().glassCard(20.dp).padding(28.dp), contentAlignment = Alignment.Center) {
+                            BasicText("正在加载球队列表…", style = TextStyle(color = colors.text2, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
+                        }
+                    }
+                }
+                filteredGroups.isEmpty() -> {
+                    item(key = "tf_empty", contentType = "empty") {
+                        Box(Modifier.fillMaxWidth().glassCard(20.dp).padding(26.dp), contentAlignment = Alignment.Center) {
+                            BasicText(
+                                if (groups.isEmpty()) "暂未获取到可筛选的球队，请稍后重试" else "没有找到「${query.trim()}」相关球队",
+                                style = TextStyle(color = colors.text3, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                            )
+                        }
+                    }
+                }
+                else -> {
+                    for (g in filteredGroups) {
+                        item(key = "tf_cap_${g.label}", contentType = "cap") {
+                            GroupCaption("${g.label}（${g.teams.size}）")
+                        }
+                        item(key = "tf_card_${g.label}", contentType = "team_group") {
+                            val chosenInGroup = g.teams.count { it.key in selected }
+                            Column(
+                                modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(12.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, bottom = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    BasicText(
+                                        text = if (chosenInGroup > 0) "已选 $chosenInGroup / ${g.teams.size}" else "共 ${g.teams.size} 支球队",
+                                        style = TextStyle(color = colors.text3, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                    )
+                                    BasicText(
+                                        text = "全选本组",
+                                        style = TextStyle(color = colors.accent, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable(role = Role.Button) {
+                                                vm.setSelected(selected + g.teams.map { it.key }.toSet())
+                                            }
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    for (opt in g.teams) {
+                                        TeamFilterChip(
+                                            opt = opt,
+                                            selected = opt.key in selected,
+                                            onClick = { vm.toggle(opt.key) },
+                                            motionReduced = settings.motionReduced,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TeamFilterChip(opt: TeamFilterOption, selected: Boolean, onClick: () -> Unit, motionReduced: Boolean = false) {
+    val colors = LiquidTheme.colors
+    Row(
+        modifier = Modifier
+            .pressScaleFeedback(targetScale = 0.90f, enabled = !motionReduced)
+            .then(
+                if (selected) Modifier.tintedGlassButton(RoundedCornerShape(17.dp))
+                else Modifier.solidGlassButton(RoundedCornerShape(17.dp), fillColor = colors.innerFill),
+            )
+            .clickable(role = Role.Checkbox, onClick = onClick)
+            .height(34.dp)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        MatchTeamBadge(logoUrl = opt.logoUrl, teamName = opt.teamName, size = 20.dp)
+        BasicText(
+            text = opt.teamName,
+            style = TextStyle(
+                color = if (selected) colors.accent else colors.text1,
+                fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                lineHeight = 18.sp,
+                letterSpacing = 0.sp,
+                lineHeightStyle = LiquidLineHeightStyle,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (selected) {
+            AppIcon(pathData = AppIcons.Check, tint = colors.accent, size = 13.dp, strokeWidth = 2.2f)
+        }
+    }
+}

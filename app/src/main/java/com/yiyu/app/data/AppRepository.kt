@@ -1,0 +1,890 @@
+package com.yiyu.app.data
+
+import android.content.Context
+import com.yiyu.app.data.auth.CookieStore
+import com.yiyu.app.data.auth.LocalCookieStore
+import com.yiyu.app.data.parser.EspnParser
+import com.yiyu.app.data.parser.HupuFeedParser
+import com.yiyu.app.data.parser.HupuHtml
+import com.yiyu.app.data.parser.HupuLiveParser
+import com.yiyu.app.data.parser.HupuScheduleParser
+import com.yiyu.app.data.parser.HupuThreadParser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+
+data class HomeChannel(val id: String, val label: String)
+
+data class MatchEspnOverlay(
+    val eventId: String,
+    val leaguePath: String,
+    val preGameProb: PregameProb? = null,
+    val liveHomePct: Double? = null,
+    val homeLogo: String? = null,
+    val awayLogo: String? = null,
+)
+
+data class EspnScoreboardEnrichment(
+    val enrichedMatches: Map<String, MatchItem>,
+    val baseOverlays: Map<String, MatchEspnOverlay>,
+)
+
+enum class MatchSportFilter(val label: String) {
+    ALL("全部"), BASKET("篮球"), FOOTBALL("足球"), ESPORT("电竞")
+}
+
+class AppRepository(
+    context: Context,
+    private val cookieStore: CookieStore = LocalCookieStore(context),
+) {
+    private val appContext = context.applicationContext
+    val settingsStore = SettingsStore(appContext)
+    private val diskCache = DiskCache(java.io.File(appContext.cacheDir, "hujrs_disk_cache_v2"))
+    private val memoryCache = ConcurrentHashMap<String, Any>()
+    private val hupuMutex = Mutex()
+    private var lastHupuAt = 0L
+    private val espnMutex = Mutex()
+    private var lastEspnAt = 0L
+    private val playerDictMutex = Mutex()
+    val playerNameDictionary = PlayerNameDictionary(DiskCache(java.io.File(appContext.cacheDir, "player_cn_dict_cache")))
+
+    private val client: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
+        .build()
+
+    companion object {
+        const val DESKTOP_UA =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        const val MOBILE_UA =
+            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+
+        val HOME_CHANNELS = listOf(
+            HomeChannel("recommend", "推荐"),
+            HomeChannel("hot", "热帖"),
+            HomeChannel("gambia", "步行街"),
+            HomeChannel("basketball", "篮球"),
+            HomeChannel("esport", "电竞"),
+            HomeChannel("digital", "数码"),
+        )
+
+        const val ESPN_UA = "okhttp/4.12.0"
+
+        private val ALLOWED_HOST_SUFFIXES = listOf(".hupu.com", ".hoopchina.com.cn", ".espn.com", ".espncdn.com")
+        private val ALLOWED_EXACT_HOSTS = setOf("hupu.com", "hoopchina.com.cn", "espn.com")
+        private val SCHEDULE_BUSINESS_IDS = setOf("nba", "epl", "cba", "lol", "lpl")
+        private val ESPN_LEAGUES = setOf("basketball/nba", "soccer/eng.1")
+        val ALLOWED_ATHLETE_SORTS = setOf(
+            "offensive.avgPoints",
+            "general.avgRebounds",
+            "offensive.avgAssists",
+            "defensive.avgSteals",
+            "defensive.avgBlocks",
+        )
+    }
+
+    private fun isAllowedUrl(url: String): Boolean {
+        val lower = url.lowercase()
+        if (!lower.startsWith("https://")) return false
+        val host = runCatching { url.toHttpUrlOrNull()?.host }.getOrNull() ?: return false
+        return host in ALLOWED_EXACT_HOSTS || ALLOWED_HOST_SUFFIXES.any { host.endsWith(it) }
+    }
+
+    private suspend fun httpGet(
+        url: String,
+        ua: String = DESKTOP_UA,
+        referer: String? = null,
+        isHupu: Boolean = true,
+        connectTimeoutSec: Long = 12,
+        readTimeoutSec: Long = 15,
+        accept: String? = null,
+    ): String? = withContext(Dispatchers.IO) {
+        if (!isAllowedUrl(url)) return@withContext null
+        val reqBuilder = Request.Builder()
+            .url(url)
+            .header("User-Agent", ua)
+            .header("Accept-Language", "zh-CN,zh;q=0.9")
+        if (referer != null) reqBuilder.header("Referer", referer)
+        if (accept != null) reqBuilder.header("Accept", accept)
+        val host = url.toHttpUrlOrNull()?.host ?: return@withContext null
+        cookieStore.cookieHeaderFor(host)?.let { reqBuilder.header("Cookie", it) }
+
+        val mutex = if (isHupu) hupuMutex else espnMutex
+        val gapMs = if (isHupu) 120L else 180L
+
+        val callClient = if (connectTimeoutSec != 12L || readTimeoutSec != 15L) {
+            client.newBuilder()
+                .connectTimeout(connectTimeoutSec, TimeUnit.SECONDS)
+                .readTimeout(readTimeoutSec, TimeUnit.SECONDS)
+                .build()
+        } else client
+
+        for (attempt in 0..1) {
+            mutex.withLock {
+                val now = System.currentTimeMillis()
+                val last = if (isHupu) lastHupuAt else lastEspnAt
+                val wait = gapMs - (now - last)
+                if (wait > 0) kotlinx.coroutines.delay(wait)
+                if (isHupu) lastHupuAt = System.currentTimeMillis() else lastEspnAt = System.currentTimeMillis()
+            }
+
+            try {
+                val outcome = callClient.newCall(reqBuilder.build()).execute().use { resp ->
+                    val code = resp.code
+                    val bodyText = if (resp.isSuccessful) resp.body?.string() else null
+                    Triple(code, resp.isSuccessful, bodyText)
+                }
+                if (outcome.second) return@withContext outcome.third
+                if (!isHupu && (outcome.first == 403 || outcome.first == 429) && attempt == 0) {
+                    kotlinx.coroutines.delay(600L)
+                    continue
+                }
+                return@withContext null
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                if (attempt == 0) {
+                    kotlinx.coroutines.delay(300L)
+                    continue
+                }
+            }
+        }
+        return@withContext null
+    }
+
+    private fun cachedFeed(key: String, maxAgeMs: Long): List<FeedItem>? {
+        (memoryCache[key] as? Pair<Long, List<FeedItem>>)?.let { (ts, list) ->
+            if (System.currentTimeMillis() - ts < maxAgeMs) return list
+        }
+        val raw = diskCache.read(key, maxAgeMs) ?: return null
+        return parseFeedCache(raw)?.also { memoryCache[key] = System.currentTimeMillis() to it }
+    }
+
+    private fun parseFeedCache(raw: String): List<FeedItem>? = runCatching {
+        val arr = org.json.JSONArray(raw)
+        (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            FeedItem(
+                tid = o.optString("tid"),
+                title = o.optString("title"),
+                excerpt = if (o.isNull("excerpt")) null else o.optString("excerpt"),
+                coverUrl = if (o.isNull("cover")) null else o.optString("cover"),
+                lights = o.optInt("lights"),
+                replies = o.optInt("replies"),
+                boardName = o.optString("board"),
+                authorName = if (o.isNull("author")) null else o.optString("author"),
+                avatarUrl = if (o.isNull("avatar")) null else o.optString("avatar"),
+                tag = if (o.isNull("tag")) null else o.optString("tag"),
+            )
+        }
+    }.getOrNull()
+
+    private fun writeFeedCache(key: String, items: List<FeedItem>) {
+        memoryCache[key] = System.currentTimeMillis() to items
+        val arr = org.json.JSONArray()
+        for (it in items.take(80)) {
+            arr.put(
+                org.json.JSONObject()
+                    .put("tid", it.tid).put("title", it.title)
+                    .put("excerpt", it.excerpt ?: org.json.JSONObject.NULL)
+                    .put("cover", it.coverUrl ?: org.json.JSONObject.NULL)
+                    .put("lights", it.lights).put("replies", it.replies)
+                    .put("board", it.boardName)
+                    .put("author", it.authorName ?: org.json.JSONObject.NULL)
+                    .put("avatar", it.avatarUrl ?: org.json.JSONObject.NULL)
+                    .put("tag", it.tag ?: org.json.JSONObject.NULL)
+            )
+        }
+        diskCache.write(key, arr.toString())
+    }
+
+    suspend fun cachedHomeFeed(channelId: String): List<FeedItem>? = withContext(Dispatchers.IO) {
+        cachedFeed("feed_$channelId", 3 * 60_000L) ?: run {
+            val raw = diskCache.readAnyAge("feed_$channelId") ?: return@run null
+            parseFeedCache(raw)
+        }
+    }
+
+    suspend fun fetchHomeFeed(channelId: String): Result<List<FeedItem>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val items: List<FeedItem> = when (channelId) {
+                "hot" -> {
+                    val json = httpGet(
+                        "https://m.hupu.com/api/v2/bbs/walkingStreet/threads?page=1&cursor=",
+                        ua = MOBILE_UA,
+                        referer = "https://m.hupu.com/gambia",
+                    ) ?: error("网络请求失败")
+                    HupuFeedParser.parseWalkingStreet(json).items
+                }
+                else -> {
+                    val path = when (channelId) {
+                        "recommend" -> "/"
+                        "gambia" -> "/all-gambia"
+                        "basketball" -> "/all-nba"
+                        "esport" -> "/all-lol"
+                        "digital" -> "/all-digital"
+                        else -> "/"
+                    }
+                    val html = httpGet(
+                        "https://bbs.hupu.com$path",
+                        referer = "https://bbs.hupu.com/",
+                    ) ?: error("网络请求失败")
+                    val parsed = HupuFeedParser.parseBoardThreads(html)
+                    if (parsed.isEmpty()) error("暂无帖子数据") else parsed
+                }
+            }
+            if (items.isEmpty()) error("暂无帖子数据")
+            writeFeedCache("feed_$channelId", items)
+            items
+        }
+    }
+
+    suspend fun loadTopicFeed(url: String): Result<List<FeedItem>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val safePath = when {
+                url.startsWith("https://bbs.hupu.com/") -> url.removePrefix("https://bbs.hupu.com")
+                url.startsWith("/") -> url
+                else -> error("非法板块地址")
+            }
+            val cacheKey = "topic_${safePath.hashCode()}"
+            val html = httpGet("https://bbs.hupu.com$safePath", referer = "https://bbs.hupu.com/")
+                ?: run {
+                    val stale = diskCache.readAnyAge(cacheKey)
+                    return@runCatching stale?.let { HupuFeedParser.parseTopicThreads(it).second }
+                        ?: error("网络请求失败")
+                }
+            diskCache.write(cacheKey, html)
+            HupuFeedParser.parseTopicThreads(html).second
+        }
+    }
+
+    suspend fun loadCategories(forceRefresh: Boolean = false): List<BoardCategory> = withContext(Dispatchers.IO) {
+        val key = "categories_v1"
+        if (!forceRefresh) {
+            diskCache.read(key, 30 * 60_000L)?.let { HupuFeedParser.parseCategories(it).takeIf { c -> c.isNotEmpty() }?.let { return@withContext it } }
+        }
+        val html = httpGet("https://bbs.hupu.com/all-gambia", referer = "https://bbs.hupu.com/")
+        if (html != null) {
+            val cats = HupuFeedParser.parseCategories(html)
+            if (cats.isNotEmpty()) {
+                diskCache.write(key, html)
+                return@withContext cats
+            }
+        }
+        diskCache.readAnyAge(key)?.let { HupuFeedParser.parseCategories(it) } ?: emptyList()
+    }
+
+    suspend fun loadThreadDetail(tid: String, forceRefresh: Boolean = false): Result<ThreadDetail> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanTid = tid.filter { it.isDigit() }
+            if (cleanTid.isEmpty()) error("无效帖子 ID")
+            val key = "thread_$cleanTid"
+            if (!forceRefresh) {
+                diskCache.read(key, 5 * 60_000L)?.let { cachedHtml ->
+                    HupuThreadParser.parseThreadDetail(cachedHtml)?.let { return@runCatching it }
+                }
+            }
+            val html = httpGet("https://bbs.hupu.com/$cleanTid.html", referer = "https://bbs.hupu.com/")
+            if (html != null) {
+                val parsed = HupuThreadParser.parseThreadDetail(html)
+                if (parsed != null) {
+                    diskCache.write(key, html)
+                    return@runCatching parsed
+                }
+            }
+            diskCache.readAnyAge(key)?.let { HupuThreadParser.parseThreadDetail(it) }
+                ?: error("帖子加载失败，请稍后重试")
+        }
+    }
+
+    suspend fun searchThreads(query: String): Result<List<FeedItem>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val q = query.trim()
+            if (q.isEmpty()) return@runCatching emptyList()
+            val enc = URLEncoder.encode(q, "UTF-8")
+            val html = httpGet(
+                "https://bbs.hupu.com/search?sortby=general&page=1&q=$enc",
+                referer = "https://bbs.hupu.com/",
+            ) ?: error("搜索请求失败")
+            HupuFeedParser.parseSearch(html)
+        }
+    }
+
+    private suspend fun loadScheduleRaw(businessId: String, forceRefresh: Boolean): String? {
+        val key = "sched_$businessId"
+        if (!forceRefresh) {
+            diskCache.read(key, 120_000L)?.let { return it }
+        }
+        if (businessId !in SCHEDULE_BUSINESS_IDS) return null
+        val url = "https://match-api.hupu.com/1/8.2.10/matchallapi/bff/standard/getScheduleListByTagForH5" +
+            "?businessType=common&datasource=navigation&businessId=$businessId"
+        val raw = httpGet(url, referer = "https://bbs.hupu.com/")
+        if (raw != null && raw.trimStart().startsWith("{")) {
+            diskCache.write(key, raw)
+            return raw
+        }
+        return diskCache.readAnyAge(key)
+    }
+
+    suspend fun loadAllMatches(forceRefresh: Boolean = false): Result<List<MatchItem>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val ids = listOf("nba", "epl", "cba", "lol")
+            val raws = ids.map { id -> async { loadScheduleRaw(id, forceRefresh) } }.map { it.await() }
+            val all = ArrayList<MatchItem>()
+            for (r in raws) {
+                if (r.isNullOrBlank()) continue
+                for ((_, list) in HupuScheduleParser.parseScheduleDays(r)) {
+                    all.addAll(list)
+                }
+            }
+            val distinct = all.distinctBy { it.matchId }.sortedBy { it.startTimeMs }
+            if (distinct.isEmpty()) error("赛程加载失败") else distinct
+        }
+    }
+
+    private fun epochToEtDateString(ms: Long): String {
+        val sdf = SimpleDateFormat("yyyyMMdd", Locale.US)
+        sdf.timeZone = TimeZone.getTimeZone("America/New_York")
+        return sdf.format(Date(ms))
+    }
+
+    suspend fun loadNbaStandingsMap(): Map<String, EspnTeamStanding> = withContext(Dispatchers.IO) {
+        val key = "nba_standings_v1"
+        diskCache.read(key, 6 * 3600_000L)?.let { cached ->
+            EspnParser.parseStandings(cached).takeIf { it.isNotEmpty() }?.let { return@withContext it }
+        }
+        val raw = httpGet(
+            "https://site.web.api.espn.com/apis/v2/sports/basketball/nba/standings",
+            ua = ESPN_UA,
+            isHupu = false,
+        ) ?: httpGet(
+            "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/standings",
+            ua = ESPN_UA,
+            isHupu = false,
+        )
+        if (raw != null) {
+            val parsed = EspnParser.parseStandings(raw)
+            if (parsed.isNotEmpty()) {
+                diskCache.write(key, raw)
+                return@withContext parsed
+            }
+        }
+        diskCache.readAnyAge(key)?.let { EspnParser.parseStandings(it) } ?: emptyMap()
+    }
+
+    suspend fun loadEspnScoreboardForNba(
+        hupuNbaMatches: List<MatchItem>,
+        forceRefresh: Boolean = false,
+    ): EspnScoreboardEnrichment = withContext(Dispatchers.IO) {
+        val nbaOnly = hupuNbaMatches.filter { MatchFilterLogic.isNbaMatch(it) }
+        if (nbaOnly.isEmpty()) return@withContext EspnScoreboardEnrichment(emptyMap(), emptyMap())
+
+        val standingsDeferred = async { runCatching { loadNbaStandingsMap() }.getOrDefault(emptyMap()) }
+        val etDates = nbaOnly.map { epochToEtDateString(it.startTimeMs) }.distinct().take(4)
+
+        val boardLists = etDates.chunked(3).flatMap { batch ->
+            batch.map { d ->
+                async { runCatching { fetchNbaScoreboardByEtDate(d, forceRefresh) }.getOrDefault(emptyList()) }
+            }.map { it.await() }
+        }
+        val allEspn = boardLists.flatten().distinctBy { it.eventId }
+        if (allEspn.isEmpty()) return@withContext EspnScoreboardEnrichment(emptyMap(), emptyMap())
+
+        val standings = standingsDeferred.await()
+        val enriched = LinkedHashMap<String, MatchItem>()
+        val overlays = LinkedHashMap<String, MatchEspnOverlay>()
+        for (m in nbaOnly) {
+            val ev = MatchMatcher.matchOne(m, allEspn) ?: continue
+            enriched[m.matchId] = EspnMatchMapping.applyEspnToMatch(m, ev, standings)
+            overlays[m.matchId] = MatchEspnOverlay(
+                eventId = ev.eventId,
+                leaguePath = "basketball/nba",
+                homeLogo = ev.homeLogo ?: m.home.logoUrl,
+                awayLogo = ev.awayLogo ?: m.away.logoUrl,
+            )
+        }
+        return@withContext EspnScoreboardEnrichment(enriched, overlays)
+    }
+
+    private suspend fun fetchNbaScoreboardByEtDate(dateStr: String, forceRefresh: Boolean): List<EspnEvent> {
+        val cacheKey = "espn_sb_v3_basketball/nba_$dateStr"
+        val cached = if (!forceRefresh) diskCache.read(cacheKey, 45_000L) else null
+        if (cached != null) {
+            val parsed = EspnParser.parseScoreboard(cached, "basketball/nba")
+            if (parsed.isNotEmpty()) return parsed
+        }
+        val url = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=$dateStr"
+        val raw = httpGet(
+            url,
+            ua = ESPN_UA,
+            isHupu = false,
+            connectTimeoutSec = 12,
+            readTimeoutSec = 14,
+        ) ?: httpGet(
+            url.replace("site.web.api.espn.com", "site.api.espn.com"),
+            ua = ESPN_UA,
+            isHupu = false,
+            connectTimeoutSec = 12,
+            readTimeoutSec = 14,
+        )
+        val parsed = if (raw != null) EspnParser.parseScoreboard(raw, "basketball/nba") else emptyList()
+        if (parsed.isNotEmpty()) {
+            diskCache.write(cacheKey, raw!!)
+            return parsed
+        }
+        val stale = diskCache.readAnyAge(cacheKey)
+        return if (stale != null) {
+            val p2 = EspnParser.parseScoreboard(stale, "basketball/nba")
+            if (p2.isNotEmpty()) p2 else emptyList()
+        } else {
+            emptyList()
+        }
+    }
+
+    suspend fun loadNbaPlayerDetail(
+        athleteId: String,
+        forceRefresh: Boolean = false,
+    ): NbaPlayerDetail? = withContext(Dispatchers.IO) {
+        if (athleteId.isBlank() || !athleteId.all { it.isDigit() }) return@withContext null
+        val key = "nba_player_detail_model_v1_$athleteId"
+        val ttl = 20 * 60_000L
+        if (!forceRefresh) {
+            diskCache.read(key, ttl)?.let { NbaDetailCacheCodec.playerDetailFromJson(it) }?.let { return@withContext it }
+        }
+        val old = diskCache.readAnyAge(key)?.let { NbaDetailCacheCodec.playerDetailFromJson(it) }
+        val baseUrl = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/$athleteId"
+
+        val (rawBase, rawStats, rawLog) = coroutineScope {
+            val d1 = async {
+                httpGet(baseUrl, ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+                    ?: httpGet(baseUrl.replace("site.web.api.espn.com", "site.api.espn.com"), ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+            }
+            val d2 = async {
+                val u = "$baseUrl/stats?seasontype=2"
+                httpGet(u, ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+                    ?: httpGet(u.replace("site.web.api.espn.com", "site.api.espn.com"), ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+            }
+            val d3 = async {
+                val u = "$baseUrl/gamelog"
+                httpGet(u, ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+                    ?: httpGet(u.replace("site.web.api.espn.com", "site.api.espn.com"), ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+            }
+            Triple(d1.await(), d2.await(), d3.await())
+        }
+
+        val fetchedProfile = rawBase?.let { EspnParser.parseNbaPlayerProfile(it) }
+        val fetchedAvg = rawStats?.let { EspnParser.parseNbaPlayerSeasonAverages(it) }
+        val fetchedLog = rawLog?.let { EspnParser.parseNbaPlayerGameLog(it, limit = 20) }
+
+        val mergedProfile = fetchedProfile ?: old?.profile
+        val mergedAvg = if (fetchedAvg != null && fetchedAvg.stats.isNotEmpty()) fetchedAvg else (old?.averages ?: NbaPlayerSeasonAverages())
+        val mergedLog = if (!fetchedLog.isNullOrEmpty()) fetchedLog else (old?.recentGames ?: emptyList())
+
+        val result = NbaPlayerDetail(profile = mergedProfile, averages = mergedAvg, recentGames = mergedLog)
+        val hasAny = mergedProfile != null || mergedAvg.stats.isNotEmpty() || mergedLog.isNotEmpty()
+        if (!hasAny) return@withContext old
+        val hasFresh = fetchedProfile != null || (fetchedAvg != null && fetchedAvg.stats.isNotEmpty()) || !fetchedLog.isNullOrEmpty()
+        if (hasFresh || old == null) {
+            diskCache.write(key, NbaDetailCacheCodec.playerDetailToJson(result))
+        }
+        result
+    }
+
+    suspend fun loadNbaTeamRoster(
+        espnTeamId: String,
+        forceRefresh: Boolean = false,
+    ): List<NbaRosterPlayer> = withContext(Dispatchers.IO) {
+        if (espnTeamId.isBlank() || !espnTeamId.all { it.isDigit() }) return@withContext emptyList()
+        val key = "nba_team_roster_model_v1_$espnTeamId"
+        if (!forceRefresh) {
+            diskCache.read(key, 6 * 3600_000L)?.let { NbaDetailCacheCodec.rosterFromJson(it) }?.let { if (it.isNotEmpty()) return@withContext it }
+        }
+        val url = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/teams/$espnTeamId/roster"
+        val raw = httpGet(url, ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+            ?: httpGet(url.replace("site.web.api.espn.com", "site.api.espn.com"), ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+        if (raw != null) {
+            val parsed = EspnParser.parseNbaTeamRoster(raw)
+            if (parsed.isNotEmpty()) {
+                diskCache.write(key, NbaDetailCacheCodec.rosterToJson(parsed))
+                return@withContext parsed
+            }
+        }
+        diskCache.readAnyAge(key)?.let { NbaDetailCacheCodec.rosterFromJson(it) } ?: emptyList()
+    }
+
+    suspend fun loadNbaTeamSchedule(
+        espnTeamId: String,
+        forceRefresh: Boolean = false,
+    ): List<EspnEvent> = withContext(Dispatchers.IO) {
+        if (espnTeamId.isBlank()) return@withContext emptyList()
+        val tz = TimeZone.getTimeZone("America/New_York")
+        val sdf = SimpleDateFormat("yyyyMMdd", Locale.US).apply { timeZone = tz }
+        val cal = java.util.Calendar.getInstance(tz, Locale.US)
+        cal.timeInMillis = System.currentTimeMillis()
+        cal.add(java.util.Calendar.DAY_OF_MONTH, -10)
+        val dates = ArrayList<String>(21)
+        for (i in 0 until 21) {
+            dates.add(sdf.format(cal.time))
+            cal.add(java.util.Calendar.DAY_OF_MONTH, 1)
+        }
+        val all = coroutineScope {
+            dates.chunked(3).flatMap { batch ->
+                val deferred = batch.map { d ->
+                    async { runCatching { fetchNbaScoreboardByEtDate(d, forceRefresh) }.getOrDefault(emptyList()) }
+                }
+                deferred.flatMap { it.await() }
+            }
+        }
+        all.asSequence()
+            .distinctBy { it.eventId }
+            .filter { it.homeTeamId == espnTeamId || it.awayTeamId == espnTeamId }
+            .sortedBy { it.startTimeMs }
+            .toList()
+    }
+
+    suspend fun loadEspnProbOverlays(
+        baseOverlays: Map<String, MatchEspnOverlay>,
+        enrichedMatches: Map<String, MatchItem>,
+        forceRefresh: Boolean = false,
+        maxItems: Int = 24,
+        priorityMatchIds: List<String> = emptyList(),
+        onBatch: (Map<String, MatchEspnOverlay>) -> Unit = {},
+    ): Map<String, MatchEspnOverlay> = withContext(Dispatchers.IO) {
+        val out = HashMap(baseOverlays)
+        val allEntries = enrichedMatches.entries.toList()
+        val prio = priorityMatchIds.toSet()
+        val ordered = if (prio.isEmpty()) allEntries else allEntries.sortedBy { if (it.key in prio) 0 else 1 }
+        val targets = ordered.take(maxItems)
+        for (batch in targets.chunked(3)) {
+            val deferred = batch.mapNotNull { (id, m) ->
+                val base = out[id] ?: return@mapNotNull null
+                async {
+                    val summary = runCatching {
+                        loadMatchSummary(
+                            base.eventId,
+                            "basketball/nba",
+                            matchCompleted = m.status == MatchStatus.FINISHED,
+                            forceRefresh = forceRefresh,
+                        )
+                    }.getOrNull() ?: return@async null
+                    val liveHp = if (m.status == MatchStatus.LIVE) {
+                        summary.points.lastOrNull()?.homePct ?: base.liveHomePct
+                    } else {
+                        null
+                    }
+                    val pre = summary.modelPrediction ?: base.preGameProb
+                    id to base.copy(preGameProb = pre, liveHomePct = liveHp)
+                }
+            }
+            val results = deferred.map { it.await() }.filterNotNull()
+            for ((id, updated) in results) out[id] = updated
+            onBatch(out.toMap())
+        }
+        return@withContext out
+    }
+
+    private suspend fun loadNbaDatePageHtml(day: String, forceRefresh: Boolean): String? {
+        val key = "nba_date_html_v1_$day"
+        if (!forceRefresh) {
+            diskCache.read(key, 60_000L)?.let { if (HupuLiveParser.parseNbaDateGames(it).isNotEmpty()) return it }
+        }
+        val html = httpGet(
+            "https://nba.hupu.com/games/$day",
+            ua = DESKTOP_UA,
+            referer = "https://nba.hupu.com/",
+            isHupu = true,
+        )
+        if (html != null && html.contains("<table") && HupuLiveParser.parseNbaDateGames(html).isNotEmpty()) {
+            diskCache.write(key, html)
+            return html
+        }
+        return diskCache.readAnyAge(key)?.takeIf { HupuLiveParser.parseNbaDateGames(it).isNotEmpty() }
+    }
+
+    suspend fun loadHupuNbaGameId(
+        day: String,
+        homeName: String,
+        awayName: String,
+        forceRefresh: Boolean = false,
+    ): String? = withContext(Dispatchers.IO) {
+        val html = loadNbaDatePageHtml(day, forceRefresh) ?: return@withContext null
+        val games = HupuLiveParser.parseNbaDateGames(html)
+        val hk = TeamDirectory.keyFor(homeName)
+        val ak = TeamDirectory.keyFor(awayName)
+        if (hk != null && ak != null) {
+            val keys = setOf(hk, ak)
+            games.firstOrNull { g -> setOf(TeamDirectory.keyFor(g.teamAName), TeamDirectory.keyFor(g.teamBName)) == keys }?.let {
+                return@withContext it.gameId
+            }
+        }
+        val ha = homeName.trim().take(2)
+        val aa = awayName.trim().take(2)
+        games.firstOrNull { g ->
+            (g.teamAName.contains(ha) && g.teamBName.contains(aa)) ||
+                (g.teamAName.contains(aa) && g.teamBName.contains(ha))
+        }?.gameId
+    }
+
+    suspend fun loadHupuPlayByPlay(
+        gameId: String,
+        matchCompleted: Boolean,
+        forceRefresh: Boolean = false,
+    ): Result<HupuPlayByPlay> = withContext(Dispatchers.IO) {
+        runCatching {
+            val key = "nba_pbp_html_v1_$gameId"
+            if (!gameId.all { ch -> ch.isDigit() } || gameId.isEmpty()) error("无效的比赛 ID")
+            val ttl = if (matchCompleted) 6 * 3600_000L else 30_000L
+            val cached = if (!forceRefresh) diskCache.read(key, ttl) else null
+            if (cached != null) {
+                HupuLiveParser.parsePlayByPlay(cached)?.let { return@runCatching it }
+            }
+            val raw = httpGet(
+                "https://nba.hupu.com/games/playbyplay/$gameId",
+                ua = DESKTOP_UA,
+                referer = "https://nba.hupu.com/",
+                isHupu = true,
+            )
+            if (raw != null && raw.contains("<table")) {
+                val parsed = HupuLiveParser.parsePlayByPlay(raw)
+                if (parsed != null) {
+                    diskCache.write(key, raw)
+                    return@runCatching parsed
+                }
+            }
+            diskCache.readAnyAge(key)?.let { HupuLiveParser.parsePlayByPlay(it) }
+                ?: error("文字直播加载失败，请稍后重试")
+        }
+    }
+
+    suspend fun loadMatchSummary(
+        eventId: String,
+        leaguePath: String,
+        matchCompleted: Boolean = false,
+        forceRefresh: Boolean = false,
+    ): WinProbSummary? = withContext(Dispatchers.IO) {
+        if (leaguePath !in ESPN_LEAGUES) return@withContext null
+        if (!eventId.all { it.isDigit() }) return@withContext null
+        val memKey = "summary_v5_${eventId}_${matchCompleted}"
+        if (!forceRefresh) {
+            (memoryCache[memKey] as? Pair<Long, WinProbSummary>)?.let { (ts, s) ->
+                val ttl = when {
+                    matchCompleted -> 24 * 3600_000L
+                    s.points.isEmpty() -> 60_000L
+                    else -> 20_000L
+                }
+                if (System.currentTimeMillis() - ts < ttl) return@withContext s
+            }
+            val ttl = if (matchCompleted) 24 * 3600_000L else 25_000L
+            diskCache.read("summary_disk_v5_$eventId", ttl)?.let { raw ->
+                SummaryCacheCodec.fromJson(raw)?.let { s ->
+                    memoryCache[memKey] = System.currentTimeMillis() to s
+                    return@withContext s
+                }
+            }
+        }
+        val raw = httpGet(
+            "https://site.web.api.espn.com/apis/site/v2/sports/$leaguePath/summary?event=$eventId",
+            ua = ESPN_UA,
+            isHupu = false,
+            connectTimeoutSec = 12,
+            readTimeoutSec = 15,
+        ) ?: httpGet(
+            "https://site.api.espn.com/apis/site/v2/sports/$leaguePath/summary?event=$eventId",
+            ua = ESPN_UA,
+            isHupu = false,
+            connectTimeoutSec = 12,
+            readTimeoutSec = 15,
+        )
+        if (raw != null) {
+            val parsed = EspnParser.parseSummary(raw, eventId, leaguePath, matchCompleted)
+            if (parsed != null && (parsed.points.isNotEmpty() || parsed.modelPrediction != null || parsed.playerBoxes.isNotEmpty() || parsed.plays.isNotEmpty())) {
+                val named = applyPlayerCnNames(parsed)
+                memoryCache[memKey] = System.currentTimeMillis() to named
+                diskCache.write("summary_disk_v5_$eventId", SummaryCacheCodec.toJson(named))
+                return@withContext named
+            }
+        }
+        diskCache.readAnyAge("summary_disk_v5_$eventId")?.let { SummaryCacheCodec.fromJson(it) }
+            ?.let { applyPlayerCnNames(it) }
+    }
+
+    suspend fun loadLeagueStandingsList(
+        leaguePath: String,
+        forceRefresh: Boolean = false,
+    ): List<LeagueStandingRow> = withContext(Dispatchers.IO) {
+        if (leaguePath != "basketball/nba" && leaguePath != "soccer/eng.1") return@withContext emptyList()
+        val key = "league_standings_list_v1_$leaguePath"
+        if (!forceRefresh) {
+            diskCache.read(key, 15 * 60_000L)?.let { cached ->
+                EspnParser.parseLeagueStandings(cached, leaguePath).takeIf { it.isNotEmpty() }?.let { return@withContext it }
+            }
+        }
+        val raw = httpGet(
+            "https://site.web.api.espn.com/apis/v2/sports/$leaguePath/standings",
+            ua = ESPN_UA,
+            isHupu = false,
+            connectTimeoutSec = 12,
+            readTimeoutSec = 14,
+        ) ?: httpGet(
+            "https://site.api.espn.com/apis/v2/sports/$leaguePath/standings",
+            ua = ESPN_UA,
+            isHupu = false,
+            connectTimeoutSec = 12,
+            readTimeoutSec = 14,
+        )
+        if (raw != null) {
+            val parsed = EspnParser.parseLeagueStandings(raw, leaguePath)
+            if (parsed.isNotEmpty()) {
+                diskCache.write(key, raw)
+                return@withContext parsed
+            }
+        }
+        diskCache.readAnyAge(key)?.let { EspnParser.parseLeagueStandings(it, leaguePath) } ?: emptyList()
+    }
+
+    fun playerCnFor(englishName: String): String? = playerNameDictionary.cnNameFor(englishName)
+
+    fun applyPlayerCnNames(summary: WinProbSummary): WinProbSummary {
+        if (summary.playerBoxes.isEmpty()) return summary
+        var changed = false
+        val boxes = summary.playerBoxes.map { box ->
+            val players = box.players.map { p ->
+                val cn = playerNameDictionary.cnNameFor(p.name) ?: p.nameCn
+                if (cn != p.nameCn) {
+                    changed = true
+                    p.copy(nameCn = cn)
+                } else p
+            }
+            if (players != box.players) box.copy(players = players) else box
+        }
+        return if (changed) summary.copy(playerBoxes = boxes) else summary
+    }
+
+    suspend fun syncNbaPlayerNamesFromHupuStats(force: Boolean = false): Boolean = withContext(Dispatchers.IO) {
+        playerDictMutex.withLock {
+            if (!force && !playerNameDictionary.needsHupuStatsSync()) return@withContext false
+            val merged = LinkedHashMap<String, String>()
+            var anyOk = false
+            for (metric in PlayerNameDictionary.HUPU_STATS_METRICS) {
+                val html = httpGet(
+                    "https://nba.hupu.com/stats/players/$metric",
+                    ua = DESKTOP_UA,
+                    referer = "https://nba.hupu.com/",
+                    isHupu = true,
+                    connectTimeoutSec = 8,
+                    readTimeoutSec = 10,
+                    accept = "text/html,application/xhtml+xml",
+                )
+                if (html != null) {
+                    val parsed = PlayerNameDictionary.parseStatsPagePlayerNames(html)
+                    if (parsed.isNotEmpty()) {
+                        anyOk = true
+                        merged.putAll(parsed)
+                    }
+                }
+            }
+            if (merged.isNotEmpty()) {
+                playerNameDictionary.mergeFromEntries(merged)
+                playerNameDictionary.flushToDisk()
+            }
+            if (anyOk) playerNameDictionary.markHupuStatsSynced()
+            anyOk
+        }
+    }
+
+    suspend fun mergeNbaPlayerNamesFromBoxScore(gameId: String): Boolean = withContext(Dispatchers.IO) {
+        if (gameId.isEmpty() || !gameId.all { it.isDigit() }) return@withContext false
+        val html = httpGet(
+            "https://nba.hupu.com/games/boxscore/$gameId",
+            ua = DESKTOP_UA,
+            referer = "https://nba.hupu.com/",
+            isHupu = true,
+            connectTimeoutSec = 8,
+            readTimeoutSec = 10,
+            accept = "text/html,application/xhtml+xml",
+        ) ?: return@withContext false
+        val parsed = PlayerNameDictionary.parseBoxScorePlayerNames(html)
+        if (parsed.isEmpty()) return@withContext false
+        playerNameDictionary.mergeFromEntries(parsed)
+        playerNameDictionary.flushToDisk()
+        true
+    }
+
+    suspend fun loadNbaAthleteStats(
+        sortKey: String,
+        forceRefresh: Boolean = false,
+    ): List<AthleteSeasonStat> = withContext(Dispatchers.IO) {
+        if (sortKey !in ALLOWED_ATHLETE_SORTS) return@withContext emptyList()
+        val key = "nba_athlete_season_stats_v1_$sortKey"
+        if (!forceRefresh) {
+            diskCache.read(key, 2 * 3600_000L)?.let { cached ->
+                EspnParser.parseAthleteSeasonStats(cached).takeIf { it.isNotEmpty() }?.let { return@withContext it }
+            }
+        }
+        val url = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byathlete" +
+            "?region=us&lang=en&contentorigin=espn&isqualified=true&page=1&limit=25&sort=$sortKey%3Adesc"
+        val raw = httpGet(
+            url,
+            ua = ESPN_UA,
+            isHupu = false,
+            connectTimeoutSec = 12,
+            readTimeoutSec = 15,
+        ) ?: httpGet(
+            url.replace("site.web.api.espn.com", "site.api.espn.com"),
+            ua = ESPN_UA,
+            isHupu = false,
+            connectTimeoutSec = 12,
+            readTimeoutSec = 15,
+        )
+        if (raw != null) {
+            val parsed = EspnParser.parseAthleteSeasonStats(raw)
+            if (parsed.isNotEmpty()) {
+                diskCache.write(key, raw)
+                return@withContext parsed
+            }
+        }
+        diskCache.readAnyAge(key)?.let { EspnParser.parseAthleteSeasonStats(it) } ?: emptyList()
+    }
+
+
+    suspend fun loadTrendingKeywords(): List<String> = withContext(Dispatchers.IO) {
+        val cachedHtml = diskCache.read("trending_src", 30 * 60_000L)
+            ?: run {
+                val html = httpGet("https://bbs.hupu.com/all-gambia", referer = "https://bbs.hupu.com/")
+                if (html != null) diskCache.write("trending_src", html)
+                html
+            }
+            ?: diskCache.readAnyAge("trending_src")
+        cachedHtml?.let { HupuFeedParser.parseTrending(it) } ?: emptyList()
+    }
+
+    fun formatClock(ms: Long): String {
+        val sdf = SimpleDateFormat("HH:mm", Locale.CHINA)
+        sdf.timeZone = TimeZone.getTimeZone("Asia/Shanghai")
+        return sdf.format(Date(ms))
+    }
+
+    fun formatFullDate(ms: Long): String {
+        val sdf = SimpleDateFormat("M月d日 HH:mm", Locale.CHINA)
+        sdf.timeZone = TimeZone.getTimeZone("Asia/Shanghai")
+        return sdf.format(Date(ms))
+    }
+
+    fun toThumb(url: String?): String? = HupuHtml.thumbUrl(url)
+}

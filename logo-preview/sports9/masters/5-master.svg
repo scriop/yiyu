@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+    <defs>
+      <linearGradient id="s9_5-red" x1="0.15" y1="0" x2="0.85" y2="1">
+        <stop offset="0%" stop-color="#FF744D"/>
+        <stop offset="50%" stop-color="#F04436"/>
+        <stop offset="100%" stop-color="#D21D26"/>
+      </linearGradient>
+      <radialGradient id="s9_5-ball" cx="0.32" cy="0.26" r="0.8">
+        <stop offset="0%" stop-color="#FF8C5C"/>
+        <stop offset="45%" stop-color="#F64832"/>
+        <stop offset="100%" stop-color="#C71B22"/>
+      </radialGradient>
+      <linearGradient id="s9_5-dark" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stop-color="#313845"/>
+        <stop offset="50%" stop-color="#1A1E26"/>
+        <stop offset="100%" stop-color="#0E1117"/>
+      </linearGradient>
+      <linearGradient id="s9_5-turf" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#2BB97E"/>
+        <stop offset="55%" stop-color="#138C5D"/>
+        <stop offset="100%" stop-color="#0A5D3F"/>
+      </linearGradient>
+      <linearGradient id="s9_5-gold" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FFE7A3"/>
+        <stop offset="55%" stop-color="#EEB85A"/>
+        <stop offset="100%" stop-color="#C98A29"/>
+      </linearGradient>
+      <linearGradient id="s9_5-sheen" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".42"/>
+        <stop offset="45%" stop-color="#FFFFFF" stop-opacity=".06"/>
+        <stop offset="100%" stop-color="#000000" stop-opacity=".10"/>
+      </linearGradient>
+      <filter id="s9_5-shadow" x="-30%" y="-30%" width="160%" height="175%">
+        <feDropShadow dx="0" dy="22" stdDeviation="24" flood-color="#0B1020" flood-opacity=".24"/>
+      </filter>
+    </defs>
+    
+      <g filter="url(#s9_5-shadow)" transform="rotate(-14 512 512)" fill="none" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="8">
+        <path d="M250,342 L470,512 L250,682" stroke="url(#s9_5-red)" stroke-width="78"/>
+        <path d="M362,280 L588,512 L362,744" stroke="url(#s9_5-red)" stroke-width="78"/>
+        <path d="M474,218 L706,512 L474,806" stroke="url(#s9_5-red)" stroke-width="78"/>
+      </g>
+      <g transform="rotate(-14 512 512)" fill="none" stroke="#FFFFFF" stroke-opacity=".28" stroke-width="5" stroke-linecap="butt" stroke-linejoin="miter">
+        <path d="M250,342 L470,512 L250,682"/>
+        <path d="M362,280 L588,512 L362,744"/>
+        <path d="M474,218 L706,512 L474,806"/>
+      </g></svg>

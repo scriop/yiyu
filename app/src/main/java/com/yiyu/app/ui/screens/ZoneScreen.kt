@@ -1,0 +1,374 @@
+package com.yiyu.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yiyu.app.data.BoardTopic
+import com.yiyu.app.data.TeamDirectory
+import com.yiyu.app.ui.components.AppIcon
+import com.yiyu.app.ui.components.AppIcons
+import com.yiyu.app.ui.components.ErrorRetryCard
+import com.yiyu.app.ui.liquidglass.MainTabHeaderBar
+import com.yiyu.app.ui.liquidglass.LiquidTheme
+import com.yiyu.app.ui.liquidglass.glassCard
+import com.yiyu.app.ui.liquidglass.glassCapsule
+import com.yiyu.app.ui.state.ZoneViewModel
+import com.yiyu.app.ui.state.favShortLabel
+import com.yiyu.app.ui.state.pickFavTopics
+import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
+
+@Composable
+fun ZoneContent(
+    vm: ZoneViewModel,
+    onOpenBoard: (url: String, name: String) -> Unit,
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
+) {
+    val state by vm.ui.collectAsStateWithLifecycle()
+    val colors = LiquidTheme.colors
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val filteredGroups = remember(state.categories, state.query) {
+        val q = state.query.trim()
+        if (q.isEmpty()) state.categories
+        else state.categories.map { cat ->
+            cat.copy(topics = cat.topics.filter { it.name.contains(q, ignoreCase = true) })
+        }.filter { it.topics.isNotEmpty() }
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = statusTop + 76.dp,
+            bottom = navBottom + 96.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(key = "zone_search", contentType = "search_bar") {
+            ZoneSearchPill(
+                query = state.query,
+                onQueryChange = { vm.setQuery(it) },
+            )
+        }
+
+        when {
+            state.loading && state.categories.isEmpty() -> {
+                item(key = "zone_loading", contentType = "loading") {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .glassCard(26.dp)
+                            .padding(32.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText("正在加载专区…", style = TextStyle(color = colors.text2, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
+                    }
+                }
+            }
+            state.error != null && state.categories.isEmpty() -> {
+                item(key = "zone_error", contentType = "error") {
+                    ErrorRetryCard(message = state.error!!, onRetry = { vm.load(true) })
+                }
+            }
+            else -> {
+                if (state.query.isBlank()) {
+                    item(key = "fav_caption", contentType = "caption") {
+                        GroupCaption("我的常用专区")
+                    }
+                    item(key = "fav_grid", contentType = "fav_grid") {
+                        val favs = remember(state.categories) { pickFavTopics(state.categories) }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .glassCard(26.dp)
+                                .padding(horizontal = 12.dp, vertical = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceAround,
+                        ) {
+                            for (t in favs) {
+                                val shortLabel = favShortLabel(t)
+                                Column(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { onOpenBoard(t.url, t.name) }
+                                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    ZoneIcon(logoUrl = t.logo, fallbackText = shortLabel, size = 50.dp, corner = 16.dp, fontSize = 17.sp)
+                                    Spacer(Modifier.height(7.dp))
+                                    BasicText(
+                                        text = shortLabel,
+                                        style = TextStyle(color = colors.text1, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    item(key = "search_result_caption", contentType = "caption") {
+                        GroupCaption("搜索结果 · ${filteredGroups.sumOf { it.topics.size }} 个专区")
+                    }
+                }
+
+                for (cat in filteredGroups) {
+                    item(key = "cat_cap_${cat.name}", contentType = "caption") {
+                        GroupCaption(cat.name)
+                    }
+                    item(key = "cat_card_${cat.name}", contentType = "inset_card") {
+                        val expanded = cat.name in state.expandedGroups || state.query.isNotBlank()
+                        val shownTopics = if (expanded) cat.topics else cat.topics.take(6)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .glassCard(26.dp),
+                        ) {
+                            shownTopics.forEachIndexed { idx, topic ->
+                                TopicRow(topic = topic, onClick = { onOpenBoard(topic.url, topic.name) })
+                                if (idx < shownTopics.lastIndex) {
+                                    HairlineSeparator(startInset = 68.dp)
+                                }
+                            }
+                            if (cat.topics.size > 6) {
+                                if (!expanded) HairlineSeparator(startInset = 16.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { vm.toggleGroup(cat.name) }
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    BasicText(
+                                        text = if (expanded) "收起" else "查看全部 ${cat.topics.size} 个板块",
+                                        style = TextStyle(color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                    )
+                                    BasicText(
+                                        text = if (expanded) "▲" else "▼",
+                                        style = TextStyle(color = colors.accent, fontSize = 10.sp, lineHeight = 12.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (filteredGroups.isEmpty() && state.query.isNotBlank()) {
+                    item(key = "no_zone", contentType = "empty") {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .glassCard(26.dp)
+                                .padding(26.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicText("没有找到「${state.query}」相关专区", style = TextStyle(color = colors.text3, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ZoneTopChrome() {
+    MainTabHeaderBar(title = "专区", modifier = Modifier.padding(bottom = 10.dp))
+}
+
+
+@Composable
+fun GroupCaption(text: String) {
+    val colors = LiquidTheme.colors
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp, end = 4.dp, top = 6.dp)
+            .height(26.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        BasicText(
+            text = text,
+            style = TextStyle(
+                color = colors.text2,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 18.sp,
+                letterSpacing = 0.sp,
+                lineHeightStyle = LiquidLineHeightStyle,
+            ),
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+fun SectionFooter(text: String) {
+    val colors = LiquidTheme.colors
+    BasicText(
+        text = text,
+        style = TextStyle(
+            color = colors.text3,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            letterSpacing = 0.sp,
+            lineHeightStyle = LiquidLineHeightStyle,
+        ),
+        modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 4.dp),
+    )
+}
+
+@Composable
+private fun HairlineSeparator(startInset: androidx.compose.ui.unit.Dp) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = startInset)
+            .height(0.5.dp)
+            .background(LiquidTheme.colors.hairline),
+    )
+}
+
+@Composable
+private fun ZoneIcon(logoUrl: String?, fallbackText: String, size: androidx.compose.ui.unit.Dp, corner: androidx.compose.ui.unit.Dp, fontSize: androidx.compose.ui.unit.TextUnit) {
+    val colors = LiquidTheme.colors
+    val cleanUrl = logoUrl?.takeIf { it.isNotBlank() }
+    var loadedUrl by androidx.compose.runtime.remember(cleanUrl) { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val loaded = cleanUrl != null && loadedUrl == cleanUrl
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(corner))
+            .background(colors.innerFill),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (!loaded) {
+            BasicText(
+                text = fallbackText.take(1),
+                style = TextStyle(color = colors.text2, fontSize = fontSize, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+            )
+        } else {
+            Box(Modifier.matchParentSize().background(Color.White))
+        }
+        if (cleanUrl != null) {
+            coil3.compose.AsyncImage(
+                model = cleanUrl,
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(if (size >= 44.dp) 4.dp else 2.dp),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                onSuccess = { loadedUrl = cleanUrl },
+                onError = { loadedUrl = null },
+            )
+        }
+    }
+}
+
+@Composable
+private fun TopicRow(topic: BoardTopic, onClick: () -> Unit) {
+    val colors = LiquidTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ZoneIcon(logoUrl = topic.logo, fallbackText = topic.name, size = 36.dp, corner = 10.dp, fontSize = 14.sp)
+        Column(modifier = Modifier.weight(1f)) {
+            BasicText(
+                text = topic.name,
+                style = TextStyle(color = colors.text1, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            BasicText(
+                text = if (topic.countText.isNotBlank()) "今日热度 ${topic.countText}" else "虎扑社区板块",
+                style = TextStyle(color = colors.text3, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                maxLines = 1,
+            )
+        }
+        AppIcon(pathData = AppIcons.Chevron, tint = colors.text3, size = 16.dp, strokeWidth = 2f)
+    }
+}
+
+@Composable
+private fun ZoneSearchPill(query: String, onQueryChange: (String) -> Unit) {
+    val colors = LiquidTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .glassCapsule(backdrop = null)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppIcon(pathData = AppIcons.Search, tint = colors.text3, size = 18.dp, strokeWidth = 2f)
+        Spacer(Modifier.size(8.dp))
+        BasicTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            modifier = Modifier.weight(1f),
+            singleLine = true,
+            textStyle = TextStyle(color = colors.text1, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+            keyboardOptions = KeyboardOptions.Default,
+            decorationBox = { inner ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        BasicText("搜索专区名称，如：湖人 / LPL", style = TextStyle(color = colors.text3, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
+                    }
+                    inner()
+                }
+            },
+        )
+    }
+}

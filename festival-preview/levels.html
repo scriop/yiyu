@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="festival.css">
+<style>
+  html, body { background: #E9EDF4; }
+  .sheet { width: 1262px; padding: 26px 28px 24px; }
+  .sheet h1 { font-size: 26px; line-height: 34px; font-weight: 800; color: #10141F; }
+  .sheet .sub { font-size: 13px; line-height: 20px; color: #5A6069; margin-top: 6px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 386px); gap: 22px; margin-bottom: 18px; }
+  .lv-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0 4px 6px; }
+  .lv-title { font-size: 15px; font-weight: 700; color: var(--t1); }
+  .lv-desc { font-size: 11.5px; color: var(--t3); }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <h1>圣诞大战 · 装饰浓度三档对比（以圣诞为例，春节/元旦同理）</h1>
+  <div class="sub">克制版：无粒子、无晕染，仅保留队徽帽子、顶部积雪与细描边（最接近日常卡片）。标准版：加入底层粒子和微弱顶部色晕（推荐默认）。氛围版：粒子更密，并补底部积雪/祥云边。</div>
+  <div class="grid" id="lv-light"></div>
+  <div class="grid" id="lv-dark" style="margin-bottom:0"></div>
+</div>
+<script src="festival.js"></script>
+<script>
+const cards = [
+  { hLogo:'lal', aLogo:'bos', home:'湖人', away:'凯尔特人', hRec:'西部第4 · 20胜8负', aRec:'东部第2 · 23胜5负', score:'118 : 112', started:true, live:true, status:'第4节 · 05:18', wp:{title:'实时胜率参考 · ESPN', hp:64.5, hpText:'64.5'}, seed:11 },
+  { hLogo:'gs', aLogo:'dal', home:'勇士', away:'独行侠', hRec:'西部第6 · 18胜11负', aRec:'西部第5 · 19胜10负', score:'09:30', started:false, live:false, status:'未开始', wp:{title:'赛前模型预测 · ESPN', hp:48.6, hpText:'48.6'}, seed:12 },
+];
+const levels = [
+  ['low', '克制版', '无粒子 · 无晕染'],
+  ['std', '标准版（推荐）', '轻粒子 · 微色晕'],
+  ['rich', '氛围版', '密粒子 · 底部积雪'],
+];
+for (const [mount, dark] of [['lv-light', false], ['lv-dark', true]]) {
+  document.getElementById(mount).innerHTML = levels.map(([lv, t, d], i) => `
+    <div class="stage ${dark ? 'theme-dark' : 'theme-light'}">
+      <div class="lv-head"><span class="lv-title">${t}</span><span class="lv-desc">${d}</span></div>
+      ${groupHeaderHtml('xmas')}
+      ${cards.map(c => cardHtml(c, 'xmas', lv, dark)).join('')}
+    </div>`).join('');
+}
+const fixedT = new URLSearchParams(location.search).get('t');
+if (fixedT !== null) {
+  window.drawAll(Number(fixedT));
+} else {
+  const loop = (t) => { window.drawAll(t); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

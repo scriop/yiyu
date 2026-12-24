@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+    <defs>
+      <linearGradient id="s9_1-red" x1="0.15" y1="0" x2="0.85" y2="1">
+        <stop offset="0%" stop-color="#FF744D"/>
+        <stop offset="50%" stop-color="#F04436"/>
+        <stop offset="100%" stop-color="#D21D26"/>
+      </linearGradient>
+      <radialGradient id="s9_1-ball" cx="0.32" cy="0.26" r="0.8">
+        <stop offset="0%" stop-color="#FF8C5C"/>
+        <stop offset="45%" stop-color="#F64832"/>
+        <stop offset="100%" stop-color="#C71B22"/>
+      </radialGradient>
+      <linearGradient id="s9_1-dark" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stop-color="#313845"/>
+        <stop offset="50%" stop-color="#1A1E26"/>
+        <stop offset="100%" stop-color="#0E1117"/>
+      </linearGradient>
+      <linearGradient id="s9_1-turf" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#2BB97E"/>
+        <stop offset="55%" stop-color="#138C5D"/>
+        <stop offset="100%" stop-color="#0A5D3F"/>
+      </linearGradient>
+      <linearGradient id="s9_1-gold" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FFE7A3"/>
+        <stop offset="55%" stop-color="#EEB85A"/>
+        <stop offset="100%" stop-color="#C98A29"/>
+      </linearGradient>
+      <linearGradient id="s9_1-sheen" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".42"/>
+        <stop offset="45%" stop-color="#FFFFFF" stop-opacity=".06"/>
+        <stop offset="100%" stop-color="#000000" stop-opacity=".10"/>
+      </linearGradient>
+      <filter id="s9_1-shadow" x="-30%" y="-30%" width="160%" height="175%">
+        <feDropShadow dx="0" dy="22" stdDeviation="24" flood-color="#0B1020" flood-opacity=".24"/>
+      </filter>
+    </defs>
+    
+      <g filter="url(#s9_1-shadow)">
+        <g transform="rotate(-17 512 516)">
+          <circle cx="512" cy="516" r="308" fill="url(#s9_1-ball)"/>
+          <circle cx="512" cy="516" r="308" fill="url(#s9_1-sheen)"/>
+          <g fill="none" stroke="#3B0D12" stroke-width="23" stroke-linecap="round" opacity=".92">
+            <path d="M512,208 V824"/>
+            <path d="M204,516 H820"/>
+            <path d="M260,339 Q378,516 260,693"/>
+            <path d="M764,339 Q646,516 764,693"/>
+          </g>
+          <circle cx="512" cy="516" r="307" fill="none" stroke="#FFFFFF" stroke-opacity=".35" stroke-width="4"/>
+          <ellipse cx="388" cy="300" rx="118" ry="54" transform="rotate(-28 388 300)" fill="#FFFFFF" opacity=".22"/>
+        </g>
+      </g></svg>

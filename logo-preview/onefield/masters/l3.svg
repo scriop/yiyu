@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+    <defs>
+      <linearGradient id="of_l3-dark" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stop-color="#313843"/>
+        <stop offset="48%" stop-color="#1B1F28"/>
+        <stop offset="100%" stop-color="#0D1016"/>
+      </linearGradient>
+      <linearGradient id="of_l3-red" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stop-color="#FF7250"/>
+        <stop offset="48%" stop-color="#F04436"/>
+        <stop offset="100%" stop-color="#D21D26"/>
+      </linearGradient>
+      <linearGradient id="of_l3-white" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF"/>
+        <stop offset="100%" stop-color="#EAEEF5"/>
+      </linearGradient>
+      <filter id="of_l3-shadow" x="-30%" y="-30%" width="160%" height="175%">
+        <feDropShadow dx="0" dy="22" stdDeviation="24" flood-color="#0B1020" flood-opacity=".24"/>
+      </filter>
+      <filter id="of_l3-barShadow" x="-20%" y="-30%" width="140%" height="170%">
+        <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity=".32"/>
+      </filter>
+    </defs>
+    
+      <path d="M268,182 L808,166 C838,165 856,188 848,216 L732,812 C725,838 704,852 676,850 L206,826 C178,824 164,802 170,776 L242,210 C245,192 254,182 268,182 Z" fill="url(#of_l3-dark)" stroke-linejoin="round"/>
+      <path d="M268,182 L808,166 C838,165 856,188 848,216 L732,812 C725,838 704,852 676,850 L206,826 C178,824 164,802 170,776 L242,210 C245,192 254,182 268,182 Z" fill="none" stroke="#FFFFFF" stroke-opacity=".22" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M268,182 L808,166" stroke="#FFFFFF" stroke-opacity=".38" stroke-width="4" stroke-linecap="round"/>
+    
+      <path d="M188,304 L440,292 L404,718 L152,730 Z M250,376 L374,370 L350,636 L226,642 Z" fill="url(#of_l3-white)" fill-rule="evenodd" stroke-linejoin="round"/>
+      <path d="M518,292 L796,278 L786,348 L580,360 L568,450 L758,438 L748,508 L558,522 L542,698 L462,704 Z" fill="url(#of_l3-red)" stroke-linejoin="miter"/>
+    </svg>

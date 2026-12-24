@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+    <defs>
+      <linearGradient id="d4_s3-dark" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stop-color="#2F3642"/>
+        <stop offset="50%" stop-color="#1B1F28"/>
+        <stop offset="100%" stop-color="#0E1117"/>
+      </linearGradient>
+      <linearGradient id="d4_s3-bg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#2A303C"/>
+        <stop offset="100%" stop-color="#12151C"/>
+      </linearGradient>
+      <linearGradient id="d4_s3-red" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stop-color="#FF7250"/>
+        <stop offset="48%" stop-color="#F04436"/>
+        <stop offset="100%" stop-color="#D21D26"/>
+      </linearGradient>
+      <radialGradient id="d4_s3-ball" cx="0.32" cy="0.28" r="0.8">
+        <stop offset="0%" stop-color="#FF8A5E"/>
+        <stop offset="48%" stop-color="#F04733"/>
+        <stop offset="100%" stop-color="#C71D24"/>
+      </radialGradient>
+      <linearGradient id="d4_s3-white" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF"/>
+        <stop offset="100%" stop-color="#EAEEF6"/>
+      </linearGradient>
+      <filter id="d4_s3-shadow" x="-30%" y="-30%" width="160%" height="175%">
+        <feDropShadow dx="0" dy="20" stdDeviation="22" flood-color="#0B1020" flood-opacity=".24"/>
+      </filter>
+      <filter id="d4_s3-symShadow" x="-20%" y="-20%" width="140%" height="150%">
+        <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity=".26"/>
+      </filter>
+    </defs>
+    <g filter="url(#d4_s3-shadow)">
+      <path d="M268,182 L808,166 C838,165 856,188 848,216 L732,812 C725,838 704,852 676,850 L206,826 C178,824 164,802 170,776 L242,210 C245,192 254,182 268,182 Z" fill="url(#d4_s3-dark)" stroke-linejoin="round"/>
+      <path d="M268,182 L808,166 C838,165 856,188 848,216 L732,812 C725,838 704,852 676,850 L206,826 C178,824 164,802 170,776 L242,210 C245,192 254,182 268,182 Z" fill="none" stroke="#FFFFFF" stroke-opacity=".22" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M268,182 L808,166" stroke="#FFFFFF" stroke-opacity=".36" stroke-width="4" stroke-linecap="round"/>
+    </g><g filter="url(#d4_s3-symShadow)"><path d="M214,306 L810,276 L816,344 L220,374 Z" fill="url(#d4_s3-red)"/><polygon points="309.1,416.9 379.2,523.7 252.8,543.1 328.5,501.2 328.5,501.2 328.5,501.2" fill="url(#d4_s3-white)" stroke-linejoin="miter"/><polygon points="682.9,416.9 612.8,523.7 739.2,543.1 663.5,501.2 663.5,501.2 663.5,501.2" fill="url(#d4_s3-white)" stroke-linejoin="miter"/>
+      <defs><clipPath id="d4_s3-clip-d4_s3"><circle cx="496" cy="678" r="96"/></clipPath></defs>
+      <circle cx="496" cy="678" r="96" fill="url(#d4_s3-ball)"/>
+      
+      <g clip-path="url(#d4_s3-clip-d4_s3)" fill="none" stroke="#3B0D12" stroke-width="8.2" stroke-linecap="round" opacity=".92">
+        <line x1="496" y1="582" x2="496" y2="774"/>
+        <path d="M400.0,678.0 Q496.0,658.8 592.0,678.0"/>
+        <path d="M421.1,618.5 Q461.4,678.0 421.1,737.5"/>
+        <path d="M570.9,618.5 Q530.6,678.0 570.9,737.5"/>
+      </g>
+      <circle cx="496" cy="678" r="96" fill="none" stroke="#FFFFFF" stroke-opacity=".38" stroke-width="3.0"/>
+      <ellipse cx="463.4" cy="628.1" rx="28.8" ry="12.5" transform="rotate(-28 463.4 628.1)" fill="#FFFFFF" opacity=".28"/>
+    </g></svg>

@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+      <defs>
+        <linearGradient id="glBoard" x1="0" y1="0" x2="0.8" y2="1">
+          <stop offset="0%" stop-color="#323B4D" stop-opacity=".86"/>
+          <stop offset="50%" stop-color="#1B2130" stop-opacity=".9"/>
+          <stop offset="100%" stop-color="#111622" stop-opacity=".94"/>
+        </linearGradient>
+        <linearGradient id="glRim" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".72"/>
+          <stop offset="35%" stop-color="#FFFFFF" stop-opacity=".16"/>
+          <stop offset="75%" stop-color="#FF8A75" stop-opacity=".22"/>
+          <stop offset="100%" stop-color="#FFFFFF" stop-opacity=".4"/>
+        </linearGradient>
+        <linearGradient id="glBar" x1="0.1" y1="0" x2="0.9" y2="1">
+          <stop offset="0%" stop-color="#FF8668" stop-opacity=".95"/>
+          <stop offset="45%" stop-color="#F74938" stop-opacity=".86"/>
+          <stop offset="100%" stop-color="#D41E2B" stop-opacity=".92"/>
+        </linearGradient>
+        <linearGradient id="glBarSheen" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".55"/>
+          <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="glWhiteFill" x1="0" y1="0" x2="0.7" y2="1">
+          <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".85"/>
+          <stop offset="55%" stop-color="#E6F0FF" stop-opacity=".52"/>
+          <stop offset="100%" stop-color="#BCD2F5" stop-opacity=".34"/>
+        </linearGradient>
+        <linearGradient id="glRedFill" x1="0" y1="0" x2="0.7" y2="1">
+          <stop offset="0%" stop-color="#FF9A80" stop-opacity=".92"/>
+          <stop offset="50%" stop-color="#F74C3A" stop-opacity=".8"/>
+          <stop offset="100%" stop-color="#C91C2B" stop-opacity=".86"/>
+        </linearGradient>
+        <radialGradient id="glBall" cx="0.33" cy="0.28" r="0.82">
+          <stop offset="0%" stop-color="#FFD7BE" stop-opacity=".92"/>
+          <stop offset="26%" stop-color="#FF8C62" stop-opacity=".88"/>
+          <stop offset="64%" stop-color="#F04332" stop-opacity=".9"/>
+          <stop offset="100%" stop-color="#9E1522" stop-opacity=".95"/>
+        </radialGradient>
+        <filter id="glBlur30" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="34"/></filter>
+        <filter id="glBlur12" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="14"/></filter>
+        <filter id="glBlur5" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
+        <filter id="glDrop" x="-25%" y="-25%" width="150%" height="160%">
+          <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#050811" flood-opacity=".5"/>
+        </filter>
+        <clipPath id="glBoardClip"><path d="M268,182 L808,166 C838,165 856,188 848,216 L732,812 C725,838 704,852 676,850 L206,826 C178,824 164,802 170,776 L242,210 C245,192 254,182 268,182 Z"/></clipPath>
+        <clipPath id="glBarClip"><path d="M220,308 L808,278 L814,348 L226,378 Z"/></clipPath>
+        <clipPath id="glBallClip"><circle cx="594" cy="707" r="62"/></clipPath>
+        <clipPath id="glLClip"><path d="M262.5,429.6 L427.5,566.0 L262.5,702.4 L225.5,657.6 L336.5,566.0 L225.5,474.4 Z"/></clipPath>
+        <clipPath id="glRClip"><path d="M761.5,429.6 L596.5,566.0 L761.5,702.4 L798.5,657.6 L687.5,566.0 L798.5,474.4 Z"/></clipPath>
+      </defs>
+      <g>
+        <g clip-path="url(#glBoardClip)">
+          <circle cx="250" cy="340" r="170" fill="#7EB4FF" opacity=".2" filter="url(#glBlur30)"/>
+          <circle cx="740" cy="330" r="210" fill="#FF3E30" opacity=".3" filter="url(#glBlur30)"/>
+          <circle cx="594" cy="707" r="140" fill="#FF6A45" opacity=".26" filter="url(#glBlur30)"/>
+          <path d="M268,182 L808,166 C838,165 856,188 848,216 L732,812 C725,838 704,852 676,850 L206,826 C178,824 164,802 170,776 L242,210 C245,192 254,182 268,182 Z" fill="url(#glBoard)"/>
+          <path d="M268,182 L808,166 C838,165 856,188 848,216 L732,812 C725,838 704,852 676,850 L206,826 C178,824 164,802 170,776 L242,210 C245,192 254,182 268,182 Z" fill="none" stroke="#050810" stroke-opacity=".55" stroke-width="18" filter="url(#glBlur5)"/>
+        </g>
+        <path d="M268,182 L808,166 C838,165 856,188 848,216 L732,812 C725,838 704,852 676,850 L206,826 C178,824 164,802 170,776 L242,210 C245,192 254,182 268,182 Z" fill="none" stroke="url(#glRim)" stroke-width="3.5"/>
+        <path d="M270,185 L804,169" stroke="#FFFFFF" stroke-opacity=".8" stroke-width="3.2" stroke-linecap="round"/>
+        <g filter="url(#glDrop)">
+          <path d="M220,308 L808,278 L814,348 L226,378 Z" fill="url(#glBar)"/>
+          <g clip-path="url(#glBarClip)">
+            <rect x="210" y="270" width="620" height="30" fill="url(#glBarSheen)"/>
+            <path d="M220,360 L814,330 L814,350 L220,380 Z" fill="#FF9B82" opacity=".22" filter="url(#glBlur5)"/>
+          </g>
+          <path d="M224,312 L806,282" stroke="#FFFFFF" stroke-opacity=".88" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M262.5,429.6 L427.5,566.0 L262.5,702.4 L225.5,657.6 L336.5,566.0 L225.5,474.4 Z" fill="url(#glWhiteFill)" stroke="#FFFFFF" stroke-opacity=".85" stroke-width="2.5" stroke-linejoin="round"/>
+          <g clip-path="url(#glLClip)">
+            <path d="M244,452 L382,566" stroke="#FFFFFF" stroke-opacity=".9" stroke-width="9" filter="url(#glBlur5)"/>
+            <path d="M244,680 L382,566" stroke="#8FB8FF" stroke-opacity=".45" stroke-width="10" filter="url(#glBlur5)"/>
+          </g>
+          <path d="M761.5,429.6 L596.5,566.0 L761.5,702.4 L798.5,657.6 L687.5,566.0 L798.5,474.4 Z" fill="url(#glRedFill)" stroke="#FFB8A6" stroke-opacity=".8" stroke-width="2.5" stroke-linejoin="round"/>
+          <g clip-path="url(#glRClip)">
+            <path d="M780,452 L642,566" stroke="#FFD8CC" stroke-opacity=".85" stroke-width="8" filter="url(#glBlur5)"/>
+            <path d="M780,680 L642,566" stroke="#8E0B18" stroke-opacity=".55" stroke-width="11" filter="url(#glBlur5)"/>
+          </g>
+        </g>
+        <ellipse cx="598" cy="765.9" rx="68.2" ry="24.8" fill="#FF5438" opacity=".38" filter="url(#glBlur12)"/>
+        <circle cx="594" cy="707" r="62" fill="url(#glBall)"/>
+        <g clip-path="url(#glBallClip)">
+          <path d="M 595.8 647.2 L 595.8 771.2" fill="none" stroke="#FFD9C8" stroke-width="1.8" stroke-linecap="round" opacity=".5"/><path d="M 533.8 709.2 L 657.8 709.2" fill="none" stroke="#FFD9C8" stroke-width="1.8" stroke-linecap="round" opacity=".5"/><path d="M 551.2 666.4 C 580.3 687.5, 580.3 730.9, 551.2 752.0" fill="none" stroke="#FFD9C8" stroke-width="1.8" stroke-linecap="round" opacity=".5"/><path d="M 640.4 666.4 C 611.3 687.5, 611.3 730.9, 640.4 752.0" fill="none" stroke="#FFD9C8" stroke-width="1.8" stroke-linecap="round" opacity=".5"/>
+          <path d="M 594.0 645.0 L 594.0 769.0" fill="none" stroke="#5A0D16" stroke-width="5.5" stroke-linecap="round" opacity=".68"/><path d="M 532.0 707.0 L 656.0 707.0" fill="none" stroke="#5A0D16" stroke-width="5.5" stroke-linecap="round" opacity=".68"/><path d="M 549.4 664.2 C 578.5 685.3, 578.5 728.7, 549.4 749.8" fill="none" stroke="#5A0D16" stroke-width="5.5" stroke-linecap="round" opacity=".68"/><path d="M 638.6 664.2 C 609.5 685.3, 609.5 728.7, 638.6 749.8" fill="none" stroke="#5A0D16" stroke-width="5.5" stroke-linecap="round" opacity=".68"/>
+          <circle cx="615.7" cy="733.04" r="38.44" fill="#FF805C" opacity=".35" filter="url(#glBlur12)"/>
+        </g>
+        <circle cx="594" cy="707" r="61" fill="none" stroke="#FFE4D6" stroke-opacity=".62" stroke-width="2"/>
+        <path d="M 543.16 730.56 A 55.800000000000004 55.800000000000004 0 0 1 607.64 652.44" fill="none" stroke="#FFFFFF" stroke-opacity=".88" stroke-width="6" stroke-linecap="round"/>
+        <ellipse cx="572.92" cy="682.2" rx="14.879999999999999" ry="7.4399999999999995" transform="rotate(-30 572.92 682.2)" fill="#FFFFFF" opacity=".5" filter="url(#glBlur5)"/>
+        <path d="M 584.7 762.8 A 57.04 57.04 0 0 0 646.7 725.6" fill="none" stroke="#FFB59C" stroke-opacity=".65" stroke-width="4" stroke-linecap="round"/>
+      </g></svg>

@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+      
+    <defs>
+      <linearGradient id="se-red" x1="0.15" y1="0" x2="0.85" y2="1">
+        <stop offset="0%" stop-color="#FF7A4D"/>
+        <stop offset="45%" stop-color="#F43F36"/>
+        <stop offset="100%" stop-color="#D91B26"/>
+      </linearGradient>
+      <linearGradient id="se-redSheen" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".55"/>
+        <stop offset="40%" stop-color="#FFFFFF" stop-opacity=".08"/>
+        <stop offset="100%" stop-color="#7A0808" stop-opacity=".22"/>
+      </linearGradient>
+      <linearGradient id="se-obsidian" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stop-color="#323844"/>
+        <stop offset="45%" stop-color="#1B1F27"/>
+        <stop offset="100%" stop-color="#0D0F14"/>
+      </linearGradient>
+      <linearGradient id="se-titanium" x1="0" y1="0" x2="0.8" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF"/>
+        <stop offset="55%" stop-color="#F0F3F8"/>
+        <stop offset="100%" stop-color="#DDE3ED"/>
+      </linearGradient>
+      <linearGradient id="se-whiteFg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF"/>
+        <stop offset="100%" stop-color="#E8ECF3"/>
+      </linearGradient>
+      <radialGradient id="se-redGlow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#FF3B30" stop-opacity=".38"/>
+        <stop offset="100%" stop-color="#FF3B30" stop-opacity="0"/>
+      </radialGradient>
+      <filter id="se-shadow" x="-30%" y="-30%" width="160%" height="170%">
+        <feDropShadow dx="0" dy="26" stdDeviation="28" flood-color="#0B0E16" flood-opacity=".26"/>
+      </filter>
+      <filter id="se-fgDrop" x="-30%" y="-30%" width="160%" height="170%">
+        <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000000" flood-opacity=".28"/>
+      </filter>
+    </defs>
+    
+      <defs><clipPath id="se-shieldClip"><path d="M236,192 L818,156 C846,154 868,174 872,202 L892,554 C894,622 864,686 812,726 L548,912 C526,928 498,928 476,912 L212,726 C160,686 130,622 132,554 L152,236 C156,210 176,194 204,194 Z"/></clipPath></defs>
+      <g filter="url(#se-shadow)">
+        <path d="M236,192 L818,156 C846,154 868,174 872,202 L892,554 C894,622 864,686 812,726 L548,912 C526,928 498,928 476,912 L212,726 C160,686 130,622 132,554 L152,236 C156,210 176,194 204,194 Z" fill="url(#se-obsidian)" stroke-linejoin="round"/>
+      </g>
+      <g clip-path="url(#se-shieldClip)">
+        <circle cx="240" cy="810" r="300" fill="url(#se-redGlow)"/>
+      </g>
+      <path d="M236,192 L818,156 C846,154 868,174 872,202 L892,554 C894,622 864,686 812,726 L548,912 C526,928 498,928 476,912 L212,726 C160,686 130,622 132,554 L152,236 C156,210 176,194 204,194 Z" fill="none" stroke="#FFFFFF" stroke-opacity=".26" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M236,192 L818,156" stroke="#FFFFFF" stroke-opacity=".45" stroke-width="4" stroke-linecap="round"/>
+      <g filter="url(#se-fgDrop)">
+        <g fill="url(#se-red)"><rect x="442" y="282" width="34" height="112" rx="6" transform="rotate(26 459 338)"/><rect x="495" y="268" width="34" height="126" rx="6" transform="rotate(26 512 331)"/><rect x="548" y="282" width="34" height="112" rx="6" transform="rotate(26 565 338)"/></g>
+        
+      <path d="M266,452 L468,510 L452,548 L256,494 Z" fill="url(#se-whiteFg)"/>
+      <path d="M758,452 L556,510 L572,548 L768,494 Z" fill="url(#se-whiteFg)"/>
+    
+        
+      <path d="M304,512 L446,552 L436,572 L296,534 Z" fill="url(#se-red)"/>
+      <path d="M720,512 L578,552 L588,572 L728,534 Z" fill="url(#se-red)"/>
+    
+        <path d="M448,622 L512,658 L576,622 L558,664 L512,692 L466,664 Z" fill="url(#se-whiteFg)"/>
+      </g>
+    </svg>

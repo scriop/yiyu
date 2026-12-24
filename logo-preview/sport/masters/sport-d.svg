@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+      
+    <defs>
+      <linearGradient id="sd-red" x1="0.15" y1="0" x2="0.85" y2="1">
+        <stop offset="0%" stop-color="#FF7A4D"/>
+        <stop offset="45%" stop-color="#F43F36"/>
+        <stop offset="100%" stop-color="#D91B26"/>
+      </linearGradient>
+      <linearGradient id="sd-redSheen" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".55"/>
+        <stop offset="40%" stop-color="#FFFFFF" stop-opacity=".08"/>
+        <stop offset="100%" stop-color="#7A0808" stop-opacity=".22"/>
+      </linearGradient>
+      <linearGradient id="sd-obsidian" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stop-color="#323844"/>
+        <stop offset="45%" stop-color="#1B1F27"/>
+        <stop offset="100%" stop-color="#0D0F14"/>
+      </linearGradient>
+      <linearGradient id="sd-titanium" x1="0" y1="0" x2="0.8" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF"/>
+        <stop offset="55%" stop-color="#F0F3F8"/>
+        <stop offset="100%" stop-color="#DDE3ED"/>
+      </linearGradient>
+      <linearGradient id="sd-whiteFg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF"/>
+        <stop offset="100%" stop-color="#E8ECF3"/>
+      </linearGradient>
+      <radialGradient id="sd-redGlow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#FF3B30" stop-opacity=".38"/>
+        <stop offset="100%" stop-color="#FF3B30" stop-opacity="0"/>
+      </radialGradient>
+      <filter id="sd-shadow" x="-30%" y="-30%" width="160%" height="170%">
+        <feDropShadow dx="0" dy="26" stdDeviation="28" flood-color="#0B0E16" flood-opacity=".26"/>
+      </filter>
+      <filter id="sd-fgDrop" x="-30%" y="-30%" width="160%" height="170%">
+        <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000000" flood-opacity=".28"/>
+      </filter>
+    </defs>
+    
+      <g filter="url(#sd-shadow)" stroke-linejoin="round">
+        <g fill="url(#sd-red)" stroke="url(#sd-red)" stroke-width="10" stroke-linejoin="round"><path d="M232,642 Q330.0,512.0 452,366 L306,708 Q269.0,679.0 232,642 Z"/><path d="M350,734 Q456.0,503.0 586,256 L430,792 Q390.0,767.0 350,734 Z"/><path d="M470,754 Q549.0,491.0 652,212 L550,810 Q510.0,786.0 470,754 Z"/></g>
+        <g fill="url(#sd-redSheen)" opacity=".42"><path d="M232,642 Q330.0,512.0 452,366 L306,708 Q269.0,679.0 232,642 Z"/><path d="M350,734 Q456.0,503.0 586,256 L430,792 Q390.0,767.0 350,734 Z"/><path d="M470,754 Q549.0,491.0 652,212 L550,810 Q510.0,786.0 470,754 Z"/></g>
+        <g fill="none" stroke="#FFFFFF" stroke-opacity=".32" stroke-width="2.5"><path d="M232,642 Q330.0,512.0 452,366 L306,708 Q269.0,679.0 232,642 Z"/><path d="M350,734 Q456.0,503.0 586,256 L430,792 Q390.0,767.0 350,734 Z"/><path d="M470,754 Q549.0,491.0 652,212 L550,810 Q510.0,786.0 470,754 Z"/></g>
+      </g>
+    </svg>

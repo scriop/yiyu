@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+      <defs>
+        <linearGradient id="skBoard" x1="0" y1="0" x2="0.85" y2="1">
+          <stop offset="0%" stop-color="#3B424F"/><stop offset="45%" stop-color="#1E222B"/><stop offset="100%" stop-color="#10131A"/>
+        </linearGradient>
+        <linearGradient id="skRed" x1="0.2" y1="0" x2="0.7" y2="1">
+          <stop offset="0%" stop-color="#FF8E6B"/><stop offset="35%" stop-color="#F54934"/><stop offset="100%" stop-color="#C21820"/>
+        </linearGradient>
+        <linearGradient id="skWhite" x1="0" y1="0" x2="0.4" y2="1">
+          <stop offset="0%" stop-color="#FFFFFF"/><stop offset="55%" stop-color="#EDF1F7"/><stop offset="100%" stop-color="#BFC9D9"/>
+        </linearGradient>
+        <radialGradient id="skBall" cx="0.34" cy="0.3" r="0.78">
+          <stop offset="0%" stop-color="#FFA877"/><stop offset="30%" stop-color="#FA6B3C"/><stop offset="68%" stop-color="#DD3720"/><stop offset="100%" stop-color="#8F1512"/>
+        </radialGradient>
+        <pattern id="skCarbon" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(-4)">
+          <rect width="22" height="22" fill="none"/>
+          <rect x="0" y="0" width="11" height="11" fill="#FFFFFF" opacity="0.035"/>
+          <rect x="11" y="11" width="11" height="11" fill="#FFFFFF" opacity="0.035"/>
+        </pattern>
+        <filter id="skBoardSh" x="-25%" y="-25%" width="150%" height="160%">
+          <feDropShadow dx="0" dy="24" stdDeviation="22" flood-color="#05070C" flood-opacity="0.55"/>
+        </filter>
+        <filter id="skBevel" x="-25%" y="-25%" width="150%" height="160%">
+          <feDropShadow dx="0" dy="9" stdDeviation="7" flood-color="#05070C" flood-opacity="0.52"/>
+          <feDropShadow dx="0" dy="-2" stdDeviation="1.2" flood-color="#FFFFFF" flood-opacity="0.3"/>
+        </filter>
+        <filter id="skPebble" x="0%" y="0%" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.62" numOctaves="2" seed="11" result="n"/>
+          <feDiffuseLighting in="n" lighting-color="#FFFFFF" surfaceScale="1.8" result="l">
+            <feDistantLight azimuth="225" elevation="52"/>
+          </feDiffuseLighting>
+          <feComposite in="l" in2="SourceGraphic" operator="in"/>
+        </filter>
+        <filter id="skSoft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter>
+        <filter id="skSoft3" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
+        <clipPath id="skBallClip"><circle cx="594" cy="707" r="62"/></clipPath>
+      </defs>
+      <g>
+        <path d="M268,182 L808,166 C838,165 856,188 848,216 L732,812 C725,838 704,852 676,850 L206,826 C178,824 164,802 170,776 L242,210 C245,192 254,182 268,182 Z" fill="url(#skBoard)" filter="url(#skBoardSh)"/>
+        <path d="M268,182 L808,166 C838,165 856,188 848,216 L732,812 C725,838 704,852 676,850 L206,826 C178,824 164,802 170,776 L242,210 C245,192 254,182 268,182 Z" fill="url(#skCarbon)"/>
+        <path d="M268,182 L808,166 C838,165 856,188 848,216 L732,812 C725,838 704,852 676,850 L206,826 C178,824 164,802 170,776 L242,210 C245,192 254,182 268,182 Z" fill="none" stroke="#FFFFFF" stroke-opacity=".24" stroke-width="3"/>
+        <path d="M270,185 L806,169" stroke="#FFFFFF" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>
+        <g filter="url(#skBevel)">
+          <path d="M262.5,429.6 L427.5,566.0 L262.5,702.4 L225.5,657.6 L336.5,566.0 L225.5,474.4 Z" fill="url(#skWhite)" stroke="#FFFFFF" stroke-opacity=".7" stroke-width="1.5"/>
+          <path d="M761.5,429.6 L596.5,566.0 L761.5,702.4 L798.5,657.6 L687.5,566.0 L798.5,474.4 Z" fill="url(#skRed)" stroke="#FF9B80" stroke-opacity=".45" stroke-width="1.5"/>
+          <path d="M220,308 L808,278 L814,348 L226,378 Z" fill="url(#skRed)"/>
+        </g>
+        <path d="M224,312 L806,282" stroke="#FFE0D4" stroke-opacity=".85" stroke-width="3.5" stroke-linecap="round"/>
+        <path d="M226,376 L814,346" stroke="#7A0B12" stroke-opacity=".65" stroke-width="3"/>
+        <ellipse cx="600" cy="764.04" rx="63.24" ry="23.56" fill="#000000" opacity=".55" filter="url(#skSoft)"/>
+        <circle cx="594" cy="707" r="62" fill="url(#skBall)"/>
+        <circle cx="594" cy="707" r="62" fill="#808080" filter="url(#skPebble)" opacity=".34" style="mix-blend-mode:overlay"/>
+        <g clip-path="url(#skBallClip)">
+          <path d="M 595.5 647.0 L 595.5 771.0" fill="none" stroke="#FF9E78" stroke-width="2.2" stroke-linecap="round" opacity=".4"/><path d="M 533.5 709.0 L 657.5 709.0" fill="none" stroke="#FF9E78" stroke-width="2.2" stroke-linecap="round" opacity=".4"/><path d="M 550.9 666.2 C 580.0 687.3, 580.0 730.7, 550.9 751.8" fill="none" stroke="#FF9E78" stroke-width="2.2" stroke-linecap="round" opacity=".4"/><path d="M 640.1 666.2 C 611.0 687.3, 611.0 730.7, 640.1 751.8" fill="none" stroke="#FF9E78" stroke-width="2.2" stroke-linecap="round" opacity=".4"/>
+          <path d="M 594.0 645.0 L 594.0 769.0" fill="none" stroke="#330909" stroke-width="7" stroke-linecap="round" /><path d="M 532.0 707.0 L 656.0 707.0" fill="none" stroke="#330909" stroke-width="7" stroke-linecap="round" /><path d="M 549.4 664.2 C 578.5 685.3, 578.5 728.7, 549.4 749.8" fill="none" stroke="#330909" stroke-width="7" stroke-linecap="round" /><path d="M 638.6 664.2 C 609.5 685.3, 609.5 728.7, 638.6 749.8" fill="none" stroke="#330909" stroke-width="7" stroke-linecap="round" />
+          <path d="M 593.2 644.2 L 593.2 768.2" fill="none" stroke="#5E1410" stroke-width="1.4" stroke-linecap="round" opacity=".6"/><path d="M 531.2 706.2 L 655.2 706.2" fill="none" stroke="#5E1410" stroke-width="1.4" stroke-linecap="round" opacity=".6"/><path d="M 548.6 663.4 C 577.7 684.5, 577.7 727.9, 548.6 749.0" fill="none" stroke="#5E1410" stroke-width="1.4" stroke-linecap="round" opacity=".6"/><path d="M 637.8 663.4 C 608.7 684.5, 608.7 727.9, 637.8 749.0" fill="none" stroke="#5E1410" stroke-width="1.4" stroke-linecap="round" opacity=".6"/>
+        </g>
+        <circle cx="594" cy="707" r="62" fill="none" stroke="#FFAB85" stroke-opacity=".35" stroke-width="1.6"/>
+        <ellipse cx="571.68" cy="679.72" rx="21.080000000000002" ry="10.540000000000001" transform="rotate(-32 571.68 679.72)" fill="#FFFFFF" opacity=".55" filter="url(#skSoft3)"/>
+        <ellipse cx="570.44" cy="679.1" rx="8.680000000000001" ry="4.340000000000001" transform="rotate(-32 570.44 679.1)" fill="#FFFFFF" opacity=".65"/>
+      </g></svg>

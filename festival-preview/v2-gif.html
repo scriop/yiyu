@@ -1,0 +1,20 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<link rel="stylesheet" href="festival.css"><style>
+  html, body { background: #E9EDF4; }
+  .wrap { width: 820px; padding: 14px 14px 12px; background: #E9EDF4; }
+  .grid { display: grid; grid-template-columns: repeat(2, 384px); gap: 12px; }
+  .tag { font-size: 12px; font-weight: 700; color: #4B5566; margin: 0 4px 5px; }
+</style></head><body class="theme-light"><div class="wrap"><div class="grid" id="g"></div></div>
+<script src="festival-v2.js"></script>
+<script>
+const items = [
+  ['春节 · 烟花绽放', 'spring', { hLogo:'gs', aLogo:'den', home:'勇士', away:'掘金', hRec:'西部第6 · 18胜11负', aRec:'西部第3 · 22胜7负', score:'102 : 99', started:true, live:true, status:'第3节 · 08:41', wp:{title:'实时胜率参考 · ESPN', hp:53.8, hpText:'53.8'}, seed:21 }],
+  ['元旦 · 派对帽与彩纸屑', 'ny', { hLogo:'lal', aLogo:'gs', home:'湖人', away:'勇士', hRec:'西部第4 · 20胜8负', aRec:'西部第6 · 18胜11负', score:'105 : 108', started:true, live:true, status:'第4节 · 01:12', wp:{title:'实时胜率参考 · ESPN', hp:41, hpText:'41'}, seed:61 }],
+  ['万圣节 · 小蝙蝠与橙紫星光', 'halloween', { hLogo:'lal', aLogo:'gs', home:'湖人', away:'勇士', hRec:'西部第4 · 20胜8负', aRec:'西部第6 · 18胜11负', score:'09:30', started:false, live:false, status:'未开始', wp:{title:'赛前模型预测 · ESPN', hp:52.4, hpText:'52.4'}, seed:72 }],
+  ['中秋节 · 金月与桂花飘落', 'midautumn', { hLogo:'phx', aLogo:'dal', home:'太阳', away:'独行侠', hRec:'西部第7 · 17胜12负', aRec:'西部第5 · 19胜10负', score:'09:00', started:false, live:false, status:'未开始', wp:{title:'赛前模型预测 · ESPN', hp:48.6, hpText:'48.6'}, seed:91 }],
+];
+document.getElementById('g').innerHTML = items.map(([t, th, c]) =>
+  `<div class="stage theme-light" style="padding:12px 12px 10px"><div class="tag">${t}</div>${groupHeaderV2(th)}${cardHtmlV2(c, th, false)}</div>`
+).join('');
+window.drawAll(Number(new URLSearchParams(location.search).get('t') || 0));
+</script></body></html>

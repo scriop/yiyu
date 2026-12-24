@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+    <defs>
+      <linearGradient id="s9_2-red" x1="0.15" y1="0" x2="0.85" y2="1">
+        <stop offset="0%" stop-color="#FF744D"/>
+        <stop offset="50%" stop-color="#F04436"/>
+        <stop offset="100%" stop-color="#D21D26"/>
+      </linearGradient>
+      <radialGradient id="s9_2-ball" cx="0.32" cy="0.26" r="0.8">
+        <stop offset="0%" stop-color="#FF8C5C"/>
+        <stop offset="45%" stop-color="#F64832"/>
+        <stop offset="100%" stop-color="#C71B22"/>
+      </radialGradient>
+      <linearGradient id="s9_2-dark" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stop-color="#313845"/>
+        <stop offset="50%" stop-color="#1A1E26"/>
+        <stop offset="100%" stop-color="#0E1117"/>
+      </linearGradient>
+      <linearGradient id="s9_2-turf" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#2BB97E"/>
+        <stop offset="55%" stop-color="#138C5D"/>
+        <stop offset="100%" stop-color="#0A5D3F"/>
+      </linearGradient>
+      <linearGradient id="s9_2-gold" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FFE7A3"/>
+        <stop offset="55%" stop-color="#EEB85A"/>
+        <stop offset="100%" stop-color="#C98A29"/>
+      </linearGradient>
+      <linearGradient id="s9_2-sheen" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".42"/>
+        <stop offset="45%" stop-color="#FFFFFF" stop-opacity=".06"/>
+        <stop offset="100%" stop-color="#000000" stop-opacity=".10"/>
+      </linearGradient>
+      <filter id="s9_2-shadow" x="-30%" y="-30%" width="160%" height="175%">
+        <feDropShadow dx="0" dy="22" stdDeviation="24" flood-color="#0B1020" flood-opacity=".24"/>
+      </filter>
+    </defs>
+    
+      <g filter="url(#s9_2-shadow)">
+        <path d="M268,182 L808,166 C838,165 856,188 848,216 L732,812 C725,838 704,852 676,850 L206,826 C178,824 164,802 170,776 L242,210 C245,192 254,182 268,182 Z" fill="url(#s9_2-dark)" stroke-linejoin="round"/>
+        <path d="M268,182 L808,166 C838,165 856,188 848,216 L732,812 C725,838 704,852 676,850 L206,826 C178,824 164,802 170,776 L242,210 C245,192 254,182 268,182 Z" fill="none" stroke="#FFFFFF" stroke-opacity=".20" stroke-width="4" stroke-linejoin="round"/>
+      </g>
+      <path d="M284,372 L414,510 L284,648 L244,608 L334,510 L244,412 Z" fill="#F5F7FB"/>
+      <path d="M740,372 L610,510 L740,648 L780,608 L690,510 L780,412 Z" fill="url(#s9_2-red)"/>
+      <rect x="500" y="384" width="24" height="252" rx="6" transform="rotate(12 512 510)" fill="#FF4B3A"/></svg>

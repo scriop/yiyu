@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+      
+    <defs>
+      <linearGradient id="sf-red" x1="0.15" y1="0" x2="0.85" y2="1">
+        <stop offset="0%" stop-color="#FF7A4D"/>
+        <stop offset="45%" stop-color="#F43F36"/>
+        <stop offset="100%" stop-color="#D91B26"/>
+      </linearGradient>
+      <linearGradient id="sf-redSheen" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".55"/>
+        <stop offset="40%" stop-color="#FFFFFF" stop-opacity=".08"/>
+        <stop offset="100%" stop-color="#7A0808" stop-opacity=".22"/>
+      </linearGradient>
+      <linearGradient id="sf-obsidian" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stop-color="#323844"/>
+        <stop offset="45%" stop-color="#1B1F27"/>
+        <stop offset="100%" stop-color="#0D0F14"/>
+      </linearGradient>
+      <linearGradient id="sf-titanium" x1="0" y1="0" x2="0.8" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF"/>
+        <stop offset="55%" stop-color="#F0F3F8"/>
+        <stop offset="100%" stop-color="#DDE3ED"/>
+      </linearGradient>
+      <linearGradient id="sf-whiteFg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF"/>
+        <stop offset="100%" stop-color="#E8ECF3"/>
+      </linearGradient>
+      <radialGradient id="sf-redGlow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#FF3B30" stop-opacity=".38"/>
+        <stop offset="100%" stop-color="#FF3B30" stop-opacity="0"/>
+      </radialGradient>
+      <filter id="sf-shadow" x="-30%" y="-30%" width="160%" height="170%">
+        <feDropShadow dx="0" dy="26" stdDeviation="28" flood-color="#0B0E16" flood-opacity=".26"/>
+      </filter>
+      <filter id="sf-fgDrop" x="-30%" y="-30%" width="160%" height="170%">
+        <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000000" flood-opacity=".28"/>
+      </filter>
+    </defs>
+    
+      <defs>
+        <mask id="sf-jcut" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+          <rect width="1024" height="1024" fill="black"/>
+          <path d="M612,326 V576 C612,674 552,734 470,734 C398,734 354,698 348,636" fill="none" stroke="white" stroke-width="102" stroke-linecap="round"/>
+          <rect x="490" y="426" width="220" height="22" transform="rotate(-18 600 437)" fill="black"/>
+        </mask>
+      </defs>
+      <g filter="url(#sf-shadow)">
+        <path d="M286,196 L856,182 C888,181 904,206 890,234 L728,816 C720,840 700,850 674,848 L176,820 C148,818 134,796 144,768 L256,226 C262,206 272,196 286,196 Z" fill="url(#sf-titanium)" stroke-linejoin="round"/>
+        <path d="M286,196 L856,182 C888,181 904,206 890,234 L728,816 C720,840 700,850 674,848 L176,820 C148,818 134,796 144,768 L256,226 C262,206 272,196 286,196 Z" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-opacity=".95" stroke-linejoin="round"/>
+        <path d="M286,196 L856,182 C888,181 904,206 890,234 L728,816 C720,840 700,850 674,848 L176,820 C148,818 134,796 144,768 L256,226 C262,206 272,196 286,196 Z" fill="none" stroke="#AAB5C6" stroke-width="5" stroke-opacity=".85" stroke-linejoin="round"/>
+      </g>
+      <g filter="url(#sf-fgDrop)" transform="rotate(9 512 530)">
+        <rect x="260" y="270" width="460" height="520" fill="url(#sf-red)" mask="url(#sf-jcut)"/>
+      </g>
+    </svg>

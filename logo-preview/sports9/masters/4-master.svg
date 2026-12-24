@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+    <defs>
+      <linearGradient id="s9_4-red" x1="0.15" y1="0" x2="0.85" y2="1">
+        <stop offset="0%" stop-color="#FF744D"/>
+        <stop offset="50%" stop-color="#F04436"/>
+        <stop offset="100%" stop-color="#D21D26"/>
+      </linearGradient>
+      <radialGradient id="s9_4-ball" cx="0.32" cy="0.26" r="0.8">
+        <stop offset="0%" stop-color="#FF8C5C"/>
+        <stop offset="45%" stop-color="#F64832"/>
+        <stop offset="100%" stop-color="#C71B22"/>
+      </radialGradient>
+      <linearGradient id="s9_4-dark" x1="0.1" y1="0" x2="0.9" y2="1">
+        <stop offset="0%" stop-color="#313845"/>
+        <stop offset="50%" stop-color="#1A1E26"/>
+        <stop offset="100%" stop-color="#0E1117"/>
+      </linearGradient>
+      <linearGradient id="s9_4-turf" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#2BB97E"/>
+        <stop offset="55%" stop-color="#138C5D"/>
+        <stop offset="100%" stop-color="#0A5D3F"/>
+      </linearGradient>
+      <linearGradient id="s9_4-gold" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FFE7A3"/>
+        <stop offset="55%" stop-color="#EEB85A"/>
+        <stop offset="100%" stop-color="#C98A29"/>
+      </linearGradient>
+      <linearGradient id="s9_4-sheen" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".42"/>
+        <stop offset="45%" stop-color="#FFFFFF" stop-opacity=".06"/>
+        <stop offset="100%" stop-color="#000000" stop-opacity=".10"/>
+      </linearGradient>
+      <filter id="s9_4-shadow" x="-30%" y="-30%" width="160%" height="175%">
+        <feDropShadow dx="0" dy="22" stdDeviation="24" flood-color="#0B1020" flood-opacity=".24"/>
+      </filter>
+    </defs>
+    
+      <defs><clipPath id="s9_4-turfClip"><path d="M268,180 L834,152 L854,176 L788,836 L766,856 L204,884 L170,856 L238,206 Z"/></clipPath></defs>
+      <g filter="url(#s9_4-shadow)">
+        <path d="M268,180 L834,152 L854,176 L788,836 L766,856 L204,884 L170,856 L238,206 Z" fill="url(#s9_4-turf)" stroke-linejoin="round"/>
+        <g clip-path="url(#s9_4-turfClip)" fill="#FFFFFF" opacity=".06">
+          <path d="M120,140 L210,130 L150,920 L60,920 Z"/>
+          <path d="M300,130 L390,120 L330,930 L240,930 Z"/>
+          <path d="M480,120 L570,110 L510,940 L420,940 Z"/>
+          <path d="M660,110 L750,100 L690,950 L600,950 Z"/>
+        </g>
+      </g>
+      <path d="M292,238 L788,212 L736,794 L240,824 Z" fill="none" stroke="#FFFFFF" stroke-opacity=".86" stroke-width="12" stroke-linejoin="round"/>
+      <path d="M266,531 L762,503" stroke="#FFFFFF" stroke-opacity=".86" stroke-width="12"/>
+      <g transform="rotate(-4 514 517)">
+        <ellipse cx="514" cy="517" rx="112" ry="104" fill="none" stroke="#FFFFFF" stroke-opacity=".9" stroke-width="12"/>
+        <circle cx="514" cy="517" r="12" fill="#FFFFFF"/>
+      </g>
+      <path d="M268,180 L834,152 L854,176 L788,836 L766,856 L204,884 L170,856 L238,206 Z" fill="none" stroke="#FFFFFF" stroke-opacity=".22" stroke-width="3" stroke-linejoin="round"/></svg>
