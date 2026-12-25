@@ -87,6 +87,7 @@ import com.yiyu.app.data.PregameProb
 import com.yiyu.app.data.WinProbMath
 import com.yiyu.app.data.WinProbPoint
 import com.yiyu.app.data.WinProbSummary
+import com.yiyu.app.data.TeamBrandColors
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ErrorRetryCard
 import com.yiyu.app.ui.components.MatchTeamBadge
@@ -218,10 +219,17 @@ fun MatchDetailScreen(
             item(key = "scoreboard", contentType = "scoreboard") {
                 val homeEspnId = if (isNbaGame) teamEspnIdOf(true) else ""
                 val awayEspnId = if (isNbaGame) teamEspnIdOf(false) else ""
+                val curIdx = vm.selectedIndex.coerceIn(0, points.lastIndex)
+                val curPoint = if (hasCurve) points[curIdx] else null
                 ScoreboardCard(
                     match = match,
                     summary = summary,
-                    point = if (hasCurve) points[vm.selectedIndex.coerceIn(0, points.lastIndex)] else null,
+                    point = curPoint,
+                    isPointGameEnd = if (curPoint != null) WinProbMath.isGameEndPoint(
+                        curPoint,
+                        isLastPoint = curIdx >= points.lastIndex,
+                        matchFinished = match.status == MatchStatus.FINISHED || summary?.finalHomeScore != null,
+                    ) else false,
                     onClickHomeTeam = if (homeEspnId.isNotBlank()) {
                         { onOpenTeamDetail(TeamDetailRoute(homeEspnId, match.home.name, match.home.logoUrl)) }
                     } else null,
@@ -333,6 +341,9 @@ fun MatchDetailScreen(
                     }
                     if (showSeasonProf) {
                         item(key = "season_prof_insights", contentType = "season_prof") {
+                            val brandPair = remember(match.home.name, match.away.name, colors.isDark) {
+                                TeamBrandColors.comparisonColors(match.home.name, match.away.name, colors.isDark)
+                            }
                             SeasonTeamStatsCompareCard(
                                 homeStats = seasonProfH,
                                 awayStats = seasonProfA,
@@ -341,6 +352,8 @@ fun MatchDetailScreen(
                                 homeLogo = match.home.logoUrl,
                                 awayLogo = match.away.logoUrl,
                                 motionReduced = motionReduced,
+                                homeColor = Color(brandPair.first.removePrefix("#").toLong(16) or 0xFF000000L),
+                                awayColor = Color(brandPair.second.removePrefix("#").toLong(16) or 0xFF000000L),
                             )
                         }
                     }
@@ -524,11 +537,16 @@ fun MatchDetailScreen(
                             }
                             if (teamStats.isNotEmpty()) {
                                 item(key = "ps_team_compare", contentType = "team_compare") {
+                                    val brandPair = remember(match.home.name, match.away.name, colors.isDark) {
+                                        TeamBrandColors.comparisonColors(match.home.name, match.away.name, colors.isDark)
+                                    }
                                     TeamStatsCompareCard(
                                         items = teamStats,
                                         homeName = match.home.name,
                                         awayName = match.away.name,
                                         motionReduced = motionReduced,
+                                        homeColor = Color(brandPair.first.removePrefix("#").toLong(16) or 0xFF000000L),
+                                        awayColor = Color(brandPair.second.removePrefix("#").toLong(16) or 0xFF000000L),
                                     )
                                 }
                             }
@@ -612,6 +630,7 @@ private fun ScoreboardCard(
     match: MatchItem,
     summary: WinProbSummary?,
     point: WinProbPoint?,
+    isPointGameEnd: Boolean = false,
     onClickHomeTeam: (() -> Unit)? = null,
     onClickAwayTeam: (() -> Unit)? = null,
 ) {
@@ -624,7 +643,7 @@ private fun ScoreboardCard(
         else -> "VS"
     }
     val badgeText = when {
-        point != null && point.minute >= 47.99 -> "比赛结束 · 全场"
+        point != null && isPointGameEnd -> "比赛结束 · 全场"
         point != null -> WinProbMath.periodLabel(point)
         match.status == MatchStatus.NOT_STARTED -> "${formatFullDateTime(match.startTimeMs)} 开赛"
         match.status == MatchStatus.LIVE -> match.liveStageText ?: match.statusDesc.ifBlank { "直播中" }
@@ -720,9 +739,10 @@ private fun ScoreboardCard(
         val hLines = summary?.homeLinescores.orEmpty().ifEmpty { match.homeLinescores }
         val aLines = summary?.awayLinescores.orEmpty().ifEmpty { match.awayLinescores }
         if (point != null) {
-            val hCells = hLines.take(4).map { it.toString() } + List((4 - hLines.size).coerceAtLeast(0)) { "—" }
-            val aCells = aLines.take(4).map { it.toString() } + List((4 - aLines.size).coerceAtLeast(0)) { "—" }
-            val running = if (point.minute >= 47.99) hCells.zip(aCells) else WinProbMath.runningQuarterCells(hLines, aLines, point)
+            val colCount = maxOf(4, hLines.size, aLines.size, point.period.coerceAtLeast(1))
+            val hCells = hLines.take(colCount).map { it.toString() } + List((colCount - hLines.size).coerceAtLeast(0)) { "—" }
+            val aCells = aLines.take(colCount).map { it.toString() } + List((colCount - aLines.size).coerceAtLeast(0)) { "—" }
+            val running = if (isPointGameEnd) hCells.zip(aCells) else WinProbMath.runningQuarterCells(hLines, aLines, point, isEnd = false)
             val rHome = running.map { it.first }
             val rAway = running.map { it.second }
             QuarterTable(
@@ -844,7 +864,7 @@ private fun WinProbReplayCard(
                 awayBlue = colors.awayBlue,
                 textColor = colors.text1,
                 labelColor = colors.text3,
-                onSeekFraction = { frac -> onSeekMinute(frac * 48.0) },
+                onSeekFraction = { frac -> onSeekMinute(frac * maxOf(48.0, points.lastOrNull()?.minute ?: 48.0)) },
             )
         }
 
@@ -951,7 +971,7 @@ private fun WinProbReplayCard(
             )
             Spacer(Modifier.height(3.dp))
             BasicText(
-                "对应比赛时钟 ${if (pt.minute >= 47.99) "0:00" else WinProbMath.formatClockDisplay(pt.clock)}",
+                "对应比赛时钟 ${WinProbMath.formatClockDisplay(pt.clock)}",
                 style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                 maxLines = 1,
             )
@@ -1027,7 +1047,8 @@ private fun WinProbCurveCanvas(
         val pw = (size.width - padL - padR).coerceAtLeast(1f)
         val ph = (size.height - padT - padB).coerceAtLeast(1f)
 
-        fun xOf(m: Double) = (padL + (m.coerceIn(0.0, 48.0) / 48.0) * pw).toFloat()
+        val maxMinute = maxOf(48.0, points.lastOrNull()?.minute ?: 48.0)
+        fun xOf(m: Double) = (padL + (m.coerceIn(0.0, maxMinute) / maxMinute) * pw).toFloat()
         fun yOf(hp: Double) = (padT + (1f - (hp.coerceIn(0.0, 100.0) / 100.0)) * ph).toFloat()
 
         val gridColor = Color(110, 120, 145, 255).copy(alpha = 0.14f)
@@ -1048,7 +1069,7 @@ private fun WinProbCurveCanvas(
             }
         }
 
-        for (m in listOf(12.0, 24.0, 36.0)) {
+        for (m in if (maxMinute > 48.05) listOf(12.0, 24.0, 36.0, 48.0) else listOf(12.0, 24.0, 36.0)) {
             val x = xOf(m)
             val seg = ph / 24f
             for (s in 0 until 24 step 2) {
@@ -1115,18 +1136,29 @@ private fun WinProbCurveCanvas(
         nc.drawText("0", padL - 4.dp.toPx(), yOf(0.0) + 3.dp.toPx(), labelPaint)
 
 
-        for (m in listOf(0, 12, 24, 36, 48)) {
-            val alignX = when (m) {
-                0 -> padL + 4.dp.toPx()
-                48 -> padL + pw - 4.dp.toPx()
-                else -> xOf(m.toDouble())
+        if (maxMinute > 48.05) {
+            labelPaint.textAlign = android.graphics.Paint.Align.LEFT
+            nc.drawText("0分", padL + 4.dp.toPx(), size.height - 4.dp.toPx(), labelPaint)
+            labelPaint.textAlign = android.graphics.Paint.Align.CENTER
+            for (m in listOf(12, 24, 36)) {
+                nc.drawText("${m}分", xOf(m.toDouble()), size.height - 4.dp.toPx(), labelPaint)
             }
-            labelPaint.textAlign = when (m) {
-                0 -> android.graphics.Paint.Align.LEFT
-                48 -> android.graphics.Paint.Align.RIGHT
-                else -> android.graphics.Paint.Align.CENTER
+            labelPaint.textAlign = android.graphics.Paint.Align.RIGHT
+            nc.drawText("加时", padL + pw - 4.dp.toPx(), size.height - 4.dp.toPx(), labelPaint)
+        } else {
+            for (m in listOf(0, 12, 24, 36, 48)) {
+                val alignX = when (m) {
+                    0 -> padL + 4.dp.toPx()
+                    48 -> padL + pw - 4.dp.toPx()
+                    else -> xOf(m.toDouble())
+                }
+                labelPaint.textAlign = when (m) {
+                    0 -> android.graphics.Paint.Align.LEFT
+                    48 -> android.graphics.Paint.Align.RIGHT
+                    else -> android.graphics.Paint.Align.CENTER
+                }
+                nc.drawText("${m}分", alignX, size.height - 4.dp.toPx(), labelPaint)
             }
-            nc.drawText("${m}分", alignX, size.height - 4.dp.toPx(), labelPaint)
         }
     }
 }
@@ -1200,7 +1232,7 @@ private fun QuarterTable(
             .background(colors.innerFill, RoundedCornerShape(14.dp))
             .padding(horizontal = 4.dp, vertical = 8.dp),
     ) {
-        QuarterTableRow("球队", (1..count).map { "${it}节" }, "总分", header = true)
+        QuarterTableRow("球队", (1..count).map { i -> when (i) { in 1..4 -> "${i}节"; 5 -> "加时"; else -> "加时${i - 4}" } }, "总分", header = true)
         Spacer(Modifier.height(4.dp))
         QuarterTableRow(homeName, hVals, homeTotal, header = false)
         Spacer(Modifier.height(4.dp))
@@ -1228,6 +1260,7 @@ private fun QuarterTableRow(label: String, values: List<String>, total: String, 
                 lineHeightStyle = LiquidLineHeightStyle,
             ),
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
         )
         values.forEach { v ->
@@ -1796,8 +1829,9 @@ private fun TeamLeadersInsightCard(
 }
 
 @Composable
-private fun HatchSwatch(widthDp: Dp = 14.dp, heightDp: Dp = 14.dp) {
+private fun HatchSwatch(widthDp: Dp = 14.dp, heightDp: Dp = 14.dp, color: Color? = null) {
     val colors = LiquidTheme.colors
+    val stripeColor = color ?: colors.text2
     Canvas(
         modifier = Modifier
             .size(widthDp, heightDp)
@@ -1807,7 +1841,7 @@ private fun HatchSwatch(widthDp: Dp = 14.dp, heightDp: Dp = 14.dp) {
         val step = 4.dp.toPx()
         var x = -size.height
         while (x < size.width + size.height) {
-            drawLine(colors.text2, Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = 1.8.dp.toPx())
+            drawLine(stripeColor, Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = 1.8.dp.toPx())
             x += step
         }
     }
@@ -1822,6 +1856,8 @@ private fun SeasonTeamStatsCompareCard(
     homeLogo: String?,
     awayLogo: String?,
     motionReduced: Boolean = false,
+    homeColor: Color? = null,
+    awayColor: Color? = null,
 ) {
     val colors = LiquidTheme.colors
     data class Metric(val label: String, val lv: Double?, val rv: Double?, val pct: Boolean)
@@ -1847,14 +1883,14 @@ private fun SeasonTeamStatsCompareCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 MatchTeamBadge(logoUrl = homeLogo, teamName = homeName, size = 26.dp)
                 Spacer(Modifier.width(8.dp))
-                HatchSwatch(14.dp, 14.dp)
+                HatchSwatch(14.dp, 14.dp, color = homeColor)
                 Spacer(Modifier.width(6.dp))
                 BasicText(homeName, style = TextStyle(color = colors.text2, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle), maxLines = 1)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BasicText(awayName, style = TextStyle(color = colors.text2, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle), maxLines = 1)
                 Spacer(Modifier.width(6.dp))
-                Box(Modifier.size(14.dp).background(colors.accent, RoundedCornerShape(3.dp)))
+                Box(Modifier.size(14.dp).background(awayColor ?: colors.accent, RoundedCornerShape(3.dp)))
                 Spacer(Modifier.width(8.dp))
                 MatchTeamBadge(logoUrl = awayLogo, teamName = awayName, size = 26.dp)
             }
@@ -1882,7 +1918,7 @@ private fun SeasonTeamStatsCompareCard(
                     BasicText(
                         valStr(m.lv),
                         modifier = Modifier.weight(1f),
-                        style = TextStyle(color = colors.text1, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum", lineHeight = 24.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        style = TextStyle(color = homeColor ?: colors.text1, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum", lineHeight = 24.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                         maxLines = 1,
                     )
                     BasicText(
@@ -1894,14 +1930,14 @@ private fun SeasonTeamStatsCompareCard(
                     BasicText(
                         valStr(m.rv),
                         modifier = Modifier.weight(1f),
-                        style = TextStyle(color = colors.text1, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.End, fontFeatureSettings = "tnum", lineHeight = 24.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        style = TextStyle(color = awayColor ?: colors.text1, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.End, fontFeatureSettings = "tnum", lineHeight = 24.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                         maxLines = 1,
                     )
                 }
                 Spacer(Modifier.height(5.dp))
                 val trackColor = colors.innerFill
-                val hatchColor = colors.text2
-                val solidColor = colors.accent
+                val hatchColor = homeColor ?: colors.text2
+                val solidColor = awayColor ?: colors.accent
                 val isPctMetric = m.pct
                 Canvas(
                     modifier = Modifier
@@ -2559,8 +2595,17 @@ private fun BoxScorePlayerCell(jersey: String, name: String, color: Color, bold:
 }
 
 @Composable
-private fun TeamStatsCompareCard(items: List<TeamStatItem>, homeName: String, awayName: String, motionReduced: Boolean = false) {
+private fun TeamStatsCompareCard(
+    items: List<TeamStatItem>,
+    homeName: String,
+    awayName: String,
+    motionReduced: Boolean = false,
+    homeColor: Color? = null,
+    awayColor: Color? = null,
+) {
     val colors = LiquidTheme.colors
+    val homeTint = homeColor ?: colors.accent
+    val awayTint = awayColor ?: colors.awayBlue
     Column(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(horizontal = 12.dp, vertical = 12.dp),
@@ -2577,7 +2622,7 @@ private fun TeamStatsCompareCard(items: List<TeamStatItem>, homeName: String, aw
                 BasicText(
                     homeName,
                     modifier = Modifier.weight(1f),
-                    style = TextStyle(color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    style = TextStyle(color = homeTint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -2589,7 +2634,7 @@ private fun TeamStatsCompareCard(items: List<TeamStatItem>, homeName: String, aw
                 BasicText(
                     awayName,
                     modifier = Modifier.weight(1f),
-                    style = TextStyle(color = colors.awayBlue, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, textAlign = TextAlign.End, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    style = TextStyle(color = awayTint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, textAlign = TextAlign.End, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -2609,7 +2654,7 @@ private fun TeamStatsCompareCard(items: List<TeamStatItem>, homeName: String, aw
                         BasicText(
                             item.homeText,
                             modifier = Modifier.width(44.dp),
-                            style = TextStyle(color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum", lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                            style = TextStyle(color = homeTint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum", lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                             maxLines = 1,
                         )
                         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -2622,7 +2667,7 @@ private fun TeamStatsCompareCard(items: List<TeamStatItem>, homeName: String, aw
                         BasicText(
                             item.awayText,
                             modifier = Modifier.width(44.dp),
-                            style = TextStyle(color = colors.awayBlue, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum", lineHeight = 18.sp, textAlign = TextAlign.End, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                            style = TextStyle(color = awayTint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum", lineHeight = 18.sp, textAlign = TextAlign.End, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                             maxLines = 1,
                         )
                     }
@@ -2635,8 +2680,8 @@ private fun TeamStatsCompareCard(items: List<TeamStatItem>, homeName: String, aw
                     ) {
                         val f = if (motionReduced) targetFrac else animFrac.value
                         val hw = (size.width * f).coerceIn(0f, size.width)
-                        drawRect(color = colors.awayBlue, topLeft = Offset.Zero, size = Size(size.width, size.height))
-                        if (hw > 0f) drawRect(color = colors.accent, topLeft = Offset.Zero, size = Size(hw, size.height))
+                        drawRect(color = awayTint, topLeft = Offset.Zero, size = Size(size.width, size.height))
+                        if (hw > 0f) drawRect(color = homeTint, topLeft = Offset.Zero, size = Size(hw, size.height))
                     }
                     if (idx < items.lastIndex) Spacer(Modifier.height(6.dp))
                 }

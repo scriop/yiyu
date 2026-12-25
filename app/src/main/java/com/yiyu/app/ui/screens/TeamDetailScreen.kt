@@ -2,9 +2,11 @@ package com.yiyu.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,14 +16,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
@@ -34,60 +47,71 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.yiyu.app.data.EspnEvent
 import com.yiyu.app.data.EspnMatchMapping
-import com.yiyu.app.data.TeamDirectory
+import com.yiyu.app.data.TeamDetailLogic
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ErrorRetryCard
 import com.yiyu.app.ui.components.MatchTeamBadge
 import com.yiyu.app.ui.components.SubPageScaffold
+import com.yiyu.app.ui.components.pressScaleFeedback
 import com.yiyu.app.ui.liquidglass.LargeSegmentedControl
-import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.LocalContentBackdrop
 import com.yiyu.app.ui.liquidglass.TopBarIconButton
 import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.liquidglass.solidGlassButton
-import com.kyant.shapes.Capsule
-import java.text.SimpleDateFormat
-import java.util.Date
+import com.yiyu.app.ui.liquidglass.tintedGlassButton
+import com.yiyu.app.ui.navigation.MatchDetailRoute
+import kotlinx.coroutines.launch
 import java.util.Locale
-import java.util.TimeZone
+import kotlin.math.roundToInt
+
+private val WinGreen = Color(0xFF2E9E5B)
 
 private fun isEspnFinal(statusName: String): Boolean =
     statusName.startsWith("STATUS_FINAL") || statusName == "STATUS_FULL_TIME"
 
-private fun formatBjMdHm(ms: Long): String {
-    val sdf = SimpleDateFormat("M月d日 HH:mm", Locale.CHINA)
-    sdf.timeZone = TimeZone.getTimeZone("Asia/Shanghai")
-    return sdf.format(Date(ms))
-}
+private fun isEspnLive(statusName: String): Boolean =
+    statusName.contains("IN_PROGRESS") || statusName == "STATUS_LIVE"
+
+private fun tdStyle(
+    color: Color,
+    sp: Int,
+    lh: Int,
+    weight: FontWeight = FontWeight.Normal,
+    align: TextAlign = TextAlign.Start,
+    tnum: Boolean = false,
+): TextStyle = detailTextStyle(color, sp, weight, align, tnum).copy(lineHeight = lh.sp)
 
 private fun teamDisplayCn(name: String, key: String?): String =
-    TeamDirectory.cnNameForKey(key)
-        ?: TeamDirectory.cnNameForEnglish(name, "basketball/nba")
-        ?: name.ifBlank { "—" }
+    TeamDetailLogic.teamShortCn(name, key).ifBlank { "—" }
 
 private fun positionCn(abbr: String, name: String): String =
-    com.yiyu.app.data.EspnMatchMapping.playerPositionCn(abbr).ifBlank { name.ifBlank { abbr.ifBlank { "位置" } } }
+    EspnMatchMapping.playerPositionCn(abbr).ifBlank { EspnMatchMapping.playerPositionCn(name) }.ifBlank { "位置" }
 
-private fun posSortRank(abbr: String): Int = when (abbr.uppercase(Locale.ROOT)) {
-    "C" -> 0
+private fun oneDecimal(v: Double?): String = v?.let { String.format(Locale.US, "%.1f", it) } ?: "—"
+
+private fun teamGroupPosRank(abbr: String): Int = when (abbr.uppercase(Locale.ROOT)) {
+    "G", "PG", "SG" -> 0
     "F", "PF", "SF" -> 1
-    "G", "PG", "SG" -> 2
-    else -> 3
+    else -> 2
 }
+
+private fun hexColor(hex: String, fallback: Color): Color =
+    runCatching { Color(hex.removePrefix("#").toLong(16) or 0xFF000000L) }.getOrDefault(fallback)
 
 @Composable
 fun TeamDetailScreen(
     vm: com.yiyu.app.ui.state.TeamDetailViewModel,
     onBack: () -> Unit,
     onOpenPlayer: (String) -> Unit = {},
+    onOpenMatch: (MatchDetailRoute) -> Unit = {},
+    motionReduced: Boolean = false,
 ) {
     val colors = LiquidTheme.colors
-    val now = System.currentTimeMillis()
 
     SubPageScaffold(
-        title = vm.nameCn.ifBlank { "球队详情" },
+        title = vm.nameCn.ifBlank { "球队" },
         onBack = onBack,
         rightAction = { bd ->
             TopBarIconButton(
@@ -98,256 +122,1050 @@ fun TeamDetailScreen(
             )
         },
     ) { pad ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = pad,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            item(key = "td_header", contentType = "header") {
-                Column(
-                    modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(16.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        MatchTeamBadge(logoUrl = vm.logoUrl, teamName = vm.nameCn, size = 52.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            BasicText(
-                                text = vm.nameCn.ifBlank { "NBA 球队" },
-                                style = detailTextStyle(colors.text1, 20, FontWeight.Bold),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            val st = vm.standing
-                            val sub = if (st != null) "${st.groupLabel}第 ${st.rank} · ${st.wins}胜${st.losses}负" else "NBA 球队"
-                            BasicText(
-                                text = sub,
-                                style = detailTextStyle(colors.text2, 13),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
+        val ovListState = rememberLazyListState()
+        val scListState = rememberLazyListState()
+        val stListState = rememberLazyListState()
+        val roListState = rememberLazyListState()
+        var selectedVenue by remember { mutableIntStateOf(0) }
+        val scope = rememberCoroutineScope()
 
-                    val wl = vm.schedule
-                        .filter { isEspnFinal(it.statusName) && it.startTimeMs <= now && it.homeScore != null && it.awayScore != null }
-                        .sortedByDescending { it.startTimeMs }
-                        .take(5)
-                        .asReversed()
-                        .map { e ->
-                            val hs = e.homeScore ?: 0
-                            val as_ = e.awayScore ?: 0
-                            val own = if (e.homeTeamId == vm.espnTeamId) hs else as_
-                            val opp = if (e.homeTeamId == vm.espnTeamId) as_ else hs
-                            own >= opp
-                        }
-                    if (wl.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier.padding(top = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            wl.forEach { win ->
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .clip(CircleShape)
-                                        .background(if (win) colors.accent else colors.innerFill),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    BasicText(
-                                        text = if (win) "W" else "L",
-                                        style = detailTextStyle(if (win) Color.White else colors.text2, 11, FontWeight.Bold, TextAlign.Center),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+        val filteredSchedule = remember(vm.schedule, selectedVenue, vm.espnTeamId) {
+            TeamDetailLogic.filterScheduleByVenue(vm.schedule, selectedVenue, vm.espnTeamId)
+        }
+        val scheduleMonths = remember(filteredSchedule) {
+            TeamDetailLogic.groupScheduleByMonth(filteredSchedule)
+        }
+
+        LaunchedEffect(selectedVenue, scheduleMonths.isNotEmpty()) {
+            if (scheduleMonths.isNotEmpty()) {
+                val idx = scheduleMonths.indexOfFirst { it.monthKey == TeamDetailLogic.currentBjMonthKey() }.coerceAtLeast(0)
+                scListState.scrollToItem(idx)
             }
+        }
 
-            item(key = "td_form", contentType = "form") {
-                val st = vm.standing
-                if (st != null) {
-                    val rows = buildList<Pair<String, String>> {
-                        EspnMatchMapping.formatBasketballRecord(st.lastTenRecord)?.let { add("近10场" to it) }
-                        EspnMatchMapping.formatBasketballRecord(st.homeRecord)?.let { add("主场战绩" to it) }
-                        EspnMatchMapping.formatBasketballRecord(st.awayRecord)?.let { add("客场战绩" to it) }
-                        st.avgPointsForText?.takeIf { it.isNotBlank() }?.let { add("场均得分" to it) }
-                        st.avgPointsAgainstText?.takeIf { it.isNotBlank() }?.let { add("场均失分" to it) }
-                    }
-                    if (rows.isNotEmpty()) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(14.dp),
-                        ) {
-                            BasicText(
-                                "赛季状态",
-                                style = TextStyle(color = colors.text1, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            rows.forEachIndexed { idx, (k, v) ->
-                                if (idx > 0) Spacer(Modifier.height(8.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    BasicText(
-                                        k,
-                                        style = TextStyle(color = colors.text3, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                                    )
-                                    BasicText(
-                                        v,
-                                        style = TextStyle(color = colors.text1, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+        val listBottom = maxOf(28.dp, pad.calculateBottomPadding())
+        val commonListPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = listBottom)
 
-            item(key = "td_seg", contentType = "seg") {
+        Column(modifier = Modifier.fillMaxSize().background(colors.bgBase)) {
+            Spacer(Modifier.height(pad.calculateTopPadding()))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.bgBase)
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 10.dp),
+            ) {
                 LargeSegmentedControl(
-                    options = listOf("赛程战绩", "阵容名单"),
+                    options = listOf("概览", "赛程", "数据", "阵容"),
                     selectedIndex = vm.selectedTab,
                     onSelected = { vm.selectTab(it) },
                     backdrop = LocalContentBackdrop.current,
+                    reduceMotion = motionReduced,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
 
-            if (vm.selectedTab == 0) {
-                val recent = vm.schedule.filter {
-                    isEspnFinal(it.statusName) || it.statusName.contains("IN_PROGRESS") || it.startTimeMs <= now
-                }.sortedByDescending { it.startTimeMs }.take(10)
-                val future = vm.schedule.filter {
-                    !(isEspnFinal(it.statusName) || it.statusName.contains("IN_PROGRESS") || it.startTimeMs <= now) && it.startTimeMs > now
-                }.sortedBy { it.startTimeMs }.take(10)
+            if (vm.selectedTab == 1) {
+                val currentMonthIdx = scListState.firstVisibleItemIndex.coerceIn(0, (scheduleMonths.size - 1).coerceAtLeast(0))
+                ScheduleToolsBar(
+                    selectedVenue = selectedVenue,
+                    onVenueChange = { selectedVenue = it },
+                    months = scheduleMonths,
+                    currentMonthIndex = currentMonthIdx,
+                    motionReduced = motionReduced,
+                    onMonthClick = { idx ->
+                        scope.launch {
+                            if (motionReduced) scListState.scrollToItem(idx) else scListState.animateScrollToItem(idx)
+                        }
+                    },
+                    onBackToToday = {
+                        val idx = scheduleMonths.indexOfFirst { m -> m.monthKey == TeamDetailLogic.currentBjMonthKey() }.coerceAtLeast(0)
+                        scope.launch {
+                            if (motionReduced) scListState.scrollToItem(idx) else scListState.animateScrollToItem(idx)
+                        }
+                    },
+                )
+            }
 
-                if (vm.schedule.isEmpty()) {
-                    item(key = "ts_empty", contentType = "empty") {
-                        if (vm.loading) {
-                            SimpleMessageCard("正在加载球队赛程…")
-                        } else {
-                            ErrorRetryCard(message = "暂无赛程数据", onRetry = { vm.refresh() })
-                        }
-                    }
-                } else {
-                    if (recent.isNotEmpty()) {
-                        item(key = "ts_recent_cap", contentType = "caption") {
-                            GroupCaption("近期比赛")
-                        }
-                        item(key = "ts_recent_card", contentType = "schedule_card") {
-                            TeamScheduleGroupCard(rows = recent, teamEspnId = vm.espnTeamId, showWinLoss = true)
-                        }
-                    }
-                    if (future.isNotEmpty()) {
-                        item(key = "ts_future_cap", contentType = "caption") {
-                            GroupCaption("未来赛程")
-                        }
-                        item(key = "ts_future_card", contentType = "schedule_card") {
-                            TeamScheduleGroupCard(rows = future, teamEspnId = vm.espnTeamId)
+            Box(modifier = Modifier.weight(1f)) {
+                when (vm.selectedTab) {
+                    0 -> TeamOverviewTab(
+                        vm = vm,
+                        listState = ovListState,
+                        contentPadding = commonListPadding,
+                        motionReduced = motionReduced,
+                        onOpenPlayer = onOpenPlayer,
+                        onOpenMatch = onOpenMatch,
+                    )
+                    1 -> TeamScheduleTab(
+                        vm = vm,
+                        months = scheduleMonths,
+                        listState = scListState,
+                        contentPadding = commonListPadding,
+                        onOpenMatch = onOpenMatch,
+                    )
+                    2 -> TeamStatsTab(
+                        vm = vm,
+                        listState = stListState,
+                        contentPadding = commonListPadding,
+                    )
+                    else -> TeamRosterTab(
+                        vm = vm,
+                        listState = roListState,
+                        contentPadding = commonListPadding,
+                        onOpenPlayer = onOpenPlayer,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScheduleToolsBar(
+    selectedVenue: Int,
+    onVenueChange: (Int) -> Unit,
+    months: List<TeamDetailLogic.MonthGroup>,
+    currentMonthIndex: Int,
+    motionReduced: Boolean,
+    onMonthClick: (Int) -> Unit,
+    onBackToToday: () -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.bgBase)
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 8.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("全部", "主场", "客场").forEachIndexed { idx, label ->
+                    val sel = selectedVenue == idx
+                    Box(
+                        modifier = Modifier
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable(role = Role.Tab, onClick = { onVenueChange(idx) }),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .height(32.dp)
+                                .pressScaleFeedback(0.90f, enabled = !motionReduced)
+                                .then(
+                                    if (sel) Modifier.tintedGlassButton(RoundedCornerShape(999.dp))
+                                    else Modifier.solidGlassButton(RoundedCornerShape(999.dp)),
+                                )
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicText(
+                                label,
+                                style = tdStyle(if (sel) colors.accent else colors.text2, 12, 16, FontWeight.Medium),
+                                maxLines = 1,
+                            )
                         }
                     }
                 }
-            } else {
-                if (vm.roster.isEmpty()) {
-                    item(key = "tr_empty", contentType = "empty") {
-                        if (vm.loading) {
-                            SimpleMessageCard("正在加载阵容名单…")
-                        } else {
-                            ErrorRetryCard(message = "暂无阵容数据", onRetry = { vm.refresh() })
+            }
+            Spacer(Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable(role = Role.Button, onClick = onBackToToday),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .height(32.dp)
+                        .pressScaleFeedback(0.90f, enabled = !motionReduced)
+                        .tintedGlassButton(RoundedCornerShape(999.dp))
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText("回到今天", style = tdStyle(colors.accent, 12, 16, FontWeight.Medium), maxLines = 1)
+                }
+            }
+        }
+        Spacer(Modifier.height(2.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            months.forEachIndexed { idx, m ->
+                val sel = idx == currentMonthIndex
+                Box(
+                    modifier = Modifier
+                        .width(46.dp)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable(role = Role.Tab, onClick = { onMonthClick(idx) }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(46.dp)
+                            .height(28.dp)
+                            .pressScaleFeedback(0.90f, enabled = !motionReduced)
+                            .then(
+                                if (sel) Modifier.tintedGlassButton(RoundedCornerShape(999.dp))
+                                else Modifier.solidGlassButton(RoundedCornerShape(999.dp)),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            m.shortLabel,
+                            style = tdStyle(if (sel) colors.accent else colors.text2, 12, 16, if (sel) FontWeight.SemiBold else FontWeight.Medium),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TeamOverviewTab(
+    vm: com.yiyu.app.ui.state.TeamDetailViewModel,
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+    motionReduced: Boolean,
+    onOpenPlayer: (String) -> Unit,
+    onOpenMatch: (MatchDetailRoute) -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    val now = System.currentTimeMillis()
+    val nextOrLive = remember(vm.schedule, now) {
+        val live = vm.schedule.filter { isEspnLive(it.statusName) }.minByOrNull { it.startTimeMs }
+        live ?: vm.schedule.filter { !isEspnFinal(it.statusName) && it.startTimeMs > now }.minByOrNull { it.startTimeMs }
+    }
+    val last5 = remember(vm.schedule) {
+        vm.schedule.filter { isEspnFinal(it.statusName) && it.homeScore != null && it.awayScore != null }
+            .sortedByDescending { it.startTimeMs }
+            .take(5)
+    }
+    val leaders = vm.seasonLeaders
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(key = "ov_header", contentType = "card") {
+            val st = vm.standing
+            val teamTint = hexColor(vm.teamColorHex, colors.accent)
+            val gradColor = teamTint.copy(alpha = if (colors.isDark) 0.20f else 0.07f)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .glassCard(26.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .drawBehind {
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(gradColor, Color.Transparent),
+                                center = Offset(size.width * 0.08f, 0f),
+                                radius = size.width * 0.95f,
+                            ),
+                        )
+                    }
+                    .padding(16.dp),
+            ) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    MatchTeamBadge(logoUrl = vm.logoUrl, teamName = vm.nameCn, size = 64.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        BasicText(
+                            text = vm.nameCn.ifBlank { "NBA 球队" },
+                            style = tdStyle(colors.text1, 20, 25, FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        val sub = if (st != null) "${st.groupLabel}第 ${st.rank} · ${st.wins}胜${st.losses}负" else "NBA 球队"
+                        BasicText(text = sub, style = tdStyle(colors.text2, 13, 18), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (vm.divisionLabel.isNotBlank()) {
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .background(colors.innerFill, RoundedCornerShape(999.dp))
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            BasicText(vm.divisionLabel, style = tdStyle(colors.text2, 11, 15), maxLines = 1, softWrap = false)
                         }
                     }
-                } else {
-                    item(key = "tr_roster_card", contentType = "roster_card") {
-                        val sorted = remember(vm.roster) {
-                            vm.roster.sortedWith(
-                                compareBy({ posSortRank(it.positionAbbr) }, { it.jersey.toIntOrNull() ?: 999 }, { it.nameEn }),
+                }
+                Spacer(Modifier.height(12.dp))
+                Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+                Spacer(Modifier.height(10.dp))
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    listOf(
+                        "主场战绩" to EspnMatchMapping.formatBasketballRecord(st?.homeRecord).orEmpty(),
+                        "客场战绩" to EspnMatchMapping.formatBasketballRecord(st?.awayRecord).orEmpty(),
+                        "近 10 场" to EspnMatchMapping.formatBasketballRecord(st?.lastTenRecord).orEmpty(),
+                    ).forEach { (label, value) ->
+                        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            BasicText(value.ifBlank { "—" }, style = tdStyle(colors.text1, 16, 21, FontWeight.Bold, TextAlign.Center, tnum = true), maxLines = 1)
+                            Spacer(Modifier.height(2.dp))
+                            BasicText(label, style = tdStyle(colors.text3, 12, 16), maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (nextOrLive != null) {
+            item(key = "ov_next", contentType = "card") {
+                NextGameCard(
+                    e = nextOrLive,
+                    vm = vm,
+                    onOpenMatch = onOpenMatch,
+                )
+            }
+        }
+
+        if (leaders != null && !leaders.isEmpty) {
+            item(key = "ov_leaders", contentType = "card") {
+                SeasonLeadersTripleCard(
+                    leaders = leaders,
+                    onOpenPlayer = onOpenPlayer,
+                    modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(16.dp),
+                )
+            }
+        } else if (vm.loading) {
+            item(key = "ov_leaders_loading", contentType = "placeholder") {
+                SimpleMessageCard("正在加载赛季数据王…")
+            }
+        }
+
+        if (last5.isNotEmpty()) {
+            item(key = "ov_last5", contentType = "card") {
+                RecentFiveCard(
+                    games = last5,
+                    teamEspnId = vm.espnTeamId,
+                    onOpenMatch = onOpenMatch,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NextGameCard(
+    e: EspnEvent,
+    vm: com.yiyu.app.ui.state.TeamDetailViewModel,
+    onOpenMatch: (MatchDetailRoute) -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    val isLive = isEspnLive(e.statusName)
+    val isHome = e.homeTeamId == vm.espnTeamId
+    val ownName = teamDisplayCn(if (isHome) e.homeName else e.awayName, if (isHome) e.homeKey else e.awayKey)
+    val ownLogo = if (isHome) e.homeLogo else e.awayLogo
+    val oppName = teamDisplayCn(if (isHome) e.awayName else e.homeName, if (isHome) e.awayKey else e.homeKey)
+    val oppLogo = if (isHome) e.awayLogo else e.homeLogo
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassCard(26.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .clickable(role = Role.Button, onClick = { onOpenMatch(TeamDetailLogic.espnEventToMatchRoute(e)) })
+            .padding(16.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            BasicText("下一场比赛", style = tdStyle(colors.text2, 13, 18, FontWeight.SemiBold))
+            BasicText(
+                if (isLive) "正在直播" else "NBA常规赛",
+                style = tdStyle(if (isLive) colors.accent else colors.text3, 11, 16),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                MatchTeamBadge(logoUrl = ownLogo, teamName = ownName, size = 38.dp)
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(ownName, style = tdStyle(colors.text1, 13, 18, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.width(4.dp))
+                    BasicText(if (isHome) "主" else "客", style = tdStyle(colors.text3, 12, 16), maxLines = 1)
+                }
+            }
+            Column(modifier = Modifier.width(138.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                BasicText(
+                    TeamDetailLogic.formatBjHm(e.startTimeMs),
+                    style = tdStyle(colors.text1, 24, 30, FontWeight.Bold, TextAlign.Center, tnum = true),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                Spacer(Modifier.height(4.dp))
+                BasicText(
+                    TeamDetailLogic.formatBjDateWithDow(e.startTimeMs),
+                    style = tdStyle(colors.text2, 12, 16),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                MatchTeamBadge(logoUrl = oppLogo, teamName = oppName, size = 38.dp)
+                Spacer(Modifier.height(6.dp))
+                BasicText(oppName, style = tdStyle(colors.text1, 13, 18, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+        Spacer(Modifier.height(10.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            BasicText(if (isHome) "本队主场作战" else "本队客场作战", style = tdStyle(colors.text3, 12, 16))
+            BasicText("比赛前瞻", style = tdStyle(colors.accent, 13, 18, FontWeight.Medium), maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun SeasonLeadersTripleCard(
+    leaders: com.yiyu.app.data.TeamSeasonLeaders,
+    onOpenPlayer: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LiquidTheme.colors
+    Column(modifier = modifier) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            BasicText("赛季数据王", style = tdStyle(colors.text1, 17, 22, FontWeight.SemiBold))
+            BasicText("常规赛场均", style = tdStyle(colors.text3, 11, 16))
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            listOf(
+                Triple("得分", leaders.points, 0),
+                Triple("篮板", leaders.rebounds, 1),
+                Triple("助攻", leaders.assists, 2),
+            ).forEach { (label, item, _) ->
+                val id = item?.athleteId.orEmpty()
+                val colMod = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .then(
+                        if (id.isNotBlank()) Modifier.clickable(role = Role.Button, onClick = { onOpenPlayer(id) }) else Modifier,
+                    )
+                    .padding(horizontal = 2.dp, vertical = 6.dp)
+                Column(modifier = colMod, horizontalAlignment = Alignment.CenterHorizontally) {
+                    BasicText(label, style = tdStyle(colors.text3, 12, 16), maxLines = 1)
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier.size(48.dp).clip(CircleShape).background(colors.innerFill),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (!item?.headshotUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = item.headshotUrl,
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop,
                             )
                         }
-                        Column(
-                            modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(vertical = 6.dp),
-                        ) {
-                            sorted.forEachIndexed { idx, p ->
-                                Row(
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    BasicText(
+                        item?.valueText?.takeIf { it.isNotBlank() } ?: "—",
+                        style = tdStyle(colors.text1, 24, 30, FontWeight.ExtraBold, TextAlign.Center, tnum = true),
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    val rawName = item?.nameCn?.takeIf { it.isNotBlank() } ?: item?.nameEn.orEmpty()
+                    BasicText(
+                        if (rawName.isBlank()) "—" else TeamDetailLogic.shortLabel(rawName),
+                        style = tdStyle(colors.text1, 13, 18, FontWeight.Medium, TextAlign.Center),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentFiveCard(
+    games: List<EspnEvent>,
+    teamEspnId: String,
+    onOpenMatch: (MatchDetailRoute) -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    val pairs = games.map { e ->
+        val isHome = e.homeTeamId == teamEspnId
+        val hs = e.homeScore ?: 0
+        val as_ = e.awayScore ?: 0
+        val own = if (isHome) hs else as_
+        val opp = if (isHome) as_ else hs
+        Triple(e, own to opp, own > opp)
+    }
+    val wins = pairs.count { it.third }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassCard(20.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            BasicText("最近 5 场", style = tdStyle(colors.text1, 17, 22, FontWeight.SemiBold))
+            BasicText("${wins}胜${pairs.size - wins}负", style = tdStyle(colors.text2, 12, 16))
+        }
+        Spacer(Modifier.height(6.dp))
+        pairs.forEachIndexed { idx, (e, scores, win) ->
+            val isHome = e.homeTeamId == teamEspnId
+            val oppName = teamDisplayCn(if (isHome) e.awayName else e.homeName, if (isHome) e.awayKey else e.homeKey)
+            val oppLogo = if (isHome) e.awayLogo else e.homeLogo
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button, onClick = { onOpenMatch(TeamDetailLogic.espnEventToMatchRoute(e)) }),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(
+                    TeamDetailLogic.formatBjMd(e.startTimeMs),
+                    modifier = Modifier.width(44.dp),
+                    style = tdStyle(colors.text3, 12, 16, tnum = true),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                BasicText(if (isHome) "主" else "客", modifier = Modifier.width(18.dp), style = tdStyle(colors.text3, 12, 16))
+                MatchTeamBadge(logoUrl = oppLogo, teamName = oppName, size = 20.dp)
+                Spacer(Modifier.width(6.dp))
+                BasicText(
+                    oppName,
+                    modifier = Modifier.weight(1f),
+                    style = tdStyle(colors.text1, 13, 18, FontWeight.Medium),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.width(6.dp))
+                BasicText(
+                    if (win) "W" else "L",
+                    modifier = Modifier.width(26.dp),
+                    style = tdStyle(if (win) WinGreen else colors.accent, 12, 16, FontWeight.Bold, TextAlign.Center),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                Spacer(Modifier.width(8.dp))
+                BasicText(
+                    "${scores.first}:${scores.second}",
+                    modifier = Modifier.width(76.dp),
+                    style = tdStyle(colors.text1, 14, 20, FontWeight.Medium, TextAlign.End, tnum = true),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+            if (idx < pairs.lastIndex) {
+                Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+            }
+        }
+    }
+}
+
+@Composable
+private fun TeamScheduleTab(
+    vm: com.yiyu.app.ui.state.TeamDetailViewModel,
+    months: List<TeamDetailLogic.MonthGroup>,
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+    onOpenMatch: (MatchDetailRoute) -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (months.isEmpty()) {
+            item(key = "sc_empty", contentType = "empty") {
+                if (vm.loading) SimpleMessageCard("正在加载球队赛程…")
+                else ErrorRetryCard(message = "暂无赛程数据", onRetry = { vm.refresh() })
+            }
+        }
+        months.forEach { m ->
+            item(key = "sc_month_${m.monthKey}", contentType = "month_group") {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 4.dp, end = 4.dp, bottom = 4.dp)
+                            .height(26.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BasicText(m.title, style = tdStyle(colors.text2, 13, 18, FontWeight.SemiBold))
+                        BasicText("${m.games.size} 场", style = tdStyle(colors.text3, 11, 16))
+                    }
+                    Column(modifier = Modifier.fillMaxWidth().glassCard(20.dp)) {
+                        m.games.forEachIndexed { idx, e ->
+                            ScheduleMatchRow(
+                                e = e,
+                                teamEspnId = vm.espnTeamId,
+                                onClick = { onOpenMatch(TeamDetailLogic.espnEventToMatchRoute(e)) },
+                            )
+                            if (idx < m.games.lastIndex) {
+                                Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(58.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .clickable(enabled = p.athleteId.isNotBlank(), role = Role.Button) {
-                                            if (p.athleteId.isNotBlank()) onOpenPlayer(p.athleteId)
-                                        }
-                                        .padding(horizontal = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(colors.innerFill),
-                                    ) {
-                                        AsyncImage(
-                                            model = p.headshotUrl,
-                                            contentDescription = null,
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentScale = ContentScale.Crop,
-                                        )
-                                    }
-                                    Spacer(Modifier.width(10.dp))
-                                    BasicText(
-                                        text = p.jersey.ifBlank { "—" },
-                                        style = detailTextStyle(colors.text2, 13, tnum = true),
-                                        modifier = Modifier.width(24.dp),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        BasicText(
-                                            text = vm.playerDisplayName(p.nameEn),
-                                            style = detailTextStyle(colors.text1, 15, FontWeight.Medium),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        val sub = listOf(
-                                            positionCn(p.positionAbbr, p.positionName),
-                                            p.heightText,
-                                        ).filter { it.isNotBlank() }.joinToString(" · ")
-                                        BasicText(
-                                            text = sub,
-                                            style = detailTextStyle(colors.text3, 11),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                    AppIcon(
-                                        pathData = AppIcons.Chevron,
-                                        tint = colors.text3.copy(alpha = 0.6f),
-                                        size = 16.dp,
-                                    )
-                                }
-                                if (idx < sorted.lastIndex) {
-                                    Box(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = 90.dp)
-                                            .height(0.5.dp)
-                                            .background(if (colors.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.10f)),
-                                    )
-                                }
+                                        .padding(start = 70.dp)
+                                        .height(0.5.dp)
+                                        .background(colors.hairline),
+                                )
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ScheduleMatchRow(
+    e: EspnEvent,
+    teamEspnId: String,
+    onClick: () -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    val isFinal = isEspnFinal(e.statusName)
+    val isLive = isEspnLive(e.statusName)
+    val isHome = e.homeTeamId == teamEspnId
+    val oppName = teamDisplayCn(if (isHome) e.awayName else e.homeName, if (isHome) e.awayKey else e.homeKey)
+    val oppLogo = if (isHome) e.awayLogo else e.homeLogo
+    val ownScore = if (isHome) e.homeScore else e.awayScore
+    val oppScore = if (isHome) e.awayScore else e.homeScore
+    val hasScore = (isFinal || isLive) && ownScore != null && oppScore != null
+    val win = ownScore != null && oppScore != null && ownScore > oppScore
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .padding(horizontal = 14.dp)
+            .clickable(role = Role.Button, onClick = onClick),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(
+            TeamDetailLogic.formatBjMd(e.startTimeMs),
+            modifier = Modifier.width(46.dp),
+            style = tdStyle(colors.text1, 14, 20, FontWeight.SemiBold, tnum = true),
+            maxLines = 1,
+            softWrap = false,
+        )
+        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            MatchTeamBadge(logoUrl = oppLogo, teamName = oppName, size = 24.dp)
+            Spacer(Modifier.width(8.dp))
+            BasicText(
+                oppName,
+                modifier = Modifier.weight(1f),
+                style = tdStyle(colors.text1, 14, 20, FontWeight.Medium),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(modifier = Modifier.width(40.dp), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .width(28.dp)
+                    .height(21.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (isHome) colors.accent else colors.awayBlue),
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(if (isHome) "主" else "客", style = tdStyle(Color.White, 11, 14, FontWeight.Bold, TextAlign.Center), maxLines = 1)
+            }
+        }
+        Box(modifier = Modifier.width(26.dp), contentAlignment = Alignment.Center) {
+            if (hasScore) {
+                BasicText(
+                    if (win) "W" else "L",
+                    style = tdStyle(if (win) WinGreen else colors.accent, 12, 16, FontWeight.Bold, TextAlign.Center),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+        Box(modifier = Modifier.width(62.dp), contentAlignment = Alignment.Center) {
+            if (hasScore) {
+                BasicText(
+                    "${ownScore}:${oppScore}",
+                    style = tdStyle(
+                        if (win) colors.text1 else colors.text2,
+                        14,
+                        20,
+                        if (win) FontWeight.Bold else FontWeight.Medium,
+                        TextAlign.Center,
+                        tnum = true,
+                    ),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            } else {
+                BasicText(
+                    TeamDetailLogic.formatBjHm(e.startTimeMs),
+                    style = tdStyle(colors.text1, 14, 20, FontWeight.SemiBold, TextAlign.Center, tnum = true),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TeamStatsTab(
+    vm: com.yiyu.app.ui.state.TeamDetailViewModel,
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+) {
+    val colors = LiquidTheme.colors
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        val profile = vm.teamProfile
+        if (profile != null && profile.avgPoints != null) {
+            item(key = "st_team_card", contentType = "card") {
+                val ranks = remember(vm.leagueStandings, vm.espnTeamId) {
+                    TeamDetailLogic.leaguePointRanks(vm.leagueStandings, vm.espnTeamId)
+                }
+                Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(16.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        BasicText("球队赛季数据", style = tdStyle(colors.text1, 17, 22, FontWeight.SemiBold))
+                        BasicText("场均失分越低越好", style = tdStyle(colors.text3, 11, 16))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    val cells = listOf(
+                        TeamMetricCell("场均得分", oneDecimal(profile.avgPoints), ranks.first?.let { "联盟第 $it" }.orEmpty(), if (ranks.first != null) colors.accent else Color.Transparent),
+                        TeamMetricCell("场均失分", oneDecimal(profile.avgPointsAgainst), ranks.second?.let { "联盟第 $it" }.orEmpty(), colors.text2),
+                        TeamMetricCell("投篮命中率", profile.fieldGoalPct?.let { "${it.roundToInt()}%" } ?: "—", "", Color.Transparent),
+                        TeamMetricCell("场均篮板", oneDecimal(profile.avgRebounds), "", Color.Transparent),
+                        TeamMetricCell("场均助攻", oneDecimal(profile.avgAssists), "", Color.Transparent),
+                        TeamMetricCell("场均抢断", oneDecimal(profile.avgSteals), "", Color.Transparent),
+                    )
+                    cells.chunked(3).forEachIndexed { rowIdx, rowCells ->
+                        if (rowIdx > 0) Spacer(Modifier.height(12.dp))
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            rowCells.forEach { cell ->
+                                Column(modifier = Modifier.weight(1f)) {
+                                    BasicText(cell.label, style = tdStyle(colors.text3, 12, 16), maxLines = 1)
+                                    Spacer(Modifier.height(3.dp))
+                                    BasicText(cell.value, style = tdStyle(colors.text1, 20, 25, FontWeight.Bold, tnum = true), maxLines = 1, softWrap = false)
+                                    Spacer(Modifier.height(2.dp))
+                                    if (cell.sub.isNotBlank()) {
+                                        BasicText(cell.sub, style = tdStyle(cell.subColor, 11, 16, FontWeight.Medium), maxLines = 1, softWrap = false)
+                                    } else {
+                                        Spacer(Modifier.height(16.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            item(key = "st_team_state", contentType = "state") {
+                if (vm.loading) SimpleMessageCard("正在加载球队赛季数据…")
+                else ErrorRetryCard(message = "暂未获取球队赛季数据", onRetry = { vm.refresh() })
+            }
+        }
+
+        if (vm.roster.isNotEmpty()) {
+            item(key = "st_cap", contentType = "caption") {
+                GroupCaption("球员赛季场均")
+            }
+            item(key = "st_table", contentType = "card") {
+                PlayerAveragesTableCard(vm = vm)
+            }
+            item(key = "st_note", contentType = "note") {
+                BasicText(
+                    "左列球员固定，右侧数据列可左右滑动查看罚球、出场与分钟。",
+                    style = tdStyle(colors.text3, 12, 16),
+                    modifier = Modifier.padding(start = 4.dp, end = 4.dp),
+                )
+            }
+        } else if (vm.loading) {
+            item(key = "st_roster_loading", contentType = "placeholder") {
+                SimpleMessageCard("正在加载球员名单…")
+            }
+        }
+    }
+}
+
+private data class TeamMetricCell(
+    val label: String,
+    val value: String,
+    val sub: String,
+    val subColor: Color,
+)
+
+@Composable
+private fun PlayerAveragesTableCard(
+    vm: com.yiyu.app.ui.state.TeamDetailViewModel,
+) {
+    val colors = LiquidTheme.colors
+    val hScroll = rememberScrollState()
+    val columns = listOf(
+        arrayOf("得分", "avgPoints", "0"),
+        arrayOf("篮板", "avgRebounds", "0"),
+        arrayOf("助攻", "avgAssists", "0"),
+        arrayOf("投篮", "fieldGoalPct", "1"),
+        arrayOf("三分", "threePointFieldGoalPct", "1"),
+        arrayOf("罚球", "freeThrowPct", "1"),
+        arrayOf("出场", "gamesPlayed", "0"),
+        arrayOf("分钟", "avgMinutes", "0"),
+    )
+    val rows = remember(vm.roster, vm.playerAverages) {
+        vm.roster.sortedWith(
+            compareByDescending<com.yiyu.app.data.NbaRosterPlayer> {
+                TeamDetailLogic.avgPointsSortValue(vm.playerAverages[it.athleteId]?.stats)
+            }.thenBy { it.jersey.toIntOrNull() ?: 999 }.thenBy { it.nameEn },
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassCard(20.dp)
+            .padding(vertical = 6.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Column(modifier = Modifier.width(100.dp)) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(34.dp).padding(start = 12.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    BasicText("球员", style = tdStyle(colors.text3, 12, 16, FontWeight.Medium), maxLines = 1)
+                }
+                Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+                rows.forEach { p ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(44.dp).padding(start = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(modifier = Modifier.size(28.dp).clip(CircleShape).background(colors.innerFill)) {
+                            if (!p.headshotUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = p.headshotUrl,
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(7.dp))
+                        BasicText(
+                            TeamDetailLogic.shortLabel(vm.playerDisplayName(p.nameEn)).ifBlank { "—" },
+                            modifier = Modifier.weight(1f),
+                            style = tdStyle(colors.text1, 13, 18, FontWeight.Medium),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f).horizontalScroll(hScroll)) {
+                Row(modifier = Modifier.width(360.dp).height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+                    columns.forEach { col ->
+                        BasicText(
+                            col[0],
+                            modifier = Modifier.width(45.dp).padding(end = 6.dp),
+                            style = tdStyle(if (col[1] == "avgPoints") colors.accent else colors.text3, 12, 16, FontWeight.Medium, TextAlign.End),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+                Box(Modifier.width(360.dp).height(0.5.dp).background(colors.hairline))
+                rows.forEach { p ->
+                    val av = vm.playerAverages[p.athleteId]
+                    Row(modifier = Modifier.width(360.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+                        columns.forEach { col ->
+                            val isPts = col[1] == "avgPoints"
+                            BasicText(
+                                TeamDetailLogic.playerStatCell(av?.stats, col[1], col[2] == "1"),
+                                modifier = Modifier.width(45.dp).padding(end = 6.dp),
+                                style = tdStyle(if (isPts) colors.accent else colors.text1, 12, 16, if (isPts) FontWeight.Bold else FontWeight.Medium, TextAlign.End, tnum = true),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TeamRosterTab(
+    vm: com.yiyu.app.ui.state.TeamDetailViewModel,
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+    onOpenPlayer: (String) -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    val groups = remember(vm.roster) {
+        val names = listOf("后卫", "前锋", "中锋")
+        vm.roster.groupBy { teamGroupPosRank(it.positionAbbr) }
+            .toSortedMap()
+            .mapNotNull { (rank, list) ->
+                if (list.isEmpty()) null
+                else {
+                    val sorted = list.sortedWith(compareBy({ it.jersey.toIntOrNull() ?: 999 }, { it.nameEn }))
+                    Pair(names[rank], sorted)
+                }
+            }
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(key = "ro_info", contentType = "info") {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(32.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(
+                    if (vm.coachName.isNotBlank()) "主教练  ${vm.coachName}" else "球队名单",
+                    style = tdStyle(colors.text2, 13, 18),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                BasicText("共 ${vm.roster.size} 人", style = tdStyle(colors.text3, 12, 16), maxLines = 1)
+            }
+        }
+        if (groups.isEmpty()) {
+            item(key = "ro_empty", contentType = "empty") {
+                if (vm.loading) SimpleMessageCard("正在加载阵容名单…")
+                else ErrorRetryCard(message = "暂无阵容数据", onRetry = { vm.refresh() })
+            }
+        }
+        groups.forEach { (groupName, players) ->
+            item(key = "ro_group_$groupName", contentType = "group") {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    GroupCaption("$groupName · ${players.size}人")
+                    Spacer(Modifier.height(4.dp))
+                    Column(modifier = Modifier.fillMaxWidth().glassCard(20.dp)) {
+                        players.forEachIndexed { idx, p ->
+                            RosterPlayerRow(
+                                p = p,
+                                nameText = vm.playerDisplayName(p.nameEn),
+                                isDark = colors.isDark,
+                                onClick = { onOpenPlayer(p.athleteId) },
+                            )
+                            if (idx < players.lastIndex) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 66.dp)
+                                        .height(0.5.dp)
+                                        .background(colors.hairline),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RosterPlayerRow(
+    p: com.yiyu.app.data.NbaRosterPlayer,
+    nameText: String,
+    isDark: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    val sub = listOfNotNull(
+        p.jersey.takeIf { it.isNotBlank() }?.let { "#$it" },
+        positionCn(p.positionAbbr, p.positionName).takeIf { it.isNotBlank() },
+        p.heightText.takeIf { it.isNotBlank() },
+        p.weightText.takeIf { it.isNotBlank() },
+    ).joinToString(" · ")
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(58.dp)
+            .clickable(enabled = p.athleteId.isNotBlank(), role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(colors.innerFill)) {
+            if (!p.headshotUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = p.headshotUrl,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            BasicText(
+                nameText,
+                style = tdStyle(colors.text1, 15, 20, FontWeight.Medium),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (sub.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                BasicText(sub, style = tdStyle(colors.text3, 11, 16), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (p.injuryStatus.isNotBlank()) {
+            Spacer(Modifier.width(6.dp))
+            val statusNorm = p.injuryStatus.trim().lowercase(Locale.US)
+            val label = EspnMatchMapping.injuryStatusCn(p.injuryStatus)
+            val bg = when (statusNorm) {
+                "out" -> colors.accentSoft
+                "questionable", "doubtful", "day-to-day" -> colors.gold.copy(alpha = if (isDark) 0.20f else 0.14f)
+                else -> colors.innerFill
+            }
+            val fg = when (statusNorm) {
+                "out" -> if (isDark) Color(0xFFFF8080) else colors.accent
+                "questionable", "doubtful", "day-to-day" -> colors.gold
+                else -> colors.text2
+            }
+            Box(
+                modifier = Modifier
+                    .height(20.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(bg)
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(label, style = tdStyle(fg, 11, 13, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        AppIcon(pathData = AppIcons.Chevron, tint = colors.text3.copy(alpha = 0.6f), size = 14.dp)
     }
 }
 
@@ -358,78 +1176,6 @@ private fun SimpleMessageCard(text: String) {
         modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(24.dp),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(text, style = detailTextStyle(colors.text2, 13), maxLines = 1)
-    }
-}
-
-@Composable
-private fun TeamScheduleGroupCard(
-    rows: List<EspnEvent>,
-    teamEspnId: String,
-    showWinLoss: Boolean = false,
-) {
-    val colors = LiquidTheme.colors
-    Column(
-        modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-    ) {
-        rows.forEachIndexed { idx, e ->
-            val isFinal = isEspnFinal(e.statusName)
-            val isLive = e.statusName.contains("IN_PROGRESS") || e.statusName == "STATUS_LIVE"
-            val homeCn = teamDisplayCn(e.homeName, e.homeKey)
-            val awayCn = teamDisplayCn(e.awayName, e.awayKey)
-
-            Row(
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BasicText(
-                    text = formatBjMdHm(e.startTimeMs),
-                    style = detailTextStyle(colors.text3, 11, tnum = true),
-                    modifier = Modifier.width(94.dp),
-                    maxLines = 1,
-                    softWrap = false,
-                )
-                BasicText(
-                    text = "$homeCn vs $awayCn",
-                    style = detailTextStyle(colors.text1, 13, FontWeight.Medium),
-                    modifier = Modifier.weight(1f).padding(start = 4.dp, end = 6.dp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val ownScore = if (e.homeTeamId == teamEspnId) e.homeScore else e.awayScore
-                val oppScore = if (e.homeTeamId == teamEspnId) e.awayScore else e.homeScore
-                Box(modifier = Modifier.width(26.dp), contentAlignment = Alignment.Center) {
-                    if (showWinLoss && isFinal && ownScore != null && oppScore != null) {
-                        val win = ownScore > oppScore
-                        BasicText(
-                            text = if (win) "W" else "L",
-                            style = detailTextStyle(if (win) Color(0xFF2E9E5B) else colors.accent, 12, FontWeight.Bold),
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-                }
-                Box(modifier = Modifier.width(76.dp), contentAlignment = Alignment.CenterEnd) {
-                    if (isFinal || isLive) {
-                        BasicText(
-                            text = "${e.homeScore ?: 0} : ${e.awayScore ?: 0}",
-                            style = detailTextStyle(if (isLive) colors.accent else colors.text1, 13, FontWeight.Bold, tnum = true),
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    } else {
-                        BasicText(
-                            text = "未开始",
-                            style = detailTextStyle(colors.text3, 11),
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-                }
-            }
-            if (idx < rows.lastIndex) {
-                Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
-            }
-        }
+        BasicText(text, style = tdStyle(colors.text2, 13, 18), maxLines = 1)
     }
 }

@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>一域 ONEFIELD · 球员详情改造参考图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+  html, body { font-family: "MiSans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  :root { --accent: #F04444; --accent-soft: rgba(240,68,68,0.10); --win: #2E9E5B; --win-soft: rgba(46,158,91,0.12); --gold: #B87A12; --gold-soft: rgba(200,138,18,0.14); }
+  body { background: #EEF1F7; color: #17191E; }
+  body.shot { width: 390px; height: 844px; overflow: hidden; background: transparent; }
+
+  .board-wrap { padding: 34px 40px 30px; }
+  .board-head { margin-bottom: 24px; }
+  .board-title { font-size: 26px; line-height: 34px; font-weight: 700; color: #14171C; }
+  .board-sub { font-size: 14px; line-height: 20px; color: #5D6472; margin-top: 6px; }
+  .board-grid { display: flex; gap: 26px; align-items: flex-start; }
+  .phone-col { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .phone-caption { font-size: 15px; line-height: 22px; font-weight: 700; color: #222732; }
+  .phone-caption span { font-weight: 400; font-size: 12px; color: #68707E; margin-left: 4px; }
+  .phone-shell { width: 390px; height: 844px; border-radius: 46px; overflow: hidden; position: relative; box-shadow: 0 22px 50px rgba(20,28,48,0.18), 0 0 0 1px rgba(20,28,48,0.12), inset 0 0 0 5px #14171C; background: #F7F9FC; }
+  .board-foot { margin-top: 24px; font-size: 12px; line-height: 18px; color: #68707E; }
+
+  .phone { --bg: #F7F9FC; --card: #FFFFFF; --t1: #171A20; --t2: #5A616D; --t3: #8A919E;
+    --hair: rgba(0,0,0,0.075); --inner: rgba(112,122,145,0.08); --ring: #DDE5F0;
+    --btn-bg: #F9FAFD; --btn-ring: #C4D0E2; --glass-bg: rgba(255,255,255,0.74);
+    --chart-bg: rgba(112,122,145,0.07);
+    width: 390px; height: 844px; background: var(--bg); position: relative; overflow: hidden; color: var(--t1); }
+  .phone.dark { --bg: #111418; --card: #1A1D22; --t1: #F2F4F8; --t2: #A4ABB8; --t3: #737B89;
+    --hair: rgba(255,255,255,0.09); --inner: rgba(255,255,255,0.07); --ring: rgba(255,255,255,0.12);
+    --btn-bg: #24272D; --btn-ring: rgba(255,255,255,0.20); --glass-bg: rgba(38,42,50,0.72);
+    --chart-bg: rgba(255,255,255,0.05); }
+
+  .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 44px; z-index: 20; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 15px; line-height: 20px; font-weight: 600; }
+  .topbar { position: absolute; top: 44px; left: 0; right: 0; height: 56px; z-index: 20; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+  .topbar-title { font-size: 17px; line-height: 22px; font-weight: 600; }
+  .top-scrim { position: absolute; top: 0; left: 0; right: 0; height: 124px; z-index: 15; pointer-events: none;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    background: linear-gradient(to bottom, rgba(247,249,252,0.88) 0%, rgba(247,249,252,0.62) 65%, rgba(247,249,252,0) 100%);
+    -webkit-mask-image: linear-gradient(to bottom, black 55%, transparent 92%);
+    mask-image: linear-gradient(to bottom, black 55%, transparent 92%); }
+  .phone.dark .top-scrim { background: linear-gradient(to bottom, rgba(17,20,24,0.88) 0%, rgba(17,20,24,0.62) 65%, rgba(17,20,24,0) 100%); }
+  .glass-circle { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: var(--glass-bg); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border: 0.5px solid rgba(219,219,219,0.95); box-shadow: 0 2px 8px rgba(15,23,42,0.06), inset 0 1px 0 rgba(255,255,255,0.75); }
+  .phone.dark .glass-circle { border-color: rgba(255,255,255,0.16); box-shadow: 0 2px 10px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.12); }
+
+  .scroll { position: absolute; top: 0; left: 0; right: 0; bottom: 20px; padding: 124px 16px 24px; overflow-y: auto; scrollbar-width: none; z-index: 5; }
+  .scroll::-webkit-scrollbar { display: none; }
+  body.shot .scroll { overflow: hidden; }
+
+  .card { background: var(--card); border-radius: 26px; border: 0.5px solid var(--ring); box-shadow: 0 2px 8px rgba(115,132,163,0.06), inset 0 0.5px 0 rgba(255,255,255,0.8); overflow: hidden; }
+  .phone.dark .card { box-shadow: 0 2px 10px rgba(0,0,0,0.25); }
+  .card20 { border-radius: 20px; }
+  .pad { padding: 14px 16px; }
+  .mb { margin-bottom: 10px; }
+  .hairline { height: 0.5px; background: var(--hair); }
+  .row { display: flex; align-items: center; }
+  .sb { justify-content: space-between; }
+  .t1 { color: var(--t1); } .t2 { color: var(--t2); } .t3 { color: var(--t3); } .acc { color: var(--accent); }
+  .bold { font-weight: 700; } .semi { font-weight: 600; } .med { font-weight: 500; }
+  .ell { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .hero { background-image: radial-gradient(120% 90% at 8% 0%, rgba(85,37,131,0.075), rgba(85,37,131,0) 62%), radial-gradient(80% 60% at 100% 0%, rgba(253,185,48,0.06), rgba(253,185,48,0) 60%); background-color: var(--card); }
+  .phone.dark .hero { background-image: radial-gradient(120% 95% at 8% 0%, rgba(85,37,131,0.26), rgba(85,37,131,0) 64%), radial-gradient(80% 60% at 100% 0%, rgba(253,185,48,0.10), rgba(253,185,48,0) 60%); }
+
+  .badge { border-radius: 999px; padding: 3px 9px; font-size: 11px; line-height: 15px; font-weight: 600; white-space: nowrap; flex: none; }
+  .badge-out { background: var(--accent-soft); color: var(--accent); }
+  .badge-q { background: var(--gold-soft); color: var(--gold); }
+  .phone.dark .badge-out { background: rgba(240,68,68,0.22); color: #FF8080; }
+
+  .team-entry { margin-top: 12px; height: 42px; border-radius: 14px; background: var(--inner); padding: 0 12px; display: flex; align-items: center; gap: 9px; cursor: pointer; }
+  .info-grid { display: grid; grid-template-columns: repeat(3, 1fr); row-gap: 10px; margin-top: 10px; padding-top: 10px; }
+  .info-cell { display: flex; flex-direction: column; gap: 2px; }
+  .info-lbl { font-size: 11px; line-height: 13px; color: var(--t3); }
+  .info-val { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t1); white-space: nowrap; }
+
+  .big3-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .big3-val { font-size: 24px; line-height: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .big3-lbl { font-size: 12px; line-height: 16px; color: var(--t2); }
+  .big3-rank { font-size: 11px; line-height: 15px; font-weight: 500; }
+
+  .sub3-col { flex: 1; display: flex; align-items: baseline; justify-content: center; gap: 4px; }
+  .pct-row { display: flex; align-items: center; height: 27px; gap: 8px; }
+  .pct-track { flex: 1; height: 6px; border-radius: 3px; background: var(--inner); overflow: hidden; }
+  .pct-fill { height: 100%; border-radius: 3px; background: var(--accent); }
+
+  .btn-solid { background: var(--btn-bg); border: 1px solid var(--btn-ring); box-shadow: 0 1px 3px rgba(115,132,163,0.14); color: var(--t2); border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-weight: 500; cursor: pointer; }
+  .btn-tint { background: var(--accent-soft); border: 1px solid rgba(240,68,68,0.32); color: var(--accent); border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; cursor: pointer; }
+
+  .career-tbl { width: 100%; }
+  .c-left { width: 68px; flex: none; padding-left: 12px; white-space: nowrap; }
+  .c-cell { flex: none; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .c-1 { width: 70px; display: flex; align-items: center; justify-content: center; gap: 4px; }
+  .c-scroll { flex: 1; overflow-x: auto; scrollbar-width: none; }
+  .c-scroll::-webkit-scrollbar { display: none; }
+  .c-rest { display: flex; width: 140px; }
+
+  .g-table { width: 100%; }
+  .g-r { display: flex; align-items: center; height: 48px; }
+  .g-h { height: 32px; display: flex; align-items: center; }
+  .gc-date { width: 46px; flex: none; }
+  .gc-opp { width: 94px; flex: none; padding-left: 4px; }
+  .gc-score { width: 62px; flex: none; text-align: center; white-space: nowrap; }
+  .gc-wl { width: 28px; flex: none; display: flex; justify-content: center; }
+  .gc-n1 { width: 36px; flex: none; text-align: right; }
+  .gc-n2 { width: 34px; flex: none; text-align: right; }
+  .gc-n3 { width: 34px; flex: none; text-align: right; padding-right: 2px; }
+
+  .wl { width: 20px; height: 20px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; line-height: 13px; font-weight: 800; }
+  .wl.w { background: var(--win-soft); color: var(--win); }
+  .wl.l { background: var(--accent-soft); color: var(--accent); }
+  .phone.dark .wl.l { background: rgba(240,68,68,0.22); color: #FF8080; }
+
+  .home-bar { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 999px; background: rgba(0,0,0,0.32); z-index: 30; pointer-events: none; }
+  .phone.dark .home-bar { background: rgba(255,255,255,0.45); }
+  .toast { position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); background: rgba(24,28,36,0.92); color: #fff; font-size: 13px; padding: 10px 18px; border-radius: 999px; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 999; }
+</style>
+</head>
+<body>
+<script src="data.js"></script>
+<div id="app"></div>
+<div id="toast" class="toast"></div>
+<script>
+const D = window.PLAYER_DATA;
+const P = D.profile;
+const qs = new URLSearchParams(location.search);
+const shot = qs.get('shot') === '1';
+
+const icons = {
+  back: '<path d="M14.5 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9m0-4.5V9H15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  chev: '<path d="M9.5 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+};
+function svg(path, size = 18, color = 'var(--t1)') {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="color:${color};flex:none">${path}</svg>`;
+}
+function showToast(t) {
+  const el = document.getElementById('toast');
+  el.textContent = t;
+  el.style.opacity = '1';
+  clearTimeout(window.__tt);
+  window.__tt = setTimeout(() => el.style.opacity = '0', 1700);
+}
+
+function headerHTML() {
+  const injBadge = P.injStatus === 'Out' ? '<span class="badge badge-out">缺阵</span>'
+    : (P.injStatus === 'Questionable' ? '<span class="badge badge-q">出战成疑</span>' : '');
+  const roundTxt = P.draftRound === 1 ? '首轮' : (P.draftRound === 2 ? '次轮' : `第${P.draftRound}轮`);
+  const pickTxt = P.draftRound > 0 ? `${roundTxt}第 ${P.draftPick} 顺位` : '未选秀';
+  const cells = [
+    { l: '位置', v: P.positionCn },
+    { l: '身高', v: P.cm ? `${P.cm} cm` : '—' },
+    { l: '体重', v: P.kg ? `${P.kg} kg` : '—' },
+    { l: '年龄', v: P.age ? `${P.age} 岁` : '—' },
+    { l: '出生日期', v: P.birthDate || '—' },
+    { l: '国家', v: P.countryLabel || '—' },
+    { l: '选秀年份', v: P.draftYear ? `${P.draftYear} 年` : '—' },
+    { l: '选秀顺位', v: pickTxt },
+    { l: '球龄', v: P.expYears ? `${P.expYears} 个赛季` : '—' },
+  ];
+  return `<div class="card hero pad" data-anchor="hero">
+    <div class="row" style="gap:12px">
+      <img src="${P.headshot}" style="width:72px;height:72px;border-radius:18px;object-fit:cover;background:var(--inner);flex:none" />
+      <div style="flex:1;min-width:0">
+        <div class="row sb">
+          <div class="t1 ell" style="font-size:22px;line-height:28px;font-weight:700">${P.nameCn}</div>
+          ${injBadge}
+        </div>
+        <div class="t2 ell" style="font-size:13px;line-height:18px;margin-top:2px">${P.nameEn}</div>
+        <div class="row" style="gap:6px;margin-top:5px">
+          <span class="badge" style="background:var(--card);border:0.5px solid var(--ring);color:var(--t1);font-weight:700">#${P.jersey}</span>
+          <span class="t3" style="font-size:12px;line-height:16px">NBA</span>
+        </div>
+      </div>
+    </div>
+    <div class="team-entry" data-act="open-team">
+      <img src="${P.teamLogo}" style="width:26px;height:26px;object-fit:contain" />
+      <div class="t1 semi" style="font-size:14px;line-height:20px;flex:1">${P.teamNameCn}</div>
+      <div class="t3" style="font-size:12px;line-height:16px">查看球队详情</div>
+      <span style="margin-left:2px;display:flex">${svg(icons.chev, 15, 'var(--t3)')}</span>
+    </div>
+    <div class="info-grid" style="border-top:0.5px solid var(--hair)">
+      ${cells.map(c => `<div class="info-cell"><div class="info-lbl">${c.l}</div><div class="info-val">${c.v}</div></div>`).join('')}
+    </div>
+  </div>`;
+}
+
+function pctFmt(v) {
+  if (!v) return '—';
+  return String(v).endsWith('%') ? v : v + '%';
+}
+
+function averagesHTML() {
+  const st = D.averages.stats || {};
+  const R = D.ranks || {};
+  function rankTxt(r, primary) {
+    if (!r) return '<div class="big3-rank t3">&nbsp;</div>';
+    return `<div class="big3-rank ${primary && r === 1 ? 'acc semi' : 't3'}">联盟第 ${r}</div>`;
+  }
+  const pcts = [
+    { lbl: '投篮', v: st.fieldGoalPct, n: parseFloat(st.fieldGoalPct), r: R.fieldGoalPct },
+    { lbl: '三分', v: st.threePointFieldGoalPct, n: parseFloat(st.threePointFieldGoalPct), r: 0 },
+    { lbl: '罚球', v: st.freeThrowPct, n: parseFloat(st.freeThrowPct), r: 0 },
+  ];
+  return `<div class="card pad" data-anchor="averages">
+    <div class="row sb">
+      <div class="t1 semi" style="font-size:17px;line-height:22px">赛季场均</div>
+      <div class="t3" style="font-size:11px;line-height:16px">${D.averages.seasonLabel} · 出场 ${st.gamesPlayed || '—'} 场</div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div class="big3-col"><div class="big3-val acc">${st.avgPoints || '—'}</div><div class="big3-lbl">得分</div>${rankTxt(R.avgPoints, true)}</div>
+      <div class="big3-col"><div class="big3-val t1">${st.avgRebounds || '—'}</div><div class="big3-lbl">篮板</div>${rankTxt(R.avgRebounds, false)}</div>
+      <div class="big3-col"><div class="big3-val t1">${st.avgAssists || '—'}</div><div class="big3-lbl">助攻</div>${rankTxt(R.avgAssists, false)}</div>
+    </div>
+    <div class="hairline" style="margin:12px 0 10px"></div>
+    <div class="row">
+      <div class="sub3-col"><span class="t1 bold num" style="font-size:15px;line-height:20px">${st.avgSteals || '—'}</span><span class="t3" style="font-size:11px;line-height:16px">抢断</span></div>
+      <div class="sub3-col"><span class="t1 bold num" style="font-size:15px;line-height:20px">${st.avgBlocks || '—'}</span><span class="t3" style="font-size:11px;line-height:16px">盖帽</span></div>
+      <div class="sub3-col"><span class="t1 bold num" style="font-size:15px;line-height:20px">${st.avgMinutes || '—'}</span><span class="t3" style="font-size:11px;line-height:16px">时间</span></div>
+    </div>
+    <div class="hairline" style="margin:10px 0 6px"></div>
+    ${pcts.map(p => `<div class="pct-row">
+      <div class="t2" style="width:30px;font-size:12px;line-height:16px;flex:none">${p.lbl}</div>
+      <div class="t1 semi num" style="width:48px;font-size:13px;line-height:18px;flex:none">${pctFmt(p.v)}</div>
+      <div class="pct-track"><div class="pct-fill" style="width:${Math.min(100, Math.max(0, p.n || 0))}%"></div></div>
+      <div class="t3" style="width:48px;text-align:right;font-size:11px;line-height:15px;flex:none">${p.r ? `第 ${p.r} 名` : ''}</div>
+    </div>`).join('')}
+  </div>`;
+}
+
+function careerHTML(state) {
+  const all = D.career || [];
+  const showAll = state.careerExpanded;
+  const list = showAll ? all : all.slice(0, 5);
+  const cols = [
+    { h: '得分', k: 'avgPoints', w: '48px', cls: 'acc bold' },
+    { h: '篮板', k: 'avgRebounds', w: '48px', cls: '' },
+    { h: '助攻', k: 'avgAssists', w: '48px', cls: '' },
+    { h: '投篮', k: 'fieldGoalPct', w: '52px', cls: '' },
+  ];
+  return `<div class="card card20" data-anchor="career" style="padding-bottom:4px">
+    <div class="row sb" style="padding:14px 16px 8px">
+      <div class="t1 semi" style="font-size:17px;line-height:22px">生涯数据</div>
+      <div class="t3" style="font-size:11px;line-height:16px">共 ${all.length} 个赛季 · 常规赛场均</div>
+    </div>
+    <div style="display:flex;align-items:center;height:32px;border-top:0.5px solid var(--hair);border-bottom:0.5px solid var(--hair);background:var(--inner)">
+      <div class="c-left t3" style="font-size:11px;line-height:16px;font-weight:500">赛季</div>
+      <div style="flex:1;overflow:hidden">
+        <div class="row">
+          <div class="c-cell c-1 t3" style="font-size:11px;line-height:16px">球队</div>
+          ${cols.map(c => `<div class="c-cell t3" style="width:${c.w};font-size:11px;line-height:16px">${c.h}</div>`).join('')}
+        </div>
+      </div>
+    </div>
+    ${list.map((c, i) => {
+      const logo = D.teamLogos[c.teamEspnId] || (c.teamEspnId === P.teamEspnId ? P.teamLogo : '');
+      const teamCell = c.isTotal
+        ? `<span class="badge" style="background:var(--inner);color:var(--t2);padding:1px 7px;font-size:11px;line-height:15px;font-weight:600">合计</span>`
+        : `<img src="${logo}" style="width:16px;height:16px;object-fit:contain" /><span class="t2 ell">${c.teamNameCn}</span>`;
+      return `<div>
+        ${i > 0 ? '<div class="hairline" style="margin-left:68px"></div>' : ''}
+        <div style="display:flex;align-items:center;height:42px">
+          <div class="c-left t1 semi num" style="font-size:11px;line-height:16px">${c.seasonLabel}</div>
+          <div style="flex:1;overflow:hidden">
+            <div class="row">
+              <div class="c-cell c-1" style="font-size:12px;line-height:16px">${teamCell}</div>
+              ${cols.map((col, ci) => `<div class="c-cell" style="width:${col.w};font-size:12px;line-height:16px;color:${ci === 0 ? 'var(--accent)' : 'var(--t1)'};font-weight:${ci === 0 ? '700' : '500'}">${ci === 3 ? pctFmt(c.stats[col.k]) : (c.stats[col.k] || '—')}</div>`).join('')}
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }).join('')}
+    ${all.length > 5 ? `<div style="height:44px;display:flex;align-items:center;justify-content:center;border-top:0.5px solid var(--hair);margin-top:2px;cursor:pointer" data-act="toggle-career">
+      <div class="${showAll ? 'btn-solid' : 'btn-tint'}" style="height:30px;padding:0 14px;font-size:12px;line-height:16px">${showAll ? '收起生涯数据' : `展开全部 ${all.length} 个赛季`}</div>
+    </div>` : ''}
+  </div>`;
+}
+
+function smoothPath(pts) {
+  if (!pts.length) return '';
+  if (pts.length === 1) return `M ${pts[0].x} ${pts[0].y}`;
+  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const c1x = p1.x + (p2.x - p0.x) / 6, c1y = p1.y + (p2.y - p0.y) / 6;
+    const c2x = p2.x - (p3.x - p1.x) / 6, c2y = p2.y - (p3.y - p1.y) / 6;
+    d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+function trendHTML(state) {
+  const metric = state.metric || 0;
+  const keys = ['pts', 'reb', 'ast', 'stl'];
+  const labels = ['得分', '篮板', '助攻', '抢断'];
+  const k = keys[metric] || 'pts';
+  const series = (D.recentGames || []).slice(0, 10).reverse();
+  const vals = series.map(g => Number(g[k]) || 0);
+  const minV = vals.length ? Math.min(...vals) : 0;
+  const maxV = vals.length ? Math.max(...vals) : 0;
+  const span = maxV - minV;
+  const lo = span < 2 ? Math.max(0, minV - 5) : Math.max(0, minV - span * 0.35);
+  const hi = span < 2 ? Math.max(lo + 10, maxV * 1.2 + 2) : maxV + span * 0.25;
+  const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+
+  const W = 294, H = 118, topPad = 24, botPad = 8;
+  const usableH = H - topPad - botPad;
+  const xAt = i => vals.length <= 1 ? W / 2 : i * W / (vals.length - 1);
+  const yAt = v => topPad + (1 - Math.min(1, Math.max(0, (v - lo) / Math.max(0.001, hi - lo)))) * usableH;
+  const pts = vals.map((v, i) => ({ x: xAt(i), y: yAt(v), v }));
+  const lineD = smoothPath(pts);
+  const areaD = pts.length ? `${lineD} L ${pts[pts.length - 1].x.toFixed(1)} ${H} L ${pts[0].x.toFixed(1)} ${H} Z` : '';
+  const maxIdx = vals.indexOf(maxV);
+  const avgY = yAt(avg);
+
+  return `<div class="card pad" data-anchor="trend">
+    <div class="row sb">
+      <div class="t1 semi" style="font-size:17px;line-height:22px">近期走势</div>
+      <div class="t3" style="font-size:11px;line-height:16px">近 ${vals.length} 场 · ${labels[metric]}均值 ${avg.toFixed(1)}</div>
+    </div>
+    <div class="row" style="gap:8px;margin-top:10px">
+      ${labels.map((l, i) => `<div class="${metric === i ? 'btn-tint' : 'btn-solid'}" data-act="metric" data-m="${i}" style="flex:1;height:32px;font-size:12px;line-height:16px">${l}</div>`).join('')}
+    </div>
+    <div style="margin-top:10px;border-radius:14px;background:var(--chart-bg);padding:8px 10px 4px">
+      <svg width="100%" viewBox="0 0 ${W} ${H + 18}" style="display:block;overflow:visible">
+        <defs>
+          <linearGradient id="pg_${state.id || 'x'}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#F04444" stop-opacity="0.16"/>
+            <stop offset="100%" stop-color="#F04444" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        ${[topPad, topPad + usableH / 2, topPad + usableH].map(gy => `<line x1="0" x2="${W}" y1="${gy}" y2="${gy}" stroke="rgba(128,136,150,0.18)" stroke-width="1"/>`).join('')}
+        ${vals.length ? `<path d="${areaD}" fill="url(#pg_${state.id || 'x'})"/>` : ''}
+        ${vals.length ? `<line x1="0" x2="${W}" y1="${avgY}" y2="${avgY}" stroke="#8A919E" stroke-width="1.1" stroke-dasharray="4 4"/>` : ''}
+        ${vals.length >= 2 ? `<path d="${lineD}" fill="none" stroke="#F04444" stroke-width="2.5" stroke-linecap="round"/>` : ''}
+        ${pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="3.3" fill="#F04444" stroke="var(--card)" stroke-width="1.2"/>`).join('')}
+        ${vals.length ? (() => {
+          const px = Math.min(W - 14, Math.max(14, pts[maxIdx].x));
+          const py = Math.max(12, pts[maxIdx].y - 8);
+          return `<text x="${px}" y="${py}" text-anchor="middle" font-size="11" font-weight="700" fill="#F04444">${maxV}</text>`;
+        })() : ''}
+        <text x="2" y="${avgY - 4}" font-size="10" font-weight="600" fill="var(--t3)">均值 ${avg.toFixed(1)}</text>
+        ${series.length ? `
+          <text x="0" y="${H + 15}" text-anchor="start" font-size="11" fill="var(--t3)">${series[0].dateLabel}</text>
+          <text x="${W / 2}" y="${H + 15}" text-anchor="middle" font-size="11" fill="var(--t3)">${series[Math.floor((series.length - 1) / 2)].dateLabel}</text>
+          <text x="${W}" y="${H + 15}" text-anchor="end" font-size="11" fill="var(--t3)">${series[series.length - 1].dateLabel}</text>
+        ` : ''}
+      </svg>
+    </div>
+  </div>`;
+}
+
+function recentGamesHTML(state) {
+  const n = state.recentCount || 10;
+  const rows = (D.recentGames || []).slice(0, n);
+  return `<div class="card card20" data-anchor="recent" style="padding:10px 12px 6px">
+    <div class="row sb" style="margin-bottom:6px">
+      <div class="t1 semi" style="font-size:17px;line-height:22px">近期比赛</div>
+      <div class="row" style="gap:6px">
+        <div class="${n === 10 ? 'btn-tint' : 'btn-solid'}" data-act="recent-n" data-n="10" style="height:28px;padding:0 10px;font-size:11px;line-height:16px">近 10 场</div>
+        <div class="${n === 20 ? 'btn-tint' : 'btn-solid'}" data-act="recent-n" data-n="20" style="height:28px;padding:0 10px;font-size:11px;line-height:16px">近 20 场</div>
+      </div>
+    </div>
+    <div class="g-h t3" style="font-size:11px;line-height:16px;border-bottom:0.5px solid var(--hair)">
+      <div class="gc-date">日期</div>
+      <div class="gc-opp">对手</div>
+      <div class="gc-score">比分</div>
+      <div class="gc-wl">结果</div>
+      <div class="gc-n1">得分</div>
+      <div class="gc-n2">篮板</div>
+      <div class="gc-n3">助攻</div>
+    </div>
+    ${rows.map((g, i) => {
+      const win = g.resultTag === '胜';
+      const hasScore = g.ownScore != null && g.oppScore != null;
+      return `<div>
+        ${i > 0 ? '<div class="hairline" style="margin-left:46px"></div>' : ''}
+        <div class="g-r" data-act="open-match" data-opp="${g.oppNameCn}" style="cursor:pointer">
+          <div class="gc-date t3 num" style="font-size:12px;line-height:16px">${g.dateLabel}</div>
+          <div class="gc-opp t1 med ell" style="font-size:13px;line-height:18px">${g.isHome ? 'vs' : '@'} ${g.oppNameCn}</div>
+          <div class="gc-score t1 num" style="font-size:13px;line-height:18px;font-weight:${win ? '700' : '500'};color:${win ? 'var(--t1)' : 'var(--t2)'}">${hasScore ? `${g.ownScore}:${g.oppScore}` : '—'}</div>
+          <div class="gc-wl">${g.resultTag ? `<span class="wl ${win ? 'w' : 'l'}">${win ? 'W' : 'L'}</span>` : '<span class="t3">—</span>'}</div>
+          <div class="gc-n1 acc bold num" style="font-size:13px;line-height:18px">${g.pts}</div>
+          <div class="gc-n2 t2 num" style="font-size:12px;line-height:16px">${g.reb}</div>
+          <div class="gc-n3 t2 num" style="font-size:12px;line-height:16px">${g.ast}</div>
+        </div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function phoneBodyHTML(state) {
+  return headerHTML() +
+    `<div class="mb"></div>` + averagesHTML() +
+    `<div class="mb"></div>` + careerHTML(state) +
+    `<div class="mb"></div>` + trendHTML(state) +
+    `<div class="mb"></div>` + recentGamesHTML(state) +
+    `<div class="t3" style="font-size:12px;line-height:16px;padding:2px 4px 8px">点击比赛行可进入该场详情，查看胜率与技术统计。</div>`;
+}
+
+function renderPhone(phoneEl, state) {
+  phoneEl.className = 'phone' + (state.theme === 'dark' ? ' dark' : '');
+  phoneEl.innerHTML = `
+    <div class="scroll">${phoneBodyHTML(state)}</div>
+    <div class="top-scrim"></div>
+    <div class="statusbar">
+      <span class="num">17:43</span>
+      <span style="display:flex;align-items:center;gap:5px">
+        <svg width="17" height="11" viewBox="0 0 18 12"><rect x="0" y="7" width="3" height="5" rx="1" fill="currentColor"/><rect x="5" y="5" width="3" height="7" rx="1" fill="currentColor"/><rect x="10" y="2" width="3" height="10" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor" opacity="0.4"/></svg>
+        <svg width="16" height="11" viewBox="0 0 16 12"><path d="M8 9.5a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zM8 5.2c-1.9 0-3.6.7-4.9 1.9l1.5 1.6A4.8 4.8 0 0 1 8 7.5c1.3 0 2.5.5 3.4 1.2l1.5-1.6A6.8 6.8 0 0 0 8 5.2zM8 1C5 1 2.2 2.1 0 4l1.5 1.6A9.2 9.2 0 0 1 8 3.3c2.5 0 4.8 1 6.5 2.3L16 4C13.8 2.1 11 1 8 1z" fill="currentColor" transform="translate(0,-1)"/></svg>
+        <svg width="25" height="12" viewBox="0 0 25 12"><rect x="0.5" y="0.5" width="21" height="11" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.4"/><rect x="2" y="2" width="17" height="8" rx="1.6" fill="currentColor"/><rect x="22.5" y="3.5" width="2" height="5" rx="1" fill="currentColor" opacity="0.4"/></svg>
+      </span>
+    </div>
+    <div class="topbar">
+      <div class="glass-circle" data-act="back">${svg(icons.back, 20)}</div>
+      <div class="topbar-title">${P.nameCn}</div>
+      <div class="glass-circle" data-act="refresh">${svg(icons.refresh, 19)}</div>
+    </div>
+    <div class="home-bar"></div>
+  `;
+  const sc = phoneEl.querySelector('.scroll');
+  if (!state.anchorApplied) {
+    applyAnchor(sc, state.view || 'overview');
+    state.anchorApplied = true;
+  }
+  phoneEl.onclick = (ev) => {
+    const t = ev.target.closest('[data-act]');
+    if (!t) return;
+    const act = t.getAttribute('data-act');
+    if (act === 'toggle-career') {
+      state.careerExpanded = !state.careerExpanded;
+      const prevTop = sc.scrollTop;
+      renderPhone(phoneEl, state);
+      phoneEl.querySelector('.scroll').scrollTop = prevTop;
+    } else if (act === 'metric') {
+      state.metric = Number(t.getAttribute('data-m'));
+      const prevTop = sc.scrollTop;
+      renderPhone(phoneEl, state);
+      phoneEl.querySelector('.scroll').scrollTop = prevTop;
+    } else if (act === 'recent-n') {
+      state.recentCount = Number(t.getAttribute('data-n'));
+      const prevTop = sc.scrollTop;
+      renderPhone(phoneEl, state);
+      phoneEl.querySelector('.scroll').scrollTop = prevTop;
+    } else if (act === 'open-team') {
+      showToast(`示意跳转：进入球队详情页（${P.teamNameCn}）`);
+    } else if (act === 'open-match') {
+      showToast(`示意跳转：进入对 ${t.getAttribute('data-opp')} 的比赛详情（胜率 / 技术统计）`);
+    } else if (act === 'refresh') {
+      showToast('强制刷新球员资料、生涯场均与近 20 场记录');
+    } else if (act === 'back') {
+      showToast('返回上一页');
+    }
+  };
+}
+
+function applyAnchor(sc, view) {
+  let target = null;
+  if (view === 'career' || view === 'career-expanded') target = sc.querySelector('[data-anchor="career"]');
+  else if (view === 'recent') target = sc.querySelector('[data-anchor="recent"]');
+  else if (view === 'trend') target = sc.querySelector('[data-anchor="trend"]');
+  if (!target) { sc.scrollTop = 0; return; }
+  const phoneRect = sc.parentElement.getBoundingClientRect();
+  const targetScreenY = 126;
+  const desired = target.getBoundingClientRect().top - phoneRect.top;
+  sc.scrollTop = Math.max(0, sc.scrollTop + (desired - targetScreenY));
+}
+
+if (shot) {
+  document.body.classList.add('shot');
+  const view = qs.get('view') || 'overview';
+  const theme = qs.get('theme') || (view === 'dark' ? 'dark' : 'light');
+  const p = document.createElement('div');
+  document.getElementById('app').appendChild(p);
+  renderPhone(p, {
+    view, theme,
+    careerExpanded: view === 'career-expanded',
+    recentCount: Number(qs.get('recentN') || 10),
+    metric: Number(qs.get('metric') || 0),
+  });
+} else {
+  const wrap = document.createElement('div');
+  wrap.className = 'board-wrap';
+  wrap.innerHTML = `
+    <div class="board-head">
+      <div class="board-title">一域 ONEFIELD · 球员详情改造参考图</div>
+      <div class="board-sub">纵向四模块顺排 · 本季场均含联盟排名 · 生涯逐年表（交易年取合计行）· 平滑走势含均值线 · 逐场可点进比赛详情 · 点击手机内按钮可交互</div>
+    </div>
+    <div class="board-grid" id="grid"></div>
+    <div class="board-foot">注：以卢卡·东契奇 2026-12-25 真实接口快照生成（生涯 9 赛季、2024-25 交易赛季取 Totals 合计行、得分联盟第 1、当日「缺阵」状态均来自真实接口），仅作视觉与布局参考。</div>
+  `;
+  document.getElementById('app').appendChild(wrap);
+  const grid = document.getElementById('grid');
+  const configs = [
+    { title: '① 概览', sub: '头卡 + 本季场均', view: 'overview', theme: 'light' },
+    { title: '② 生涯与走势', sub: '近 5 季 + 平滑折线', view: 'career', theme: 'light' },
+    { title: '③ 生涯展开', sub: '全部 9 赛季 · 合计行', view: 'career-expanded', theme: 'light' },
+    { title: '④ 近期比赛', sub: '四段比分 + W/L 可点', view: 'recent', theme: 'light' },
+    { title: '⑤ 概览', sub: '深色模式对照', view: 'overview', theme: 'dark' },
+  ];
+  configs.forEach((c, idx) => {
+    const col = document.createElement('div');
+    col.className = 'phone-col';
+    col.innerHTML = `<div class="phone-caption">${c.title}<span>${c.sub}</span></div>`;
+    const shell = document.createElement('div');
+    shell.className = 'phone-shell';
+    const inner = document.createElement('div');
+    shell.appendChild(inner);
+    col.appendChild(shell);
+    grid.appendChild(col);
+    renderPhone(inner, { view: c.view, theme: c.theme, careerExpanded: c.view === 'career-expanded', recentCount: 10, metric: 0, id: String(idx) });
+  });
+}
+</script>
+</body>
+</html>

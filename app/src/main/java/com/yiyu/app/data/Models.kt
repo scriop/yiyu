@@ -394,6 +394,15 @@ data class NbaPlayerProfile(
     val teamEspnId: String = "",
     val teamNameCn: String = "",
     val headshotUrl: String? = null,
+    val age: Int = 0,
+    val experienceYears: Int = 0,
+    val birthDate: String = "",
+    val countryLabel: String = "",
+    val draftYear: Int = 0,
+    val draftRound: Int = 0,
+    val draftPick: Int = 0,
+    val teamLogoUrl: String? = null,
+    val injuryStatus: String = "",
 )
 
 data class NbaPlayerSeasonAverages(
@@ -417,12 +426,37 @@ data class NbaPlayerGameLogItem(
     val ast: Int = 0,
     val fgText: String = "—",
     val minText: String = "—",
+    val stl: Int = 0,
+    val homeTeamId: String = "",
+    val awayTeamId: String = "",
+    val homeScoreInt: Int? = null,
+    val awayScoreInt: Int? = null,
+    val teamEspnId: String = "",
+)
+
+data class NbaPlayerCareerSeason(
+    val seasonLabel: String = "",
+    val seasonYear: Int = 0,
+    val teamEspnId: String = "",
+    val teamNameCn: String = "",
+    val isTotal: Boolean = false,
+    val stats: Map<String, String> = emptyMap(),
+    val isCareer: Boolean = false,
 )
 
 data class NbaPlayerDetail(
     val profile: NbaPlayerProfile? = null,
     val averages: NbaPlayerSeasonAverages = NbaPlayerSeasonAverages(),
     val recentGames: List<NbaPlayerGameLogItem> = emptyList(),
+    val averagesRanks: Map<String, Int> = emptyMap(),
+    val careerSeasons: List<NbaPlayerCareerSeason> = emptyList(),
+)
+
+data class ShotPoint(
+    val x: Float = 0f,
+    val y: Float = 0f,
+    val made: Boolean = false,
+    val threePoint: Boolean = false,
 )
 
 data class NbaRosterPlayer(
@@ -434,4 +468,13 @@ data class NbaRosterPlayer(
     val heightText: String = "",
     val weightText: String = "",
     val headshotUrl: String? = null,
+    val age: Int = 0,
+    val injuryStatus: String = "",
+)
+
+data class TeamRosterBundle(
+    val coachName: String = "",
+    val divisionLabel: String = "",
+    val abbr: String = "",
+    val players: List<NbaRosterPlayer> = emptyList(),
 )

@@ -34,8 +34,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -47,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yiyu.app.BuildConfig
 import com.yiyu.app.data.update.RemoteRelease
+import com.yiyu.app.data.update.UpdateNotesFade
 import com.yiyu.app.data.update.formatReleaseNotes
 import com.yiyu.app.data.update.versionLabelOfTag
 import com.yiyu.app.ui.liquidglass.LiquidGlassTheme
@@ -56,6 +61,27 @@ import com.yiyu.app.ui.liquidglass.LiquidTheme
 enum class UpdateDialogAction {
     IGNORE, DOWNLOAD, CANCEL_DOWNLOAD, BACKGROUND, LATER, INSTALL, RETRY, DISMISS,
 }
+
+private fun Modifier.updateNotesFade(canScrollUp: () -> Boolean, canScrollDown: () -> Boolean): Modifier =
+    graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+        .drawWithContent {
+            drawContent()
+            val stops = UpdateNotesFade.stops(
+                canScrollUp = canScrollUp(),
+                canScrollDown = canScrollDown(),
+                heightPx = size.height,
+                topFadePx = 32.dp.toPx(),
+                bottomFadePx = 56.dp.toPx(),
+            )
+            drawRect(
+                brush = Brush.verticalGradient(
+                    *stops.map { (pos, alpha) ->
+                        pos.coerceIn(0f, 1f) to Color.Black.copy(alpha = alpha.coerceIn(0f, 1f))
+                    }.toTypedArray(),
+                ),
+                blendMode = BlendMode.DstIn,
+            )
+        }
 
 @Composable
 fun UpdateDialogHost(
@@ -239,11 +265,16 @@ fun UpdateDialogCardContent(
                 lineHeightStyle = LiquidLineHeightStyle,
             ),
         )
+        val notesScroll = rememberScrollState()
         Box(
             modifier = Modifier
                 .padding(start = 22.dp, end = 22.dp, top = 12.dp)
                 .heightIn(max = 280.dp)
-                .verticalScroll(rememberScrollState()),
+                .updateNotesFade(
+                    canScrollUp = { notesScroll.canScrollBackward },
+                    canScrollDown = { notesScroll.canScrollForward },
+                )
+                .verticalScroll(notesScroll),
         ) {
             BasicText(
                 text = formatReleaseNotes(release.body),

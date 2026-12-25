@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>一域 ONEFIELD · iOS 27 原生提醒面板与权限弹窗</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+  body { font-family: "MiSans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; background: #EEF1F7; color: #171A20; }
+  body.shot { width: 390px; height: 844px; overflow: hidden; background: #F7F9FC; }
+  .wrap { padding: 30px 34px; }
+  .b-title { font-size: 23px; line-height: 32px; font-weight: 700; color: #14171C; }
+  .b-sub { font-size: 13px; line-height: 20px; color: #5D6472; margin: 4px 0 20px; }
+  .tri { display: flex; gap: 28px; align-items: flex-start; }
+  .cap-col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .cap-t { font-size: 14px; line-height: 20px; font-weight: 700; color: #222732; }
+  .cap-t span { font-weight: 400; font-size: 12px; color: #68707E; margin-left: 4px; }
+  .shell { width: 390px; height: 844px; border-radius: 42px; overflow: hidden; position: relative; box-shadow: 0 18px 42px rgba(20,28,48,0.15), 0 0 0 1px rgba(20,28,48,0.1), inset 0 0 0 4px #14171C; }
+  body.shot .shell { border-radius: 0; box-shadow: none; }
+
+  .phone { --bg: #F7F9FC; --card: #FFFFFF; --t1: #171A20; --t2: #5A616D; --t3: #8A919E; --inner: rgba(112,122,145,0.08);
+    --ring: #DDE5F0; --glass-bg: rgba(255,255,255,0.78); --sec-btn: rgba(118,118,128,0.12); --glass-panel: rgba(255,255,255,0.88); }
+  .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 44px; z-index: 20; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 15px; line-height: 20px; font-weight: 600; }
+  .topbar { position: absolute; top: 44px; left: 0; right: 0; height: 56px; z-index: 20; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+  .topbar-title { font-size: 17px; line-height: 22px; font-weight: 600; }
+  .top-scrim { position: absolute; top: 0; left: 0; right: 0; height: 124px; z-index: 15; pointer-events: none;
+    background: linear-gradient(to bottom, rgba(247,249,252,0.96) 0%, rgba(247,249,252,0.88) 50%, rgba(247,249,252,0.4) 78%, rgba(247,249,252,0) 100%); }
+  .glass-circle { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--glass-bg); border: 0.5px solid rgba(219,219,219,0.95); box-shadow: 0 2px 8px rgba(15,23,42,0.06), inset 0 1px 0 rgba(255,255,255,0.75); position: relative; }
+
+  .scroll { position: absolute; top: 0; left: 0; right: 0; bottom: 0; padding: 124px 16px 24px; z-index: 5; }
+  .card { background: var(--card); border-radius: 26px; border: 0.5px solid var(--ring); box-shadow: 0 2px 8px rgba(115,132,163,0.06); overflow: hidden; margin-bottom: 10px; }
+  .pad { padding: 14px 16px; }
+  .row { display: flex; align-items: center; }
+  .sb { justify-content: space-between; }
+  .t1 { color: var(--t1); } .t2 { color: var(--t2); } .t3 { color: var(--t3); } .acc { color: #F04444; }
+  .semi { font-weight: 600; } .med { font-weight: 500; } .bold { font-weight: 700; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* iOS 27 Overlay: solid tint only, NO extra backdrop blur */
+  .overlay { position: absolute; inset: 0; background: rgba(41, 41, 58, 0.23); z-index: 40; }
+  .sheet-wrap { position: absolute; inset: 0; z-index: 41; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 16px 24px; pointer-events: none; }
+  .ios-sheet { pointer-events: auto; border-radius: 34px; background: var(--glass-panel); backdrop-filter: blur(22px) saturate(1.35); -webkit-backdrop-filter: blur(22px) saturate(1.35);
+    border: 0.5px solid rgba(255,255,255,0.9); box-shadow: 0 18px 46px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.85); padding: 14px; }
+
+  .alert-wrap { position: absolute; inset: 0; z-index: 41; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .ios-alert { pointer-events: auto; width: 300px; transform: translateY(27px); border-radius: 34px; background: var(--glass-panel); backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4);
+    border: 0.5px solid rgba(255,255,255,0.9); box-shadow: 0 18px 46px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.85); padding: 14px; }
+
+  .btn-pill { height: 48px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 17px; line-height: 22px; font-weight: 500; letter-spacing: 0; }
+  .btn-pill.p { background: #F04444; color: #FFFFFF; font-weight: 600; }
+  .btn-pill.s { background: var(--sec-btn); color: var(--t1); }
+  .btn-pill.d { background: var(--sec-btn); color: #F04444; font-weight: 500; }
+
+  .seg3 { position: relative; height: 36px; border-radius: 999px; background: rgba(118,118,128,0.12); display: grid; grid-template-columns: repeat(3,1fr); padding: 2px; }
+  .seg3 .lens { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px)/3); border-radius: 999px; background: #FFFFFF; box-shadow: 0 2px 12px rgba(0,0,0,0.07), 0 1px 2px rgba(0,0,0,0.04); }
+  .seg3 .it { position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--t1); }
+
+  .home-bar { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 999px; background: rgba(0,0,0,0.3); z-index: 50; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const bell = '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8 M10 19.5a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>';
+const back = '<path d="M14.5 5l-7 7 7 7" fill="none" stroke="var(--t1)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
+const LAL = '../team-redesign/assets/lal.png', PHI = '../team-redesign/assets/team_20.png';
+
+function basePage(setDot) {
+  return `
+  <div class="top-scrim"></div>
+  <div class="statusbar"><span class="num">17:43</span><span style="display:flex;gap:5px"><svg width="17" height="11" viewBox="0 0 18 12"><rect x="0" y="7" width="3" height="5" rx="1" fill="currentColor"/><rect x="5" y="5" width="3" height="7" rx="1" fill="currentColor"/><rect x="10" y="2" width="3" height="10" rx="1" fill="currentColor"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x="1" y="1" width="20" height="10" rx="3" fill="currentColor"/></svg></span></div>
+  <div class="topbar">
+    <div class="glass-circle"><svg width="20" height="20" viewBox="0 0 24 24">${back}</svg></div>
+    <div class="topbar-title">比赛详情</div>
+    <div class="glass-circle" style="color:${setDot ? '#F04444' : 'var(--t1)'}">
+      <svg width="20" height="20" viewBox="0 0 24 24">${bell}</svg>
+      ${setDot ? '<span style="position:absolute;top:9px;right:10px;width:6px;height:6px;border-radius:50%;background:#F04444;border:1px solid #fff"></span>' : ''}
+    </div>
+  </div>
+  <div class="scroll">
+    <div class="card pad">
+      <div class="row" style="justify-content:center;gap:8px;margin-bottom:12px"><span class="t2" style="font-size:13px">NBA常规赛</span><span class="t3">·</span><span class="t2" style="font-size:12px">12月26日 周六</span></div>
+      <div class="row sb">
+        <div style="width:90px;display:flex;flex-direction:column;align-items:center;gap:8px"><img src="${LAL}" style="width:46px;height:46px;object-fit:contain"/><span class="t1 med" style="font-size:14px">湖人</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center"><div class="t1 num bold" style="font-size:32px;line-height:38px">06:00</div><span style="margin-top:8px;background:var(--inner);border-radius:999px;padding:2px 10px;font-size:11px;color:var(--t2)">未开始</span></div>
+        <div style="width:90px;display:flex;flex-direction:column;align-items:center;gap:8px"><img src="${PHI}" style="width:46px;height:46px;object-fit:contain"/><span class="t1 med" style="font-size:14px">76人</span></div>
+      </div>
+    </div>
+    <div class="card pad">
+      <div class="row sb" style="margin-bottom:12px"><span class="t1 semi" style="font-size:17px;line-height:22px">赛前模型预测</span><span class="t3" style="font-size:11px">仅供参考</span></div>
+      <div class="row sb" style="margin-bottom:8px"><span class="t1 num bold" style="font-size:24px;line-height:30px;color:#F04444">54.2%</span><span class="t2" style="font-size:12px">主客胜率预测</span><span class="t1 num bold" style="font-size:24px;line-height:30px">45.8%</span></div>
+      <div style="height:7px;border-radius:4px;background:var(--inner);overflow:hidden"><div style="width:54.2%;height:100%;background:#F04444"></div></div>
+    </div>
+    <div class="card" style="padding:6px">
+      <div class="row">
+        ${['比赛前瞻', '球员数据', '文字直播'].map((t, i) => `<div style="flex:1;text-align:center;font-size:14px;line-height:34px;font-weight:${i===0?'600':'500'};color:${i===0?'var(--t1)':'var(--t2)'};border-radius:999px;${i===0?'background:var(--inner);':''}">${t}</div>`).join('')}
+      </div>
+    </div>
+  </div>
+  <div class="home-bar"></div>`;
+}
+
+function sheetHTML(set) {
+  return `<div class="overlay"></div>
+  <div class="sheet-wrap">
+    <div class="ios-sheet">
+      <div style="padding:8px 8px 14px">
+        <div class="t1 semi" style="font-size:17px;line-height:22px">开赛提醒</div>
+        <div class="t2" style="font-size:13px;line-height:18px;margin-top:6px">湖人 vs 76人 · 12月26日 06:00${set ? ' · 已设 05:45 本机通知' : ''}</div>
+      </div>
+      <div class="seg3" style="margin:0 2px 14px">
+        <div class="lens"></div>
+        <div class="it" style="font-weight:600">15 分钟</div><div class="it">30 分钟</div><div class="it">1 小时</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        ${set
+          ? `<div class="btn-pill d">关闭本机提醒</div>`
+          : `<div class="btn-pill p">开启本机提醒</div>`}
+        <div class="btn-pill s">写入系统日历</div>
+        <div class="btn-pill s" style="color:var(--t2)">取消</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function alertHTML() {
+  return `<div class="overlay"></div>
+  <div class="alert-wrap">
+    <div class="ios-alert">
+      <div style="padding:8px 8px 20px">
+        <div class="t1 semi" style="font-size:17px;line-height:22px">开启开赛提醒通知</div>
+        <div class="t2" style="font-size:15px;line-height:20px;margin-top:10px">需要发送系统通知，才能在你设定的开赛前时间提醒。通知仅由本机定时触发，不收集任何信息。</div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <div class="btn-pill s" style="flex:1">暂不开启</div>
+        <div class="btn-pill p" style="flex:1">开启通知</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+const qs = new URLSearchParams(location.search);
+function make(state) {
+  const p = document.createElement('div');
+  p.className = 'phone';
+  const extra = state === 'set' ? sheetHTML(true) : (state === 'unset' ? sheetHTML(false) : (state === 'alert' ? alertHTML() : ''));
+  p.innerHTML = basePage(state === 'set') + extra + `<div class="home-bar"></div>`;
+  return p;
+}
+
+if (qs.get('shot') === '1') {
+  document.body.classList.add('shot');
+  const sh = document.createElement('div');
+  sh.className = 'shell';
+  sh.appendChild(make(qs.get('state') || 'plain'));
+  document.getElementById('app').appendChild(sh);
+} else {
+  const w = document.createElement('div');
+  w.className = 'wrap';
+  w.innerHTML = `<div class="b-title">iOS 27 原生 Overlay / Action Sheet / Alert 样式（顶栏无硬切模糊）</div>
+    <div class="b-sub">Overlay 仅 23% 纯半透明遮罩不二次模糊；面板圆角 34、48dp 胶囊按钮；Alert 宽 300 圆角 34、17/22 标题左对齐、双 48dp 胶囊按钮</div>
+    <div class="tri" id="tri"></div>`;
+  document.getElementById('app').appendChild(w);
+  const tri = document.getElementById('tri');
+  [
+    { s: 'plain', t: '① 比赛详情 · 正常渐进模糊顶栏', d: '比分牌下直接是数据卡' },
+    { s: 'unset', t: '② 开赛提醒面板（未开启）', d: '34dp 圆角玻璃 + 48dp 胶囊按钮' },
+    { s: 'alert', t: '③ 权限说明原生 Alert', d: '300dp 宽 · 34dp 圆角 · 双胶囊按钮' },
+  ].forEach(c => {
+    const col = document.createElement('div');
+    col.className = 'cap-col';
+    col.innerHTML = `<div class="cap-t">${c.t}<span>${c.d}</span></div>`;
+    const sh = document.createElement('div');
+    sh.className = 'shell';
+    sh.appendChild(make(c.s));
+    col.appendChild(sh);
+    tri.appendChild(col);
+  });
+}
+</script>
+</body>
+</html>

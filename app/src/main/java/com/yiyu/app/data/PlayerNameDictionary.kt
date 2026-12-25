@@ -15,6 +15,8 @@ class PlayerNameDictionary(
         private const val SYNC_META_KEY = "nba_player_cn_map_hupu_stats_sync_v1"
         private const val DISK_TTL_MS = 7L * 24L * 3600L * 1000L
         private const val STATS_SYNC_INTERVAL_MS = 2L * 3600L * 1000L
+        private const val ROSTER_SYNC_META_PREFIX = "nba_player_cn_map_roster_sync_v1_"
+        private const val ROSTER_SYNC_INTERVAL_MS = 7L * 24L * 3600L * 1000L
         private const val WRITE_THROTTLE_MS = 2_000L
         private val SLUG_REGEX_PRIMARY = Regex("""players/([A-Za-z0-9-]+)-\d+""")
         private val SLUG_REGEX_FALLBACK = Regex("""players/([^/?#]+?)-(\d+)""")
@@ -67,6 +69,29 @@ class PlayerNameDictionary(
             for (a in doc.select("a[href*='/players/']")) {
                 val entry = entryFromHref(a.attr("href"), a.text()) ?: continue
                 out[entry.first] = entry.second
+            }
+            return out
+        }
+
+        fun parseTeamRosterPageNames(html: String): Map<String, String> {
+            val out = LinkedHashMap<String, String>()
+            val doc = runCatching { Jsoup.parse(html) }.getOrNull() ?: return emptyMap()
+            for (tr in doc.select("tr")) {
+                val a = tr.select("a[href*='/players/']").firstOrNull { it.text().isNotBlank() } ?: continue
+                val cn = cleanChineseName(a.text())
+                val pText = a.closest("td")?.selectFirst("p")?.text().orEmpty().trim()
+                    .trim('(', ')', '（', '）').trim()
+                val enKey = if (pText.isNotEmpty()) {
+                    normalizePlayerKey(pText)
+                } else {
+                    val href = a.attr("href")
+                    val slug = SLUG_REGEX_PRIMARY.find(href)?.groupValues?.get(1)
+                        ?: SLUG_REGEX_FALLBACK.find(href)?.groupValues?.get(1).orEmpty()
+                    normalizePlayerKey(slug)
+                }
+                if (cn.isNotEmpty() && cn.any { it.isLetterOrDigit() } && enKey.isNotEmpty()) {
+                    out[enKey] = cn
+                }
             }
             return out
         }
@@ -147,6 +172,17 @@ class PlayerNameDictionary(
 
     fun markHupuStatsSynced() {
         diskCache?.write(SYNC_META_KEY, "1", nowMs())
+    }
+
+    fun needsRosterSync(teamKey: String): Boolean {
+        if (teamKey.isBlank()) return false
+        val dc = diskCache ?: return true
+        return dc.read(ROSTER_SYNC_META_PREFIX + teamKey, ROSTER_SYNC_INTERVAL_MS, nowMs()) == null
+    }
+
+    fun markRosterSynced(teamKey: String) {
+        if (teamKey.isBlank()) return
+        diskCache?.write(ROSTER_SYNC_META_PREFIX + teamKey, "1", nowMs())
     }
 
     private fun persistIfDue(force: Boolean) {

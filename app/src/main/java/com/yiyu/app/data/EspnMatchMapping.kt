@@ -23,6 +23,15 @@ object EspnMatchMapping {
         MatchStatus.LIVE -> if (detail.equals("Halftime", ignoreCase = true)) "中场休息" else "直播中"
     }
 
+    fun injuryStatusCn(status: String): String = when (status.trim().lowercase(Locale.US)) {
+        "out" -> "缺阵"
+        "questionable" -> "出战成疑"
+        "doubtful" -> "大概率缺阵"
+        "probable" -> "大概率出战"
+        "day-to-day" -> "每日观察"
+        else -> status
+    }
+
     private val IMPERIAL_HEIGHT_REGEX = Regex("""(\d+)\s*'\s*(\d+(?:\.\d+)?)\s*["″]?""")
     private val LBS_WEIGHT_REGEX = Regex("""(\d+(?:\.\d+)?)\s*lbs?""", RegexOption.IGNORE_CASE)
     private val NUM_PREFIX_REGEX = Regex("""(\d+(?:\.\d+)?)""")

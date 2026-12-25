@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>一域 ONEFIELD · iOS 27 原生风格使用偏好对比</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+  body { font-family: "MiSans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; background: #EEF1F7; color: #171A20; }
+  body.shot { width: 390px; height: 844px; overflow: hidden; background: #F7F9FC; }
+
+  .wrap { padding: 30px 34px; }
+  .b-title { font-size: 23px; line-height: 32px; font-weight: 700; color: #14171C; }
+  .b-sub { font-size: 13px; line-height: 20px; color: #5D6472; margin: 4px 0 20px; }
+  .tri { display: flex; gap: 28px; align-items: flex-start; }
+  .cap-col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .cap-t { font-size: 14px; line-height: 20px; font-weight: 700; color: #222732; }
+  .cap-t span { font-weight: 400; font-size: 12px; color: #68707E; margin-left: 4px; }
+  .shell { width: 390px; height: 844px; border-radius: 42px; overflow: hidden; position: relative; box-shadow: 0 18px 42px rgba(20,28,48,0.15), 0 0 0 1px rgba(20,28,48,0.1), inset 0 0 0 4px #14171C; }
+  body.shot .shell { border-radius: 0; box-shadow: none; }
+
+  .phone { --bg: #F7F9FC; --card: #FFFFFF; --t1: #171A20; --t2: #5A616D; --t3: #8A919E; --hair: rgba(0,0,0,0.10);
+    --inner: rgba(112,122,145,0.08); --ring: #DDE5F0; --glass-bg: rgba(255,255,255,0.76); --track: rgba(118,118,128,0.11); --lens: #FFFFFF;
+    width: 390px; height: 844px; background: var(--bg); position: relative; overflow: hidden; color: var(--t1); }
+  .phone.dark { --bg: #111418; --card: #1A1D22; --t1: #F2F4F8; --t2: #A4ABB8; --t3: #737B89; --hair: rgba(255,255,255,0.12);
+    --inner: rgba(255,255,255,0.07); --ring: rgba(255,255,255,0.12); --glass-bg: rgba(38,42,50,0.74); --track: rgba(118,118,128,0.24); --lens: rgba(255,255,255,0.18); }
+
+  .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 44px; z-index: 20; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 15px; line-height: 20px; font-weight: 600; }
+  .topbar { position: absolute; top: 44px; left: 0; right: 0; height: 56px; z-index: 20; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+  .topbar-title { font-size: 17px; line-height: 22px; font-weight: 600; }
+  .top-scrim { position: absolute; top: 0; left: 0; right: 0; height: 124px; z-index: 15; pointer-events: none; background: linear-gradient(to bottom, rgba(247,249,252,0.96) 0%, rgba(247,249,252,0.88) 50%, rgba(247,249,252,0.4) 78%, rgba(247,249,252,0) 100%); }
+  .phone.dark .top-scrim { background: linear-gradient(to bottom, rgba(17,20,24,0.9) 0%, rgba(17,20,24,0.6) 65%, rgba(17,20,24,0) 100%); }
+  .glass-circle { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--glass-bg); border: 0.5px solid rgba(219,219,219,0.95); box-shadow: 0 2px 8px rgba(15,23,42,0.06), inset 0 1px 0 rgba(255,255,255,0.75); }
+
+  .scroll { position: absolute; top: 0; left: 0; right: 0; bottom: 0; padding: 122px 16px 30px; overflow: hidden; z-index: 5; }
+  .card { background: var(--card); border-radius: 26px; border: 0.5px solid var(--ring); box-shadow: 0 2px 8px rgba(115,132,163,0.06); overflow: hidden; }
+  .igroup { margin-bottom: 18px; }
+  .mb { margin-bottom: 10px; }
+  .hair { height: 0.5px; background: var(--hair); }
+  .row { display: flex; align-items: center; }
+  .sb { justify-content: space-between; }
+  .t1 { color: var(--t1); } .t2 { color: var(--t2); } .t3 { color: var(--t3); } .acc { color: #F04444; }
+  .semi { font-weight: 600; } .med { font-weight: 500; }
+  .ell { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .cap { height: 24px; display: flex; align-items: center; padding: 0 8px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2); }
+  .foot { font-size: 12px; line-height: 16px; color: var(--t3); padding: 7px 8px 0; }
+
+  /* iOS inset-grouped pure text row: 52dp standard, 64dp with subtitle */
+  .ios-row { height: 52px; padding: 0 16px; display: flex; align-items: center; gap: 12px; position: relative; cursor: pointer; }
+  .ios-row.tall { height: 64px; }
+  .ios-row .sep { position: absolute; bottom: 0; left: 16px; right: 0; height: 0.5px; background: var(--hair); }
+  .ios-title { font-size: 17px; line-height: 22px; color: var(--t1); font-weight: 400; }
+  .ios-detail { font-size: 17px; line-height: 22px; color: var(--t2); font-weight: 400; white-space: nowrap; }
+  .chev { opacity: 0.45; flex: none; margin-left: 6px; }
+  .ck { flex: none; }
+
+  .sw { width: 52px; height: 30px; border-radius: 999px; background: rgba(120,120,128,0.20); position: relative; flex: none; }
+  .sw.on { background: #F04444; }
+  .sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 26px; height: 26px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+  .sw.on::after { left: 24px; }
+
+  .seg { position: relative; height: 38px; border-radius: 999px; background: var(--track); display: grid; padding: 3px; }
+  .seg-lens { position: absolute; top: 3px; bottom: 3px; left: 3px; border-radius: 999px; background: var(--lens); box-shadow: 0 2px 10px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.8); }
+  .seg-item { position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--t1); }
+
+  .icobox { width: 28px; height: 28px; border-radius: 8px; background: rgba(240,68,68,0.10); display: flex; align-items: center; justify-content: center; flex: none; }
+  .home-bar { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 999px; background: rgba(0,0,0,0.3); z-index: 30; }
+  .phone.dark .home-bar { background: rgba(255,255,255,0.4); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const iconBack = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--t1)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5l-7 7 7 7"/></svg>';
+const chevHTML = `<svg class="chev" width="14" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--t3)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5l7 7-7 7"/></svg>`;
+const checkHTML = `<svg class="ck" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#F04444" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+
+function statusbar() {
+  return `<div class="statusbar"><span>17:43</span><span style="display:flex;gap:5px;align-items:center"><svg width="17" height="11" viewBox="0 0 18 12"><rect x="0" y="7" width="3" height="5" rx="1" fill="currentColor"/><rect x="5" y="5" width="3" height="7" rx="1" fill="currentColor"/><rect x="10" y="2" width="3" height="10" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor" opacity="0.4"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x="0.5" y="0.5" width="21" height="11" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.4"/><rect x="2" y="2" width="17" height="8" rx="1.6" fill="currentColor"/></svg></span></div>`;
+}
+function topbar(title) {
+  return `<div class="top-scrim"></div><div class="topbar"><div class="glass-circle">${iconBack}</div><div class="topbar-title">${title}</div><div style="width:44px"></div></div>`;
+}
+
+// Row type A: title + detail + chevron (push), no icon box -> separator start 16px aligned with text
+function navRow(title, detail, sep = true) {
+  return `<div class="ios-row">
+    <div class="ios-title ell" style="flex:1">${title}</div>
+    <div class="ios-detail">${detail}</div>${chevHTML}
+    ${sep ? '<div class="sep"></div>' : ''}
+  </div>`;
+}
+// Row type B: checkmark selection row (pure text, no buttons)
+function checkRow(title, selected, sep = true) {
+  return `<div class="ios-row">
+    <div class="ios-title ell" style="flex:1;color:${selected ? 'var(--t1)' : 'var(--t1)'}">${title}</div>
+    ${selected ? checkHTML : ''}
+    ${sep ? '<div class="sep"></div>' : ''}
+  </div>`;
+}
+function switchRow(title, sub, on, sep = true, withIcon = true) {
+  return `<div class="ios-row ${sub ? 'tall' : ''}" style="${withIcon ? '' : 'gap:12px'}">
+    ${withIcon ? `<div class="icobox">${iconInner(sub ? 'moon' : 'clock')}</div>` : ''}
+    <div style="flex:1;min-width:0"><div class="ios-title ell">${title}</div>${sub ? `<div class="t2 ell" style="font-size:13px;line-height:18px;margin-top:2px">${sub}</div>` : ''}</div>
+    <div class="sw ${on ? 'on' : ''}"></div>
+    ${sep ? `<div class="sep" style="left:${withIcon ? 56 : 16}px"></div>` : ''}
+  </div>`;
+}
+function iconInner(kind) {
+  const d = kind === 'moon' ? 'M19.5 14.5A8 8 0 0 1 9.5 4.5a8.2 8.2 0 1 0 10 10Z' : 'M12 12m-8.5 0a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0 M12 7.5V12l3 2';
+  return `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#F04444" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+}
+function iconRow(ic, title, sub, rightHTML, sep = true) {
+  return `<div class="ios-row ${sub ? 'tall' : ''}">
+    <div class="icobox">${iconInner(ic)}</div>
+    <div style="flex:1;min-width:0"><div class="ios-title ell">${title}</div><div class="t2 ell" style="font-size:13px;line-height:18px;margin-top:2px">${sub}</div></div>
+    ${rightHTML}
+    ${sep ? '<div class="sep" style="left:56px"></div>' : ''}
+  </div>`;
+}
+
+function seg3(labels, active, widthPct) {
+  return `<div class="seg" style="grid-template-columns:repeat(${labels.length},1fr);margin:10px 12px 12px">
+    <div class="seg-lens" style="width:calc((100% - 6px) / ${labels.length});transform:translateX(${active * 100}%)"></div>
+    ${labels.map(l => `<div class="seg-item" style="font-weight:${labels.indexOf(l) === active ? '600' : '500'}">${l}</div>`).join('')}
+  </div>`;
+}
+
+// Scene 1: Main Usage Preferences in iOS native settings style
+function segRowCard(labels, active) {
+  return `<div class="card" style="padding:10px 12px"><div class="seg" style="margin:0;height:38px;grid-template-columns:repeat(${labels.length},1fr)"><div class="seg-lens" style="width:calc((100% - 6px) / ${labels.length});transform:translateX(${active * 100}%)"></div>${labels.map(l => `<div class="seg-item">${l}</div>`).join('')}</div></div>`;
+}
+
+function sceneMainPrefs() {
+  return `<div class="scroll">
+    <div class="igroup">
+      <div class="cap">启动与比赛</div>
+      <div class="card">
+        ${navRow('启动时打开', '首页', true)}
+        ${navRow('比赛页默认赛事', '全部赛事', false)}
+      </div>
+    </div>
+    <div class="igroup">
+      <div class="cap">比赛筛选</div>
+      <div class="card">
+        ${switchRow('启动时自动应用球队筛选', '', true, true, false)}
+        ${switchRow('当天无赛程跳到最近比赛日', '', false, false, false)}
+      </div>
+      <div class="foot">关闭自动应用后，已选球队仍保留，可在比赛页随时恢复筛选。</div>
+    </div>
+    <div class="igroup">
+      <div class="cap">默认提前提醒时间</div>
+      ${segRowCard(['15 分钟', '30 分钟', '1 小时'], 0)}
+    </div>
+    <div class="igroup" style="margin-bottom:0">
+      <div class="cap">通知与提醒</div>
+      <div class="card">
+        ${navRow('本地通知权限', '未开启', true)}
+        ${navRow('已设开赛提醒', '2 场', true)}
+        ${switchRow('首页显示关注球队赛程', '', true, false, false)}
+      </div>
+      <div class="foot">本机定时通知不使用推送服务器；若系统限制后台运行可能影响准时送达。</div>
+    </div>
+  </div>` + topbar('使用偏好');
+}
+
+// Scene 2: Standard iOS single-selection subpage (pure text + checkmark)
+function sceneStartupSubpage() {
+  return `<div class="scroll">
+    <div class="igroup">
+      <div class="cap">选择启动时打开的页面</div>
+      <div class="card">
+        ${checkRow('首页', false, true)}
+        ${checkRow('比赛', true, true)}
+        ${checkRow('数据', false, true)}
+        ${checkRow('专区', false, true)}
+        ${checkRow('我的', false, true)}
+        ${checkRow('上次离开的页面', false, false)}
+      </div>
+      <div class="foot">选择「上次离开的页面」时，冷启动会恢复上次退出应用时所在的底栏页面；其余选项固定从所选页面启动。</div>
+    </div>
+  </div>` + topbar('启动时打开');
+}
+
+// Scene 2b alternative: Match default sport subpage
+function sceneSportSubpage() {
+  return `<div class="scroll">
+    <div class="igroup">
+      <div class="cap">比赛页默认赛事筛选</div>
+      <div class="card">
+        ${checkRow('全部赛事', false, true)}
+        ${checkRow('记住上次选择', false, true)}
+        ${checkRow('篮球', true, true)}
+        ${checkRow('足球', false, true)}
+        ${checkRow('电竞', false, false)}
+      </div>
+      <div class="foot">「全部赛事」为每次进入默认全部；「记住上次选择」会沿用你在比赛页手动切换的「全部/篮球/足球/电竞」筛选。</div>
+    </div>
+  </div>` + topbar('比赛页默认赛事');
+}
+
+// Scene 3: Alternative B — inline checkmark lists without subpage navigation
+function sceneInlinePrefs() {
+  return `<div class="scroll">
+    <div class="cap">启动时打开（内嵌单选，免跳转）</div>
+    <div class="card mb">
+      ${checkRow('首页', false, true)}
+      ${checkRow('比赛', true, true)}
+      ${checkRow('数据', false, true)}
+      ${checkRow('专区', false, true)}
+      ${checkRow('我的', false, true)}
+      ${checkRow('上次离开的页面', false, false)}
+    </div>
+    <div class="cap">比赛页默认赛事</div>
+    <div class="card mb">
+      ${checkRow('全部赛事', true, true)}
+      ${checkRow('记住上次选择', false, true)}
+      ${checkRow('篮球', false, true)}
+      ${checkRow('足球', false, true)}
+      ${checkRow('电竞', false, false)}
+    </div>
+    <div class="cap">比赛筛选</div>
+    <div class="card mb">
+      ${switchRow('启动时自动应用球队筛选', '', true, true, false)}
+      ${switchRow('当天无赛程跳到最近比赛日', '', false, false, false)}
+    </div>
+  </div>` + topbar('使用偏好');
+}
+
+function makePhone(html, dark = false) {
+  const d = document.createElement('div');
+  d.className = 'phone' + (dark ? ' dark' : '');
+  d.innerHTML = html + `<div class="home-bar"></div>`;
+  return d;
+}
+
+const qs = new URLSearchParams(location.search);
+const scenes = [
+  { fn: sceneMainPrefs, t: '推荐：主大页「当前值 ›」入口', s: 'iOS 设置最常见结构，一页清爽看完' },
+  { fn: sceneStartupSubpage, t: '点入子页：纯文字 + ✓ 单选', s: '右侧 Checkmark，无任何按钮背景' },
+  { fn: sceneInlinePrefs, t: '备选：内嵌单选列表不跳转', s: '也是纯文字 ✓，但主页面变长' },
+];
+
+if (qs.get('shot') === '1') {
+  document.body.classList.add('shot');
+  const i = Number(qs.get('i') || 0);
+  const scene = qs.get('scene');
+  const fnMap = { main: sceneMainPrefs, startup: sceneStartupSubpage, sport: sceneSportSubpage, inline: sceneInlinePrefs };
+  const sh = document.createElement('div');
+  sh.className = 'shell';
+  sh.appendChild(makePhone((fnMap[scene] || fnMap.main)(), qs.get('theme') === 'dark'));
+  document.getElementById('app').appendChild(sh);
+} else {
+  const wrap = document.createElement('div');
+  wrap.className = 'wrap';
+  wrap.innerHTML = `<div class="b-title">iOS 27 原生「设置」风格对比（替换胶囊按钮矩阵）</div>
+    <div class="b-sub">依据 iOS 27 UI Kit 实测：inset-grouped 圆角 26 分组卡、52pt 标准行、右侧 Detail 文字+Disclosure 或 Checkmark；分段控件仅用于短选项</div>
+    <div class="tri" id="tri"></div>`;
+  document.getElementById('app').appendChild(wrap);
+  const tri = document.getElementById('tri');
+  scenes.forEach(s => {
+    const col = document.createElement('div');
+    col.className = 'cap-col';
+    col.innerHTML = `<div class="cap-t">${s.t}<span>${s.s}</span></div>`;
+    const sh = document.createElement('div');
+    sh.className = 'shell';
+    sh.appendChild(makePhone(s.fn(), false));
+    col.appendChild(sh);
+    tri.appendChild(col);
+  });
+}
+</script>
+</body>
+</html>

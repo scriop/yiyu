@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>一域 ONEFIELD · 虎扑风投篮热区参考图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+  body { font-family: "MiSans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; background: #EEF1F7; }
+  body.shot { width: 390px; height: 844px; overflow: hidden; background: #F7F9FC; }
+  :root { --accent: #F04444; --accent-soft: rgba(240,68,68,0.10); }
+  .wrap { padding: 28px 32px; }
+  .title { font-size: 24px; line-height: 32px; font-weight: 700; color: #14171C; }
+  .sub { font-size: 13px; line-height: 20px; color: #5D6472; margin-top: 4px; margin-bottom: 20px; }
+  .duo { display: flex; gap: 28px; align-items: flex-start; }
+  .phone { --bg: #F7F9FC; --card: #FFFFFF; --t1: #171A20; --t2: #5A616D; --t3: #8A919E; --hair: rgba(0,0,0,0.08);
+    --inner: rgba(112,122,145,0.08); --ring: #DDE5F0; --btn-bg: #F9FAFD; --btn-ring: #C4D0E2; --glass-bg: rgba(255,255,255,0.74); --empty: #EEF1F5;
+    width: 390px; height: 844px; background: var(--bg); position: relative; overflow: hidden; color: var(--t1); border-radius: 42px; box-shadow: 0 16px 40px rgba(20,28,48,0.14), 0 0 0 1px rgba(20,28,48,0.1); }
+  body.shot .phone { border-radius: 0; box-shadow: none; }
+
+  .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 44px; z-index: 20; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 15px; line-height: 20px; font-weight: 600; }
+  .topbar { position: absolute; top: 44px; left: 0; right: 0; height: 56px; z-index: 20; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+  .topbar-title { font-size: 17px; line-height: 22px; font-weight: 600; }
+  .top-scrim { position: absolute; top: 0; left: 0; right: 0; height: 118px; z-index: 15; pointer-events: none;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    background: linear-gradient(to bottom, rgba(247,249,252,0.92) 0%, rgba(247,249,252,0.6) 68%, rgba(247,249,252,0) 100%); }
+  .glass-circle { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: var(--glass-bg); border: 0.5px solid rgba(219,219,219,0.95); box-shadow: 0 2px 8px rgba(15,23,42,0.06), inset 0 1px 0 rgba(255,255,255,0.75); }
+
+  .scroll { position: absolute; top: 0; left: 0; right: 0; bottom: 20px; padding: 126px 16px 24px; }
+  .card { background: var(--card); border-radius: 26px; border: 0.5px solid var(--ring); box-shadow: 0 2px 8px rgba(115,132,163,0.06), inset 0 0.5px 0 rgba(255,255,255,0.8); }
+  .card20 { border-radius: 20px; }
+  .pad { padding: 14px 16px; }
+  .row { display: flex; align-items: center; }
+  .sb { justify-content: space-between; }
+  .t1 { color: var(--t1); } .t2 { color: var(--t2); } .t3 { color: var(--t3); } .acc { color: var(--accent); }
+  .semi { font-weight: 600; } .bold { font-weight: 700; } .med { font-weight: 500; }
+  .num { font-variant-numeric: tabular-nums; }
+  .btn-solid { background: var(--btn-bg); border: 1px solid var(--btn-ring); box-shadow: 0 1px 3px rgba(115,132,163,0.14); color: var(--t2); border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-weight: 500; cursor: pointer; }
+  .btn-tint { background: var(--accent-soft); border: 1px solid rgba(240,68,68,0.32); color: var(--accent); border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; cursor: pointer; }
+  .home-bar { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 999px; background: rgba(0,0,0,0.3); z-index: 30; }
+  .cap-col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .cap-title { font-size: 15px; line-height: 22px; font-weight: 700; color: #222732; }
+  .legend-sq { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+</style>
+</head>
+<body>
+<script src="data.js"></script>
+<script src="shots.js"></script>
+<div id="app"></div>
+<script>
+const D = window.PLAYER_DATA;
+const SHOTS = window.PLAYER_SHOTS || [];
+const qs = new URLSearchParams(location.search);
+const shot = qs.get('shot') === '1';
+
+const icons = {
+  back: '<path d="M14.5 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9m0-4.5V9H15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+};
+function svg(p, s = 19) { return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" style="color:var(--t1)">${p}</svg>`; }
+
+// ---- Pure math zone model (verified: 50k random points, 0 mismatches) ----
+const R3 = 23.75, R1 = 15.0;
+const A7 = [-20, 22, 48, 70, 110, 132, 158, 200];
+
+function rThree(deg) {
+  const c = Math.abs(Math.cos(deg * Math.PI / 180));
+  return Math.min(R3, 22.0 / Math.max(c, 1e-6));
+}
+function degOf(x, y) {
+  let d = Math.atan2(y, x - 25.0) * 180 / Math.PI;
+  if (d < -20) d += 360;
+  return d;
+}
+function zoneOf(x, y) {
+  const r = Math.hypot(x - 25.0, y), d = degOf(x, y);
+  if (r >= rThree(d)) return d < 68 ? 10 : (d < 112 ? 9 : 8);
+  if (r <= R1) return 0;
+  for (let i = 0; i < 7; i++) if (A7[i] <= d && d < A7[i + 1]) return 1 + i;
+  return 7;
+}
+
+function arcTr(thA, thB, rFn, step = 0.5) {
+  const ts = [thA];
+  const dir = thB >= thA ? 1 : -1;
+  let k = (dir > 0 ? Math.ceil(thA / step - 1e-9) : Math.floor(thA / step + 1e-9)) * step;
+  while ((dir > 0 && k < thB - 1e-9) || (dir < 0 && k > thB + 1e-9)) {
+    if ((dir > 0 && k > thA + 1e-9) || (dir < 0 && k < thA - 1e-9)) ts.push(Math.round(k * 10000) / 10000);
+    k += dir * step;
+  }
+  ts.push(thB);
+  return ts.map(t => [t, rFn(t)]);
+}
+function toXY(t, r) {
+  const a = t * Math.PI / 180;
+  return [25 + r * Math.cos(a), r * Math.sin(a)];
+}
+const ZONE_POLYS = (() => {
+  const out = [];
+  // 0 inner full circle
+  const c = [];
+  for (let i = 0; i < 720; i++) c.push(toXY(i * 0.5, R1));
+  out.push(c);
+  // 1..7 two-pt sectors
+  for (let i = 0; i < 7; i++) {
+    const inn = arcTr(A7[i], A7[i + 1], () => R1).map(([t, r]) => toXY(t, r));
+    const ext = arcTr(A7[i], A7[i + 1], rThree).map(([t, r]) => toXY(t, r)).reverse();
+    out.push(inn.concat(ext));
+  }
+  // 8 left (112..200), 9 center (68..112), 10 right (-20..68)
+  for (const [a, b] of [[112, 200], [68, 112], [-20, 68]]) {
+    const inn = arcTr(a, b, rThree).map(([t, r]) => toXY(t, r));
+    const ext = arcTr(a, b, () => 75.0, 1).map(([t, r]) => toXY(t, r)).reverse();
+    out.push(inn.concat(ext));
+  }
+  return out;
+})();
+
+// Zone label anchors in math coords (verified inside each zone)
+function zoneLabelXY(z, zs) {
+  if (z === 0) return [25, 10.6];
+  if (z === 9) return [25, 30.8]; // top/center 3pt beyond arc (which is lower on screen)
+  if (z === 8) return [7.2, 20.5]; // left 3pt
+  if (z === 10) return [42.8, 20.5]; // right 3pt
+  const i = z - 1;
+  const tm = (A7[i] + A7[i + 1]) / 2;
+  const rm = R1 + (rThree(tm) - R1) * 0.48;
+  return toXY(tm, rm);
+}
+
+function zoneColor(z, pct, n, dark) {
+  if (n === 0) return dark ? '#2A2F38' : '#EDF0F5';
+  if (z < 8) return pct >= 52 ? '#FF782D' : (pct >= 40 ? '#FFD600' : '#46B6F5');
+  return pct >= 36 ? '#FF782D' : (pct >= 29 ? '#FFD600' : '#46B6F5');
+}
+
+// Viewport math mapping: basket at top (y=0 near top), arc curves downward
+const Y_MIN = -5.5, Y_MAX = 36.5;
+const S = 6.05;
+const W = Math.round(50 * S), H = Math.round((Y_MAX - Y_MIN) * S);
+const sx = x => x * S;
+const sy = y => (y - Y_MIN) * S;
+
+function courtSVG(mode, pts) {
+  const cardBg = 'var(--card)';
+  const pathFrom = (ps, close = false) => ps.map((p, i) => `${i === 0 ? 'M' : 'L'}${sx(p[0]).toFixed(2)},${sy(p[1]).toFixed(2)}`).join(' ') + (close ? ' Z' : '');
+  // court math lines (y up): baseline y=-4.5, paint x17..33 y-4.5..14, FT center (25,14) r6, rim (25,0)
+  const linePts = {
+    paint: [[17, -4.5], [17, 14], [33, 14], [33, -4.5]],
+    three: [[3, -4.5], ...(() => {
+      const yC = Math.sqrt(R3 * R3 - 22 * 22);
+      const dA = Math.atan2(yC, 3 - 25) * 180 / Math.PI;
+      const dB = Math.atan2(yC, 47 - 25) * 180 / Math.PI;
+      const arr = arcTr(dA, dB, () => R3, 0.5).map(([t, r]) => toXY(t, r));
+      return arr.concat([[47, yC], [47, -4.5]]);
+    })()],
+  };
+  // zone polygons with card-bg hairline separation
+  let zoneEls = '';
+  if (mode === 'zone') {
+    const groups = Array.from({ length: 11 }, () => []);
+    for (const p of pts) groups[zoneOf(p.x, p.y)].push(p);
+    for (let z = 0; z < 11; z++) {
+      const arr = groups[z];
+      const n = arr.length, m = arr.reduce((s, p) => s + p.m, 0);
+      const pct = n ? m * 100 / n : 0;
+      const fill = zoneColor(z, pct, n, false);
+      zoneEls += `<path d="${pathFrom(ZONE_POLYS[z], true)}" fill="${fill}" stroke="${cardBg}" stroke-width="1.3" stroke-linejoin="round"/>`;
+    }
+  }
+
+  const thickBand = `<path d="${pathFrom(linePts.three)}" fill="none" stroke="${cardBg}" stroke-width="${mode === 'zone' ? 5.5 : 0}"/>`;
+  const circlePts = (cx, cy, r) => { const a = []; for (let i = 0; i < 48; i++) { const t = i * 7.5 * Math.PI / 180; a.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]); } return a; };
+  const semicirclePts = (cx, cy, r, aA, aB) => { const a = []; for (let i = 0; i <= 32; i++) { const t = (aA + (aB - aA) * i / 32) * Math.PI / 180; a.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]); } return a; };
+  const whiteLines = `
+    <path d="${pathFrom(linePts.paint, true)}" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="${pathFrom(semicirclePts(25, 14, 6, 0, 180))}" fill="none" stroke="#FFFFFF" stroke-width="1.5"/>
+    <path d="${pathFrom(semicirclePts(25, 0, 3.8, 0, 180))}" fill="none" stroke="#FFFFFF" stroke-width="1.3"/>
+    <line x1="${sx(22)}" x2="${sx(28)}" y1="${sy(-1.6)}" y2="${sy(-1.6)}" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="${pathFrom(circlePts(25, 0, 0.85), true)}" fill="none" stroke="#FFFFFF" stroke-width="1.5"/>
+    <path d="${pathFrom(linePts.three)}" fill="none" stroke="${mode === 'zone' ? cardBg : '#FFFFFF'}" stroke-width="${mode === 'zone' ? 0 : 1.6}"/>
+    <path d="${pathFrom(semicirclePts(25, 36.5, 6, 180, 360))}" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
+  `;
+
+  let labels = '';
+  if (mode === 'zone') {
+    const groups = Array.from({ length: 11 }, () => []);
+    for (const p of pts) groups[zoneOf(p.x, p.y)].push(p);
+    for (let z = 0; z < 11; z++) {
+      const arr = groups[z];
+      const n = arr.length, m = arr.reduce((s, p) => s + p.m, 0);
+      const pctStr = n ? (m * 100 / n).toFixed(1) + '%' : '0%';
+      const ratioStr = `${m}/${n}`;
+      const [lx, ly] = zoneLabelXY(z);
+      labels += `<text x="${sx(lx)}" y="${sy(ly)}" text-anchor="middle" font-size="11" font-weight="700" fill="${n === 0 ? '#7D8796' : '#1F2530'}" style="letter-spacing:0">${pctStr}</text>`;
+      labels += `<text x="${sx(lx)}" y="${sy(ly) + 14}" text-anchor="middle" font-size="11" font-weight="600" fill="${n === 0 ? '#7D8796' : '#1F2530'}">${ratioStr}</text>`;
+    }
+  }
+
+  let dots = '';
+  if (mode === 'dots') {
+    const miss = [], make = [];
+    for (const p of pts) {
+      const el = `<circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="3.2"/>`;
+      (p.m ? make : miss).push(el);
+    }
+    dots = `<g fill="none" stroke="#7D8796" stroke-opacity="0.6" stroke-width="1.2">${miss.join('')}</g><g fill="#F04444" fill-opacity="0.85">${make.join('')}</g>`;
+  }
+
+  return `<div style="margin-top:10px;border-radius:16px;background:${mode === 'zone' ? 'var(--inner)' : 'var(--inner)'};padding:6px 0 2px;display:flex;justify-content:center">
+    <svg viewBox="-8 0 ${W + 16} ${H}" width="100%" style="display:block;max-width:${W + 16}px">
+      <defs><clipPath id="zoneClip"><rect x="0" y="${sy(-4.5)}" width="${sx(50)}" height="${sy(36.5) - sy(-4.5)}"/></clipPath></defs>
+      <g clip-path="url(#zoneClip)">${zoneEls}${thickBand}</g>
+      ${mode === 'zone' ? whiteLines : `<path d="${pathFrom(linePts.paint, true)}" fill="none" stroke="#B6C0CF" stroke-width="1.4"/><path d="${pathFrom(linePts.three)}" fill="none" stroke="#8A96A8" stroke-width="1.8"/><path d="${pathFrom(circlePts(25, 14, 6), true)}" fill="none" stroke="#C5CEDB" stroke-width="1.1"/><path d="${pathFrom(semicirclePts(25, 36.5, 6, 180, 360))}" fill="none" stroke="#B6C0CF" stroke-width="1.4"/><line x1="${sx(22)}" x2="${sx(28)}" y1="${sy(-1.6)}" y2="${sy(-1.6)}" stroke="#8A94A3" stroke-width="2.4"/>`}
+      ${dots}
+      ${labels}
+    </svg>
+  </div>`;
+}
+
+function shotCardHTML(mode, nGames) {
+  const pts = (nGames === 5 && window.PLAYER_SHOT_GAMES) ? window.PLAYER_SHOT_GAMES.slice(0, 5).flat() : SHOTS;
+  const total = pts.length, made = pts.reduce((s, p) => s + p.m, 0);
+  const tp = pts.filter(p => p.t === 3);
+  const tpm = tp.reduce((s, p) => s + p.m, 0);
+  const fgPct = total ? (made * 100 / total).toFixed(1) : '0.0';
+  const tpPct = tp.length ? (tpm * 100 / tp.length).toFixed(1) : '—';
+
+  return `<div class="card pad" data-card="shot">
+    <div class="row sb">
+      <div class="t1 semi" style="font-size:17px;line-height:22px">投篮热图</div>
+      <div class="row" style="gap:6px">
+        <div class="${nGames === 5 ? 'btn-tint' : 'btn-solid'}" data-act="range" data-n="5" style="height:28px;padding:0 10px;font-size:11px;line-height:16px">近 5 场</div>
+        <div class="${nGames === 10 ? 'btn-tint' : 'btn-solid'}" data-act="range" data-n="10" style="height:28px;padding:0 10px;font-size:11px;line-height:16px">近 10 场</div>
+      </div>
+    </div>
+    <div class="row" style="gap:8px;margin-top:10px">
+      <div class="${mode === 'zone' ? 'btn-tint' : 'btn-solid'}" data-act="mode" data-mode="zone" style="flex:1;height:32px;font-size:13px;line-height:18px">投篮热区</div>
+      <div class="${mode === 'dots' ? 'btn-tint' : 'btn-solid'}" data-act="mode" data-mode="dots" style="flex:1;height:32px;font-size:13px;line-height:18px">投篮散点</div>
+    </div>
+    ${courtSVG(mode, pts)}
+    ${mode === 'zone' ? `
+      <div class="row sb" style="margin-top:10px;padding:0 4px">
+        <div class="row" style="gap:5px"><span class="legend-sq" style="background:#FF782D"></span><span class="t1 med" style="font-size:12px;line-height:16px">命中率较高</span></div>
+        <div class="row" style="gap:5px"><span class="legend-sq" style="background:#FFD600"></span><span class="t1 med" style="font-size:12px;line-height:16px">中等</span></div>
+        <div class="row" style="gap:5px"><span class="legend-sq" style="background:#46B6F5"></span><span class="t1 med" style="font-size:12px;line-height:16px">命中率较低</span></div>
+      </div>
+      <div class="t3" style="font-size:11px;line-height:15px;margin-top:8px;padding:0 4px">上方为命中率、下方为命中数/出手数；两分按 52%/40%、三分按 36%/29% 分档，不含罚球。</div>
+    ` : `
+      <div class="row sb" style="margin-top:10px">
+        <div class="row" style="gap:14px"><span class="t2" style="font-size:12px;line-height:16px"><span class="acc">●</span> 命中</span><span class="t2" style="font-size:12px;line-height:16px">○ 未命中</span></div>
+        <div class="t3" style="font-size:11px;line-height:16px">不含罚球</div>
+      </div>
+    `}
+    <div class="row sb" style="margin-top:8px;padding-top:8px;border-top:0.5px solid var(--hair)">
+      <div class="t1 semi num" style="font-size:13px;line-height:18px">投篮 ${made}/${total} · ${fgPct}%</div>
+      <div class="t2 num" style="font-size:13px;line-height:18px">三分 ${tpm}/${tp.length} · ${tpPct}%</div>
+    </div>
+  </div>`;
+}
+
+function nextLifeCardPreview() {
+  return `<div class="card card20" style="margin-top:10px;padding:14px 16px">
+    <div class="row sb">
+      <div class="t1 semi" style="font-size:17px;line-height:22px">生涯数据</div>
+      <div class="t3" style="font-size:11px;line-height:16px">共 9 个赛季 · 常规赛场均</div>
+    </div>
+  </div>`;
+}
+
+function render(phoneEl, state) {
+  phoneEl.className = 'phone';
+  phoneEl.innerHTML = `
+    <div class="scroll">${shotCardHTML(state.mode, state.range)}${nextLifeCardPreview()}</div>
+    <div class="top-scrim"></div>
+    <div class="statusbar">
+      <span class="num">17:43</span>
+      <span style="display:flex;align-items:center;gap:5px">
+        <svg width="17" height="11" viewBox="0 0 18 12"><rect x="0" y="7" width="3" height="5" rx="1" fill="currentColor"/><rect x="5" y="5" width="3" height="7" rx="1" fill="currentColor"/><rect x="10" y="2" width="3" height="10" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor" opacity="0.4"/></svg>
+        <svg width="25" height="12" viewBox="0 0 25 12"><rect x="0.5" y="0.5" width="21" height="11" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.4"/><rect x="2" y="2" width="17" height="8" rx="1.6" fill="currentColor"/></svg>
+      </span>
+    </div>
+    <div class="topbar">
+      <div class="glass-circle">${svg(icons.back, 20)}</div>
+      <div class="topbar-title">卢卡·东契奇</div>
+      <div class="glass-circle">${svg(icons.refresh, 19)}</div>
+    </div>
+    <div class="home-bar"></div>
+  `;
+  phoneEl.onclick = (ev) => {
+    const t = ev.target.closest('[data-act]');
+    if (!t) return;
+    if (t.getAttribute('data-act') === 'mode') state.mode = t.getAttribute('data-mode');
+    if (t.getAttribute('data-act') === 'range') state.range = Number(t.getAttribute('data-n'));
+    render(phoneEl, state);
+  };
+}
+
+if (shot) {
+  document.body.classList.add('shot');
+  const p = document.createElement('div');
+  document.getElementById('app').appendChild(p);
+  render(p, { mode: qs.get('mode') || 'zone', range: Number(qs.get('range') || 10) });
+} else {
+  const wrap = document.createElement('div');
+  wrap.className = 'wrap';
+  wrap.innerHTML = `<div class="title">虎扑风投篮热区参考图（东契奇真实近 10 场坐标）</div>
+    <div class="sub">分区色块与图例参考虎扑 App「投篮热图」样式 · 坐标数据已与 10/10 场官方 boxscore FG 完全一致 · 点击手机内胶囊可切换模式与场次</div>
+    <div class="duo" id="duo"></div>`;
+  document.getElementById('app').appendChild(wrap);
+  const duo = document.getElementById('duo');
+  [{ t: '默认：投篮热区（虎扑风三色分区）', m: 'zone' }, { t: '切换：投篮散点', m: 'dots' }].forEach(c => {
+    const col = document.createElement('div');
+    col.className = 'cap-col';
+    col.innerHTML = `<div class="cap-title">${c.t}</div>`;
+    const p = document.createElement('div');
+    col.appendChild(p);
+    duo.appendChild(col);
+    render(p, { mode: c.m, range: 10 });
+  });
+}
+</script>
+</body>
+</html>

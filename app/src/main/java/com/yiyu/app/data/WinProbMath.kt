@@ -36,14 +36,21 @@ object WinProbMath {
         else -> null
     }
 
+    fun isGameEndPoint(point: WinProbPoint, isLastPoint: Boolean, matchFinished: Boolean): Boolean {
+        if (!isLastPoint) return false
+        if (matchFinished) return true
+        return point.text == "比赛结束" || (point.minute >= 47.999 && point.clock.trim() in listOf("0", "0.0", "0:00"))
+    }
+
     fun periodLabel(point: WinProbPoint): String {
-        if (point.minute >= 47.999 && point.clock in listOf("0", "0.0", "0:00")) return "比赛结束"
+        if (point.text == "比赛结束" || (point.minute >= 47.999 && point.period <= 4 && point.clock in listOf("0", "0.0", "0:00"))) return "比赛结束"
         val c = formatClockDisplay(point.clock)
         val q = when (point.period) {
             1 -> "第1节"
             2 -> "第2节"
             3 -> "第3节"
             4 -> "第4节"
+            5 -> "加时"
             else -> "加时${point.period - 4}"
         }
         return "$q $c"
@@ -59,7 +66,7 @@ object WinProbMath {
             val r = total % 60
             return "$m:${r.toString().padStart(2, '0')}"
         }
-        val v = if (abs(sec - sec.toInt()) < 0.001) sec.toInt().toString() else String.format(java.util.Locale.CHINA, "%.1f", sec)
+        val v = if (abs(sec - sec.toInt()) < 0.001) sec.toInt().toString().padStart(2, '0') else String.format(java.util.Locale.CHINA, "%.1f", sec)
         return "0:$v"
     }
 
@@ -67,42 +74,31 @@ object WinProbMath {
         finalHomeLinescores: List<Int>,
         finalAwayLinescores: List<Int>,
         point: WinProbPoint,
+        isEnd: Boolean? = null,
     ): List<Pair<String, String>> {
-        val isEnd = point.minute >= 47.999
-        val maxQ = 4
+        val ended = isEnd ?: (point.minute >= 47.999 && point.clock.trim() in listOf("0", "0.0", "0:00"))
+        val maxQ = maxOf(4, finalHomeLinescores.size, finalAwayLinescores.size, point.period.coerceAtLeast(1))
         val out = ArrayList<Pair<String, String>>(maxQ)
         var prevH = 0
         var prevA = 0
+        val period = point.period.coerceAtLeast(1)
         for (q in 1..maxQ) {
-            if (isEnd) {
-                val h = finalHomeLinescores.getOrNull(q - 1)
-                val a = finalAwayLinescores.getOrNull(q - 1)
+            val h = finalHomeLinescores.getOrNull(q - 1)
+            val a = finalAwayLinescores.getOrNull(q - 1)
+            if (ended || q < period) {
                 if (h != null && a != null) {
                     out.add(h.toString() to a.toString())
                     prevH += h
                     prevA += a
-                    continue
+                } else {
+                    out.add("—" to "—")
                 }
-            }
-            val period = point.period.coerceAtMost(4)
-            when {
-                q < period -> {
-                    val h = finalHomeLinescores.getOrNull(q - 1)
-                    val a = finalAwayLinescores.getOrNull(q - 1)
-                    if (h != null && a != null) {
-                        out.add(h.toString() to a.toString())
-                        prevH += h
-                        prevA += a
-                    } else {
-                        out.add("—" to "—")
-                    }
-                }
-                q == period -> {
-                    val hNow = (point.homeScore - prevH).coerceAtLeast(0)
-                    val aNow = (point.awayScore - prevA).coerceAtLeast(0)
-                    out.add(hNow.toString() to aNow.toString())
-                }
-                else -> out.add("—" to "—")
+            } else if (q == period) {
+                val hNow = (point.homeScore - prevH).coerceAtLeast(0)
+                val aNow = (point.awayScore - prevA).coerceAtLeast(0)
+                out.add(hNow.toString() to aNow.toString())
+            } else {
+                out.add("—" to "—")
             }
         }
         return out

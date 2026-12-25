@@ -85,6 +85,8 @@ class AppRepository(
         )
 
         const val ESPN_UA = "okhttp/4.12.0"
+        private const val NBA_PLAYER_DETAIL_CACHE_PREFIX = "nba_player_detail_model_v3_"
+        private const val SHOT_POINTS_CACHE_TTL_MS = 30L * 24L * 3600L * 1000L
 
         private val ALLOWED_HOST_SUFFIXES = listOf(".hupu.com", ".hoopchina.com.cn", ".espn.com", ".espncdn.com")
         private val ALLOWED_EXACT_HOSTS = setOf("hupu.com", "hoopchina.com.cn", "espn.com")
@@ -462,7 +464,7 @@ class AppRepository(
         forceRefresh: Boolean = false,
     ): NbaPlayerDetail? = withContext(Dispatchers.IO) {
         if (athleteId.isBlank() || !athleteId.all { it.isDigit() }) return@withContext null
-        val key = "nba_player_detail_model_v1_$athleteId"
+        val key = NBA_PLAYER_DETAIL_CACHE_PREFIX + athleteId
         val ttl = 20 * 60_000L
         if (!forceRefresh) {
             diskCache.read(key, ttl)?.let { NbaDetailCacheCodec.playerDetailFromJson(it) }?.let { return@withContext it }
@@ -491,42 +493,175 @@ class AppRepository(
         val fetchedProfile = rawBase?.let { EspnParser.parseNbaPlayerProfile(it) }
         val fetchedAvg = rawStats?.let { EspnParser.parseNbaPlayerSeasonAverages(it) }
         val fetchedLog = rawLog?.let { EspnParser.parseNbaPlayerGameLog(it, limit = 20) }
+        val fetchedRanks = rawBase?.let { EspnParser.parseNbaPlayerAveragesRanks(it) }
+        val fetchedCareer = rawStats?.let { EspnParser.parseNbaPlayerCareerSeasons(it) }
 
         val mergedProfile = fetchedProfile ?: old?.profile
         val mergedAvg = if (fetchedAvg != null && fetchedAvg.stats.isNotEmpty()) fetchedAvg else (old?.averages ?: NbaPlayerSeasonAverages())
         val mergedLog = if (!fetchedLog.isNullOrEmpty()) fetchedLog else (old?.recentGames ?: emptyList())
+        val coreYear = rawStats?.let { EspnParser.nbaSeasonYearForStats(it) } ?: 0
+        val coreRanks = if (coreYear > 0) loadPlayerCoreRanksMap(athleteId, coreYear, forceRefresh) else emptyMap()
+        val baseRanks = if (!fetchedRanks.isNullOrEmpty()) fetchedRanks else (old?.averagesRanks ?: emptyMap())
+        val mergedRanks = baseRanks + coreRanks
+        val mergedCareer = if (!fetchedCareer.isNullOrEmpty()) fetchedCareer else (old?.careerSeasons ?: emptyList())
 
-        val result = NbaPlayerDetail(profile = mergedProfile, averages = mergedAvg, recentGames = mergedLog)
-        val hasAny = mergedProfile != null || mergedAvg.stats.isNotEmpty() || mergedLog.isNotEmpty()
+        val result = NbaPlayerDetail(
+            profile = mergedProfile,
+            averages = mergedAvg,
+            recentGames = mergedLog,
+            averagesRanks = mergedRanks,
+            careerSeasons = mergedCareer,
+        )
+        val hasAny = mergedProfile != null || mergedAvg.stats.isNotEmpty() || mergedLog.isNotEmpty() || mergedCareer.isNotEmpty()
         if (!hasAny) return@withContext old
-        val hasFresh = fetchedProfile != null || (fetchedAvg != null && fetchedAvg.stats.isNotEmpty()) || !fetchedLog.isNullOrEmpty()
+        val hasFresh = fetchedProfile != null || (fetchedAvg != null && fetchedAvg.stats.isNotEmpty()) ||
+            !fetchedLog.isNullOrEmpty() || !fetchedRanks.isNullOrEmpty() || !fetchedCareer.isNullOrEmpty()
         if (hasFresh || old == null) {
             diskCache.write(key, NbaDetailCacheCodec.playerDetailToJson(result))
         }
         result
     }
 
-    suspend fun loadNbaTeamRoster(
+    private suspend fun loadPlayerCoreRanksMap(
+        athleteId: String,
+        seasonYear: Int,
+        forceRefresh: Boolean,
+    ): Map<String, Int> {
+        if (athleteId.isBlank() || !athleteId.all { it.isDigit() } || seasonYear <= 0) return emptyMap()
+        val key = "nba_player_core_ranks_v1_${athleteId}_$seasonYear"
+        if (!forceRefresh) {
+            diskCache.read(key, 2 * 3600_000L)?.let { raw ->
+                NbaDetailCacheCodec.ranksFromJson(raw).takeIf { it.isNotEmpty() }?.let { return it }
+            }
+        }
+        val url = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/$seasonYear/types/2/athletes/$athleteId/statistics?lang=en&region=us"
+        val raw = httpGet(url, ua = ESPN_UA, isHupu = false, connectTimeoutSec = 10, readTimeoutSec = 12)
+        val parsed = raw?.let { EspnParser.parseNbaPlayerCoreRanks(it) }.orEmpty()
+        if (parsed.isNotEmpty()) {
+            diskCache.write(key, NbaDetailCacheCodec.ranksToJson(parsed))
+            return parsed
+        }
+        return diskCache.readAnyAge(key)?.let { NbaDetailCacheCodec.ranksFromJson(it) } ?: emptyMap()
+    }
+
+    suspend fun loadPlayerShotPoints(
+        athleteId: String,
+        eventId: String,
+        forceRefresh: Boolean = false,
+    ): List<ShotPoint> = withContext(Dispatchers.IO) {
+        if (athleteId.isBlank() || eventId.isBlank() || !athleteId.all { it.isDigit() } || !eventId.all { it.isDigit() }) {
+            return@withContext emptyList()
+        }
+        val key = "player_shot_pts_v1_${athleteId}_${eventId}"
+        if (!forceRefresh) {
+            val cachedRaw = diskCache.read(key, SHOT_POINTS_CACHE_TTL_MS)
+            if (cachedRaw != null && cachedRaw.trimStart().startsWith("[")) {
+                return@withContext NbaDetailCacheCodec.shotPointsFromJson(cachedRaw)
+            }
+        }
+        val summaryUrl = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=$eventId"
+        val raw = httpGet(summaryUrl, ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+            ?: httpGet(summaryUrl.replace("site.web.api.espn.com", "site.api.espn.com"), ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+        if (raw != null) {
+            val parsed = runCatching { EspnParser.parsePlayerShotsFromSummary(raw, athleteId) }.getOrDefault(emptyList())
+            diskCache.write(key, NbaDetailCacheCodec.shotPointsToJson(parsed))
+            return@withContext parsed
+        }
+        diskCache.readAnyAge(key)?.takeIf { it.trimStart().startsWith("[") }?.let {
+            NbaDetailCacheCodec.shotPointsFromJson(it)
+        } ?: emptyList()
+    }
+
+    suspend fun loadTeamRosterBundle(
         espnTeamId: String,
         forceRefresh: Boolean = false,
-    ): List<NbaRosterPlayer> = withContext(Dispatchers.IO) {
-        if (espnTeamId.isBlank() || !espnTeamId.all { it.isDigit() }) return@withContext emptyList()
-        val key = "nba_team_roster_model_v1_$espnTeamId"
+    ): TeamRosterBundle = withContext(Dispatchers.IO) {
+        if (espnTeamId.isBlank() || !espnTeamId.all { it.isDigit() }) return@withContext TeamRosterBundle()
+        val key = "nba_team_roster_bundle_v1_$espnTeamId"
         if (!forceRefresh) {
-            diskCache.read(key, 6 * 3600_000L)?.let { NbaDetailCacheCodec.rosterFromJson(it) }?.let { if (it.isNotEmpty()) return@withContext it }
+            diskCache.read(key, 6 * 3600_000L)?.let { NbaDetailCacheCodec.rosterBundleFromJson(it) }?.let {
+                if (it.players.isNotEmpty()) return@withContext it
+            }
         }
         val url = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/teams/$espnTeamId/roster"
         val raw = httpGet(url, ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
             ?: httpGet(url.replace("site.web.api.espn.com", "site.api.espn.com"), ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
         if (raw != null) {
-            val parsed = EspnParser.parseNbaTeamRoster(raw)
-            if (parsed.isNotEmpty()) {
-                diskCache.write(key, NbaDetailCacheCodec.rosterToJson(parsed))
+            val parsed = EspnParser.parseNbaTeamRosterBundle(raw)
+            if (parsed.players.isNotEmpty()) {
+                diskCache.write(key, NbaDetailCacheCodec.rosterBundleToJson(parsed))
                 return@withContext parsed
             }
         }
-        diskCache.readAnyAge(key)?.let { NbaDetailCacheCodec.rosterFromJson(it) } ?: emptyList()
+        diskCache.readAnyAge(key)?.let { NbaDetailCacheCodec.rosterBundleFromJson(it) } ?: TeamRosterBundle()
     }
+
+    suspend fun loadNbaTeamRoster(
+        espnTeamId: String,
+        forceRefresh: Boolean = false,
+    ): List<NbaRosterPlayer> = loadTeamRosterBundle(espnTeamId, forceRefresh).players
+
+    suspend fun loadPlayerSeasonAverages(
+        athleteId: String,
+        forceRefresh: Boolean = false,
+    ): NbaPlayerSeasonAverages = withContext(Dispatchers.IO) {
+        if (athleteId.isBlank() || !athleteId.all { it.isDigit() }) return@withContext NbaPlayerSeasonAverages()
+        val key = "nba_player_season_avg_v1_$athleteId"
+        if (!forceRefresh) {
+            readCachedPlayerSeasonAverages(athleteId)?.let { cached ->
+                diskCache.write(key, NbaDetailCacheCodec.averagesToJson(cached))
+                return@withContext cached
+            }
+        }
+        val url = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/$athleteId/stats?seasontype=2"
+        val raw = httpGet(url, ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+            ?: httpGet(url.replace("site.web.api.espn.com", "site.api.espn.com"), ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+        if (raw != null) {
+            val parsed = EspnParser.parseNbaPlayerSeasonAverages(raw)
+            if (parsed.stats.isNotEmpty()) {
+                diskCache.write(key, NbaDetailCacheCodec.averagesToJson(parsed))
+                return@withContext parsed
+            }
+        }
+        diskCache.readAnyAge(key)?.let { NbaDetailCacheCodec.averagesFromJson(it) }?.takeIf { it.stats.isNotEmpty() }
+            ?: (readCachedPlayerSeasonAverages(athleteId) ?: NbaPlayerSeasonAverages())
+    }
+
+    fun readCachedPlayerSeasonAverages(athleteId: String, includeAnyAge: Boolean = false): NbaPlayerSeasonAverages? {
+        if (athleteId.isBlank()) return null
+        val key = "nba_player_season_avg_v1_$athleteId"
+        val raw = if (includeAnyAge) diskCache.readAnyAge(key) else diskCache.read(key, 2 * 3600_000L)
+        val cached = raw?.let { NbaDetailCacheCodec.averagesFromJson(it) }
+        if (cached != null && cached.stats.isNotEmpty()) return cached
+        val detailKey = NBA_PLAYER_DETAIL_CACHE_PREFIX + athleteId
+        val detailRaw = diskCache.read(detailKey, 20 * 60_000L)
+            ?: if (includeAnyAge) diskCache.readAnyAge(detailKey) else null
+        val warm = detailRaw?.let { NbaDetailCacheCodec.playerDetailFromJson(it) }?.averages
+        return warm?.takeIf { it.stats.isNotEmpty() }
+    }
+
+    suspend fun fetchHupuTeamRosterCnMap(teamKey: String): Map<String, String> = withContext(Dispatchers.IO) {
+        val slug = TeamDirectory.hupuSlugForNbaKey(teamKey) ?: return@withContext emptyMap()
+        val html = httpGet(
+            "https://nba.hupu.com/players/$slug",
+            ua = DESKTOP_UA,
+            referer = "https://nba.hupu.com/",
+            isHupu = true,
+        ) ?: return@withContext emptyMap()
+        runCatching { PlayerNameDictionary.parseTeamRosterPageNames(html) }.getOrDefault(emptyMap())
+    }
+
+    suspend fun mergePlayerNameEntries(entries: Map<String, String>) = withContext(Dispatchers.IO) {
+        playerNameDictionary.mergeFromEntries(entries)
+        playerNameDictionary.flushToDisk()
+    }
+
+    fun markTeamRosterNamesSynced(teamKey: String) {
+        playerNameDictionary.markRosterSynced(teamKey)
+    }
+
+    fun needsTeamRosterNameSync(teamKey: String): Boolean =
+        playerNameDictionary.needsRosterSync(teamKey)
 
     suspend fun loadNbaTeamSchedule(
         espnTeamId: String,
@@ -1013,6 +1148,41 @@ class AppRepository(
             )
         }
         Pair(merge(homeTeamId, p1), merge(awayTeamId, p2))
+    }
+
+    suspend fun loadSingleTeamSeasonLeaders(
+        teamId: String,
+        forceRefresh: Boolean = false,
+    ): TeamSeasonLeaders = withContext(Dispatchers.IO) {
+        if (teamId.isBlank()) return@withContext TeamSeasonLeaders(teamEspnId = teamId)
+        val (pools, roster) = coroutineScope {
+            val p1 = async { runCatching { loadNbaAthleteStatPool("offensive.avgPoints", 100, forceRefresh) }.getOrDefault(emptyList()) }
+            val p2 = async { runCatching { loadNbaAthleteStatPool("general.avgRebounds", 100, forceRefresh) }.getOrDefault(emptyList()) }
+            val p3 = async { runCatching { loadNbaAthleteStatPool("offensive.avgAssists", 100, forceRefresh) }.getOrDefault(emptyList()) }
+            val r = async { runCatching { loadNbaTeamRoster(teamId, forceRefresh) }.getOrDefault(emptyList()) }
+            Pair(Triple(p1.await(), p2.await(), p3.await()), r.await())
+        }
+        val (ptsPool, rebPool, astPool) = pools
+        val jerseys = roster.associate { it.athleteId to it.jersey }
+        val built = EspnParser.buildTeamSeasonLeaders(teamId, ptsPool, rebPool, astPool, jerseys)
+        localizeSeasonLeaders(built)
+    }
+
+    suspend fun loadSingleTeamSeasonProfile(
+        teamId: String,
+        forceRefresh: Boolean = false,
+    ): TeamSeasonProfileStats = withContext(Dispatchers.IO) {
+        if (teamId.isBlank()) return@withContext TeamSeasonProfileStats(teamEspnId = teamId)
+        val (p, standings) = coroutineScope {
+            val d1 = async { runCatching { loadOneTeamCoreStats(teamId, forceRefresh) }.getOrDefault(TeamSeasonProfileStats(teamId)) }
+            val st = async { runCatching { loadLeagueStandingsList("basketball/nba", false) }.getOrDefault(emptyList()) }
+            Pair(d1.await(), st.await())
+        }
+        val row = standings.firstOrNull { it.espnTeamId == teamId }
+        p.copy(
+            avgPoints = p.avgPoints ?: row?.avgPointsForText?.toDoubleOrNull(),
+            avgPointsAgainst = p.avgPointsAgainst ?: row?.avgPointsAgainstText?.toDoubleOrNull(),
+        )
     }
 
     suspend fun loadTeamLastGames(

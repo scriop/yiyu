@@ -165,6 +165,24 @@ object TeamDirectory {
 
     fun cnNameForKey(key: String?): String? = key?.let { byKey[it]?.cn?.firstOrNull() }
 
+    fun colorHexPairForKey(key: String?): Pair<String, String>? = byKey[key]?.let { it.color1 to it.color2 }
+
+    fun colorHexPairForName(name: String?): Pair<String, String>? =
+        colorHexPairForKey(keyForInLeague("basketball/nba", name))
+
+    private val nbaHupuSlugs: Map<String, String> = mapOf(
+        "nba:ATL" to "hawks", "nba:BOS" to "celtics", "nba:BKN" to "nets", "nba:CHA" to "hornets",
+        "nba:CHI" to "bulls", "nba:CLE" to "cavaliers", "nba:DAL" to "mavericks", "nba:DEN" to "nuggets",
+        "nba:DET" to "pistons", "nba:GSW" to "warriors", "nba:HOU" to "rockets", "nba:IND" to "pacers",
+        "nba:MIA" to "heat", "nba:LAC" to "clippers", "nba:LAL" to "lakers", "nba:MEM" to "grizzlies", "nba:MIL" to "bucks",
+        "nba:MIN" to "timberwolves", "nba:NOP" to "pelicans", "nba:NYK" to "knicks", "nba:OKC" to "thunder",
+        "nba:ORL" to "magic", "nba:PHI" to "76ers", "nba:PHX" to "suns", "nba:POR" to "blazers",
+        "nba:SAC" to "kings", "nba:SAS" to "spurs", "nba:TOR" to "raptors", "nba:UTA" to "jazz",
+        "nba:WAS" to "wizards",
+    )
+
+    fun hupuSlugForNbaKey(key: String?): String? = key?.let { nbaHupuSlugs[it] }
+
     fun cnNameForEnglish(name: String?, leaguePath: String? = null): String? {
         if (name.isNullOrBlank()) return null
         val prefix = leaguePrefixOf(leaguePath)

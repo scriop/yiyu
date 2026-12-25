@@ -267,7 +267,13 @@ fun AppRoot(repo: AppRepository) {
                                         key = "player_${key.athleteId}",
                                         factory = SimpleVmFactory { PlayerDetailViewModel(repo, key.athleteId) },
                                     )
-                                    PlayerDetailScreen(vm = vm, onBack = pop, motionReduced = reduceMotion)
+                                    PlayerDetailScreen(
+                                        vm = vm,
+                                        onBack = pop,
+                                        motionReduced = reduceMotion,
+                                        onOpenTeam = { r -> backStack.add(r) },
+                                        onOpenMatch = { r -> backStack.add(r) },
+                                    )
                                 }
 
                                 entry<TeamDetailRoute> { key ->
@@ -279,6 +285,8 @@ fun AppRoot(repo: AppRepository) {
                                         vm = vm,
                                         onBack = pop,
                                         onOpenPlayer = { pid -> backStack.add(PlayerDetailRoute(pid)) },
+                                        onOpenMatch = { r -> backStack.add(r) },
+                                        motionReduced = reduceMotion,
                                     )
                                 }
 

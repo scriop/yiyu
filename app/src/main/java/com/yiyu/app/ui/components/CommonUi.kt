@@ -4,6 +4,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,10 +34,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -44,7 +45,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -57,6 +57,8 @@ import com.yiyu.app.data.MatchItem
 import com.yiyu.app.data.MatchStatus
 import com.yiyu.app.data.MatchTeam
 import com.yiyu.app.data.FestivalTheme
+import com.yiyu.app.data.LocalTeamLogos
+import com.yiyu.app.data.TeamBrandColors
 import com.yiyu.app.data.TeamDirectory
 import com.yiyu.app.ui.festival.FestivalBadgeOrnament
 import com.yiyu.app.ui.festival.FestivalOverParticleLayer
@@ -271,47 +273,62 @@ fun MatchTeamBadge(
     textOverride: String? = null,
 ) {
     val colors = LiquidTheme.colors
+    val localKey = remember(logoUrl, teamName) { LocalTeamLogos.localKeyFor(logoUrl, teamName) }
+    val localRes = LocalTeamLogoRes.resForKey(localKey)
+    val shape = if (cornerRadius != null) RoundedCornerShape(cornerRadius) else CircleShape
+
+    if (localRes != null) {
+        Box(
+            modifier = modifier
+                .size(size)
+                .clip(shape)
+                .background(if (cornerRadius != null) colors.innerFill else Color.White),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(localRes),
+                contentDescription = teamName,
+                modifier = Modifier.fillMaxSize().padding(if (size >= 40.dp) 2.dp else 0.5.dp),
+                contentScale = ContentScale.Fit,
+            )
+        }
+        return
+    }
+
     val knownLoaded = logoUrl != null && logoUrl in LogoLoadHints.loadedUrls
     var loadedOnce by remember(logoUrl) { mutableStateOf(knownLoaded) }
     val colorsPair = TeamDirectory.colorsFor(teamName)
-    val c1 = Color(android.graphics.Color.parseColor(colorsPair.first))
-    val c2 = Color(android.graphics.Color.parseColor(colorsPair.second))
     val abbr = textOverride ?: TeamDirectory.abbrFor(teamName)
-    val fontSize: TextUnit = if (size >= 50.dp) 15.sp else 10.sp
+    val fgHex = TeamBrandColors.readableColor(colorsPair.first, colors.isDark)
+    val fg = runCatching { Color(android.graphics.Color.parseColor(fgHex)) }.getOrDefault(colors.text2)
+    val fontSize = if (size >= 50.dp) 15.sp else 10.sp
 
     Box(
         modifier = modifier
             .size(size)
-            .clip(if (cornerRadius != null) RoundedCornerShape(cornerRadius) else CircleShape)
-            .background(if (cornerRadius != null) colors.innerFill else Color.White),
+            .clip(shape)
+            .background(colors.innerFill),
         contentAlignment = Alignment.Center,
     ) {
         if (!loadedOnce) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Brush.linearGradient(listOf(c1, c2))),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    text = abbr,
-                    style = TextStyle(
-                        color = Color.White,
-                        fontSize = fontSize,
-                        lineHeight = if (size >= 50.dp) 20.sp else 13.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.sp,
-                        lineHeightStyle = LiquidLineHeightStyle,
-                    ),
-                    maxLines = 1,
-                )
-            }
+            BasicText(
+                text = abbr,
+                style = TextStyle(
+                    color = fg,
+                    fontSize = fontSize,
+                    lineHeight = if (size >= 50.dp) 20.sp else 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.sp,
+                    lineHeightStyle = LiquidLineHeightStyle,
+                ),
+                maxLines = 1,
+            )
         }
         AsyncImage(
             model = logoUrl,
             contentDescription = teamName,
             modifier = Modifier.fillMaxSize(),
-            contentScale = if (cornerRadius != null) ContentScale.Crop else ContentScale.Fit,
+            contentScale = ContentScale.Fit,
             onSuccess = {
                 logoUrl?.let { LogoLoadHints.loadedUrls.add(it) }
                 loadedOnce = true
