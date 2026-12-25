@@ -16,11 +16,16 @@ import com.yiyu.app.data.MatchItem
 import com.yiyu.app.data.MatchStatus
 import com.yiyu.app.data.MatchSportFilter
 import com.yiyu.app.data.PregameProb
+import com.yiyu.app.data.TeamRecentGame
+import com.yiyu.app.data.TeamSeasonLeaders
+import com.yiyu.app.data.TeamSeasonProfileStats
 import com.yiyu.app.data.ThreadDetail
 import com.yiyu.app.data.WinProbMath
 import com.yiyu.app.data.WinProbSummary
 import com.yiyu.app.ui.navigation.MatchDetailRoute
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -448,6 +453,22 @@ class MatchDetailViewModel(
     var selectedIndex by mutableIntStateOfInitial(0)
     private var userScrubbed = false
 
+    var seasonLeadersHome by androidx.compose.runtime.mutableStateOf<TeamSeasonLeaders?>(null)
+        private set
+    var seasonLeadersAway by androidx.compose.runtime.mutableStateOf<TeamSeasonLeaders?>(null)
+        private set
+    var seasonProfilesHome by androidx.compose.runtime.mutableStateOf<TeamSeasonProfileStats?>(null)
+        private set
+    var seasonProfilesAway by androidx.compose.runtime.mutableStateOf<TeamSeasonProfileStats?>(null)
+        private set
+    var last5GamesHome by androidx.compose.runtime.mutableStateOf<List<TeamRecentGame>>(emptyList())
+        private set
+    var last5GamesAway by androidx.compose.runtime.mutableStateOf<List<TeamRecentGame>>(emptyList())
+        private set
+    var previewExtraLoading by mutableStateOfBool(false)
+        private set
+    private var previewExtrasKey: String = ""
+
     val pregameFromRoute: PregameProb? =
         if (route.preModelHomePct != null && route.preModelAwayPct != null) {
             PregameProb(
@@ -456,15 +477,39 @@ class MatchDetailViewModel(
             )
         } else null
 
+    private var liveMatch by androidx.compose.runtime.mutableStateOf<MatchItem?>(null)
+    val displayMatch: MatchItem
+        get() = liveMatch ?: route.toMatchItem()
+
+    private fun currentStatus(): MatchStatus = displayMatch.status
+    private fun currentStartMs(): Long = displayMatch.startTimeMs.takeIf { it > 0L } ?: route.startTimeMs
+
+    private var metaRunning = false
+    private var lastPbpKey: String? = null
+
     init {
+        viewModelScope.launch { refreshMatchMetaNow(force = false) }
         if (hasEspnSummarySource) {
             loadSummary()
-            if (route.status == "LIVE") {
-                viewModelScope.launch {
-                    while (isActive) {
-                        delay(20_000L)
+            viewModelScope.launch {
+                while (isActive) {
+                    delay(20_000L)
+                    if (!isActive) break
+                    val wasFinished = currentStatus() == MatchStatus.FINISHED
+                    refreshMatchMetaNow(force = true)
+                    val nowFinished = currentStatus() == MatchStatus.FINISHED
+                    if (!nowFinished || !wasFinished) {
                         loadSummary(silent = true, force = true)
                     }
+                    if (nowFinished) break
+                }
+            }
+        } else {
+            viewModelScope.launch {
+                while (isActive && currentStatus() != MatchStatus.FINISHED) {
+                    delay(30_000L)
+                    if (!isActive || currentStatus() == MatchStatus.FINISHED) break
+                    refreshMatchMetaNow(force = false)
                 }
             }
         }
@@ -473,21 +518,44 @@ class MatchDetailViewModel(
         }
     }
 
+    private suspend fun refreshMatchMetaNow(force: Boolean) {
+        if (metaRunning) return
+        metaRunning = true
+        try {
+            val base = repo.loadAllMatches(forceRefresh = false).getOrNull()
+                ?.firstOrNull { it.matchId == route.matchId }
+                ?: liveMatch
+                ?: route.toMatchItem()
+            val merged = if (MatchFilterLogic.isNbaMatch(base)) {
+                val sb = runCatching { repo.loadEspnScoreboardForNba(listOf(base), forceRefresh = force) }.getOrNull()
+                sb?.enrichedMatches?.get(base.matchId) ?: base
+            } else base
+            liveMatch = merged
+            if (route.isNba) loadPlayByPlay(forceRefresh = false)
+        } finally {
+            metaRunning = false
+        }
+    }
+
     fun loadPlayByPlay(forceRefresh: Boolean) {
+        val completed = currentStatus() == MatchStatus.FINISHED
+        val day = MatchFilterLogic.formatBjDay(currentStartMs())
+        val key = "$day|$completed"
+        if (!forceRefresh && lastPbpKey == key && (playByPlay != null || playByPlayLoading)) return
+        lastPbpKey = key
         viewModelScope.launch {
             playByPlayLoading = true
             playByPlayError = null
             try {
-                val day = MatchFilterLogic.formatBjDay(route.startTimeMs)
                 val gameId = repo.loadHupuNbaGameId(day, route.homeName, route.awayName, forceRefresh)
                 if (gameId == null) {
                     if (isActive) {
                         playByPlayLoading = false
-                        playByPlayError = "虎扑暂未收录该场比赛的文字实录页"
+                        playByPlayError = "暂未收录该场比赛的文字实录页"
                     }
                     return@launch
                 }
-                val result = repo.loadHupuPlayByPlay(gameId, route.status == "FINISHED", forceRefresh)
+                val result = repo.loadHupuPlayByPlay(gameId, completed, forceRefresh)
                 if (!isActive) return@launch
                 result.onSuccess { pbp ->
                     playByPlay = pbp
@@ -509,6 +577,7 @@ class MatchDetailViewModel(
     }
 
     fun retrySummary() {
+        viewModelScope.launch { refreshMatchMetaNow(force = true) }
         loadSummary(force = true)
     }
 
@@ -521,7 +590,7 @@ class MatchDetailViewModel(
             val rawSummary = repo.loadMatchSummary(
                 eventId = route.eventId!!,
                 leaguePath = route.leaguePath!!,
-                matchCompleted = route.status == "FINISHED",
+                matchCompleted = currentStatus() == MatchStatus.FINISHED,
                 forceRefresh = force,
             )
             if (!isActive) return@launch
@@ -532,6 +601,11 @@ class MatchDetailViewModel(
                     selectedIndex = WinProbMath.defaultReplayIndex(s.points)
                 }
                 maybeSyncBoxPlayerNames(s)
+                val hid = s.homeTeamEspnId.ifBlank { s.playerBoxes.firstOrNull { b -> b.homeAway == "home" }?.teamEspnId.orEmpty() }
+                val aid = s.awayTeamEspnId.ifBlank { s.playerBoxes.firstOrNull { b -> b.homeAway == "away" }?.teamEspnId.orEmpty() }
+                if (hid.isNotBlank() && aid.isNotBlank()) {
+                    loadPreviewExtras(hid, aid, force = force)
+                }
             } else if (wasNull) {
                 summary = null
             }
@@ -544,16 +618,52 @@ class MatchDetailViewModel(
         boxNameSyncStarted = true
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val day = MatchFilterLogic.formatBjDay(route.startTimeMs)
+                val day = MatchFilterLogic.formatBjDay(currentStartMs())
                 val gameId = repo.loadHupuNbaGameId(day, route.homeName, route.awayName, false) ?: return@launch
                 val ok = repo.mergeNbaPlayerNamesFromBoxScore(gameId)
                 if (!ok || !isActive) return@launch
                 val cur = summary ?: return@launch
                 val updated = repo.applyPlayerCnNames(cur)
                 if (updated.playerBoxes != cur.playerBoxes) summary = updated
+                seasonLeadersHome?.let { seasonLeadersHome = repo.localizeSeasonLeaders(it) }
+                seasonLeadersAway?.let { seasonLeadersAway = repo.localizeSeasonLeaders(it) }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun loadPreviewExtras(homeId: String, awayId: String, force: Boolean) {
+        val key = "$homeId:$awayId"
+        if (!force && previewExtrasKey == key) return
+        previewExtrasKey = key
+        viewModelScope.launch {
+            previewExtraLoading = true
+            try {
+                val result = coroutineScope {
+                    val a1 = async { runCatching { repo.loadTeamSeasonLeaders(homeId, awayId, force) }.getOrNull() }
+                    val a2 = async { runCatching { repo.loadTeamSeasonProfiles(homeId, awayId, force) }.getOrNull() }
+                    val a3 = async { runCatching { repo.loadTeamLastGames(homeId, force) }.getOrDefault(emptyList()) }
+                    val a4 = async { runCatching { repo.loadTeamLastGames(awayId, force) }.getOrDefault(emptyList()) }
+                    Triple(a1.await(), a2.await(), Pair(a3.await(), a4.await()))
+                }
+                if (!isActive) return@launch
+                result.first?.let {
+                    seasonLeadersHome = it.first
+                    seasonLeadersAway = it.second
+                }
+                result.second?.let {
+                    seasonProfilesHome = it.first
+                    seasonProfilesAway = it.second
+                }
+                last5GamesHome = result.third.first
+                last5GamesAway = result.third.second
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+            } finally {
+                if (currentCoroutineContext().isActive) previewExtraLoading = false
             }
         }
     }

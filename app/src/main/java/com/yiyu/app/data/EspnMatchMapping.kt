@@ -1,6 +1,9 @@
 package com.yiyu.app.data
 
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.roundToInt
 
 object EspnMatchMapping {
@@ -95,6 +98,110 @@ object EspnMatchMapping {
             n < 0 -> "${-n}连败"
             else -> null
         }
+    }
+
+    fun formatBasketballRecord(raw: String?): String? {
+        val s = raw?.trim().orEmpty()
+        if (s.isEmpty()) return null
+        val m = Regex("^(\\d+)-(\\d+)$").matchEntire(s) ?: return s
+        return "${m.groupValues[1]}胜${m.groupValues[2]}负"
+    }
+
+    // ESPN gameInfo.venue JSON 不提供 capacity 字段，这里用公开篮球座位容量表按归一化场馆名查询（含更名前旧名兼容缓存）
+    private val nbaVenueCapacity = mapOf(
+        "statefarmarena" to 17044L,
+        "tdgarden" to 19156L,
+        "barclayscenter" to 17732L,
+        "spectrumcenter" to 19077L,
+        "unitedcenter" to 20917L,
+        "rocketarena" to 19432L,
+        "rocketmortgagefieldhouse" to 19432L,
+        "americanairlinescenter" to 19200L,
+        "ballarena" to 19520L,
+        "littlecaesarsarena" to 20332L,
+        "chasecenter" to 18064L,
+        "toyotacenterhouston" to 18055L,
+        "toyotacenter" to 18055L,
+        "gainbridgefieldhouse" to 17274L,
+        "intuitdome" to 18000L,
+        "cryptocomarena" to 19079L,
+        "fedexforum" to 17794L,
+        "kaseyacenter" to 19600L,
+        "fiservforum" to 17341L,
+        "targetcenter" to 18798L,
+        "smoothiekingcenter" to 16867L,
+        "madisonsquaregarden" to 19812L,
+        "paycomcenter" to 18203L,
+        "kiacenter" to 18846L,
+        "xfinitymobilearena" to 20007L,
+        "wellsfargocenter" to 20007L,
+        "mortgagematchupcenter" to 17071L,
+        "footprintcenter" to 17071L,
+        "phxarena" to 17071L,
+        "modacenter" to 19393L,
+        "golden1center" to 17608L,
+        "frostbankcenter" to 18418L,
+        "scotiabankarena" to 19800L,
+        "deltacenter" to 18306L,
+        "vivintarena" to 18306L,
+        "capitalonearena" to 20333L,
+    )
+
+    fun venueCapacityOf(venueName: String?): Long? {
+        if (venueName.isNullOrBlank()) return null
+        val key = venueName.trim().lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
+        return nbaVenueCapacity[key]
+    }
+
+    // 中文习惯先看姓（最后一截 `·` 之后为姓），英文未翻译名同样把末词姓提前；只在展示层调用，不回写缓存
+    fun playerDisplayName(raw: String?, maxLen: Int? = null): String {
+        val s = raw?.trim().orEmpty()
+        if (s.isEmpty()) return ""
+        val base: String = if (s.any { it.code > 127 }) {
+            val idx = s.lastIndexOf('·')
+            if (idx <= 0 || idx >= s.length - 1) s else "${s.substring(idx + 1)}·${s.substring(0, idx)}"
+        } else {
+            val trimmed = s.trim()
+            val lastSpace = trimmed.lastIndexOf(' ')
+            if (lastSpace <= 0 || lastSpace >= trimmed.length - 1) trimmed
+            else "${trimmed.substring(lastSpace + 1)} ${trimmed.substring(0, lastSpace)}"
+        }
+        if (maxLen == null || maxLen <= 0 || base.length <= maxLen) return base
+        if (maxLen == 1) return base.take(1)
+        return base.take(maxLen - 1) + "…"
+    }
+
+    fun seriesEmptyLeadText(summaryText: String?): String {
+        val s = summaryText?.trim().orEmpty()
+        val m = Regex("^Series\\s+starts\\s+(.+)$", RegexOption.IGNORE_CASE).find(s)
+        return if (m != null) "首场交锋 ${m.groupValues[1].trim()}" else s.ifBlank { "赛季交锋" }
+    }
+
+    fun seasonSeriesEmptyHint(matchStartMs: Long): String {
+        if (matchStartMs <= 0L) return "两队本赛季尚未交手"
+        val fmt = SimpleDateFormat("M月d日 HH:mm", Locale.CHINA).apply { timeZone = TimeZone.getTimeZone("Asia/Shanghai") }
+        return "两队本赛季尚未交手，第一场比赛时间是 " + fmt.format(Date(matchStartMs))
+    }
+
+    // 非百分比对比条：左方占双方总和的比例（整条比例槽切分点）
+    fun seasonCompareShare(left: Double?, right: Double?): Float {
+        val l = (left ?: 0.0).coerceAtLeast(0.0)
+        val r = (right ?: 0.0).coerceAtLeast(0.0)
+        val total = l + r
+        return if (total > 0.0) (l / total).toFloat().coerceIn(0f, 1f) else 0.5f
+    }
+
+    // 命中率对比条：单边按自身 0–100% 刻度占对应半槽比例
+    fun seasonPctHalfFill(valuePct: Double?): Float =
+        ((valuePct ?: 0.0).coerceIn(0.0, 100.0) / 100.0).toFloat()
+
+    fun formatInjuryReturnShort(raw: String?): String {
+        val s = raw?.trim().orEmpty()
+        if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(s)) return "待定"
+        val m = s.substring(5, 7).toIntOrNull() ?: return "待定"
+        val d = s.substring(8, 10).toIntOrNull() ?: return "待定"
+        if (m !in 1..12 || d !in 1..31) return "待定"
+        return "${m}月${d}日"
     }
 
     fun liveStageOf(status: MatchStatus, detail: String): String? {

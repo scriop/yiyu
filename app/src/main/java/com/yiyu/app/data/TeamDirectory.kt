@@ -1,5 +1,6 @@
 package com.yiyu.app.data
 
+import java.text.Normalizer
 import java.util.Locale
 
 object TeamDirectory {
@@ -74,35 +75,69 @@ object TeamDirectory {
     private val aliasMap: Map<String, Entry> by lazy {
         val m = HashMap<String, Entry>()
         for (e in entries) {
-            for (a in e.cn + e.en) m[norm(a)] = e
+            for (a in e.cn + e.en) m.putIfAbsent(norm(a), e)
         }
         m
+    }
+
+    // 跨联赛同名别名（如 "Spurs" 同时属于 NBA 马刺与英超热刺）集合，无联赛上下文时不允许映射到任意一队
+    private val crossLeagueAmbiguousNorms: Set<String> by lazy {
+        val owners = HashMap<String, MutableSet<String>>()
+        for (e in entries) {
+            for (a in e.cn + e.en) owners.getOrPut(norm(a)) { HashSet() }.add(e.key)
+        }
+        owners.filterValues { it.size > 1 }.keys
+    }
+
+    // 按联赛前缀隔离的别名表，避免不同联赛互相覆盖同名别名
+    private val leagueAliasMaps: Map<String, Map<String, Entry>> by lazy {
+        val grouped = HashMap<String, MutableMap<String, Entry>>()
+        for (e in entries) {
+            val prefix = e.key.substringBefore(":")
+            val m = grouped.getOrPut(prefix) { HashMap() }
+            for (a in e.cn + e.en) m.putIfAbsent(norm(a), e)
+        }
+        grouped.mapValues { it.value.toMap() }
+    }
+
+    private fun leaguePrefixOf(leaguePath: String?): String? = when (leaguePath) {
+        "basketball/nba" -> "nba"
+        "soccer/eng.1" -> "epl"
+        else -> null
     }
 
     private val byKey: Map<String, Entry> = entries.associateBy { it.key }
 
     fun keyFor(name: String?): String? {
         if (name.isNullOrBlank()) return null
-        return aliasMap[norm(name)]?.key
+        val n = norm(name)
+        if (n in crossLeagueAmbiguousNorms) return null
+        return aliasMap[n]?.key
+    }
+
+    fun keyForInLeague(leaguePath: String?, name: String?): String? {
+        if (name.isNullOrBlank()) return null
+        val prefix = leaguePrefixOf(leaguePath) ?: return keyFor(name)
+        return leagueAliasMaps[prefix]?.get(norm(name))?.key
     }
 
     fun teamKeyFromEspn(leaguePath: String, displayName: String?, shortName: String?, location: String?, name: String?): String? {
-        val prefix = when (leaguePath) {
-            "basketball/nba" -> "nba:"
-            "soccer/eng.1" -> "epl:"
-            else -> null
-        }
+        val leaguePrefix = leaguePrefixOf(leaguePath)
         val candidates = listOfNotNull(
             displayName,
             if (!location.isNullOrBlank() && !name.isNullOrBlank()) "$location $name" else null,
             shortName,
             name,
         )
-        if (prefix != null) {
+        if (leaguePrefix != null) {
+            val aliases = leagueAliasMaps[leaguePrefix]
+            val expectedPrefix = "$leaguePrefix:"
             for (c in candidates) {
-                val k = aliasMap[norm(c)]?.key
-                if (k != null && k.startsWith(prefix)) return k
+                val k = aliases?.get(norm(c))?.key
+                if (k != null && k.startsWith(expectedPrefix)) return k
             }
+            // 已知联赛严格只在联赛内匹配，绝不跨联赛兜底到其它联赛球队（防 NBA "Spurs" 落到英超热刺）
+            return null
         }
         for (c in candidates) {
             val k = keyFor(c)
@@ -130,9 +165,47 @@ object TeamDirectory {
 
     fun cnNameForKey(key: String?): String? = key?.let { byKey[it]?.cn?.firstOrNull() }
 
-    fun cnNameForEnglish(name: String?): String? {
+    fun cnNameForEnglish(name: String?, leaguePath: String? = null): String? {
         if (name.isNullOrBlank()) return null
+        val prefix = leaguePrefixOf(leaguePath)
+        if (prefix != null) {
+            leagueAliasMaps[prefix]?.get(norm(name))?.cn?.firstOrNull()?.let { return it }
+            if (prefix != "nba") extraCnByEn[norm(name)]?.let { return it }
+            return null
+        }
         keyFor(name)?.let { k -> cnNameForKey(k)?.let { return it } }
         return extraCnByEn[norm(name)]
     }
+
+    private fun normClub(s: String): String {
+        val nfd = Normalizer.normalize(s.trim(), Normalizer.Form.NFD)
+        val stripped = buildString(nfd.length) {
+            for (ch in nfd) {
+                if (Character.getType(ch) != Character.NON_SPACING_MARK.toInt()) append(ch)
+            }
+        }
+        return stripped.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
+    }
+
+    private val soccerClubCn = mapOf(
+        "1fcunionberlin" to "柏林联合", "acmilan" to "AC米兰", "aekathens" to "雅典AEK", "alaves" to "阿拉维斯", "arsenal" to "阿森纳",
+        "asroma" to "罗马", "astonvilla" to "阿斯顿维拉", "atalanta" to "亚特兰大", "athleticclub" to "毕尔巴鄂竞技", "atleticomadrid" to "马德里竞技",
+        "barcelona" to "巴塞罗那", "bayerleverkusen" to "勒沃库森", "bayernmunich" to "拜仁慕尼黑", "bodoglimt" to "博德闪耀", "bologna" to "博洛尼亚",
+        "borussiadortmund" to "多特蒙德", "borussiamonchengladbach" to "门兴格拉德巴赫", "cagliari" to "卡利亚里", "celtavigo" to "塞尔塔", "clubbrugge" to "布鲁日",
+        "como" to "科莫", "deportivo" to "拉科鲁尼亚", "eintrachtfrankfurt" to "法兰克福", "elche" to "埃尔切", "espanyol" to "西班牙人",
+        "fcaugsburg" to "奥格斯堡", "fccologne" to "科隆", "fcporto" to "波尔图", "fenerbahce" to "费内巴切", "feyenoordrotterdam" to "费耶诺德",
+        "fiorentina" to "佛罗伦萨", "frosinone" to "弗罗西诺内", "galatasaray" to "加拉塔萨雷", "genoa" to "热那亚", "getafe" to "赫塔菲",
+        "hamburgsv" to "汉堡", "internazionale" to "国际米兰", "juventus" to "尤文图斯", "lasklinz" to "林茨", "lazio" to "拉齐奥",
+        "lecce" to "莱切", "lens" to "朗斯", "levante" to "莱万特", "lille" to "里尔", "liverpool" to "利物浦",
+        "mainz" to "美因茨", "malaga" to "马拉加", "manchestercity" to "曼城", "manchesterunited" to "曼联", "monza" to "蒙扎",
+        "napoli" to "那不勒斯", "osasuna" to "奥萨苏纳", "parissaintgermain" to "巴黎圣日耳曼", "parma" to "帕尔马", "psveindhoven" to "埃因霍温",
+        "racingsantander" to "桑坦德竞技", "rayovallecano" to "巴列卡诺", "rbleipzig" to "RB莱比锡", "realbetis" to "皇家贝蒂斯", "realmadrid" to "皇家马德里",
+        "realsociedad" to "皇家社会", "sabahfk" to "萨巴赫", "sassuolo" to "萨索洛", "scfreiburg" to "弗赖堡", "schalke04" to "沙尔克04",
+        "scpaderborn07" to "帕德博恩", "sevilla" to "塞维利亚", "shakhtardonetsk" to "顿涅茨克矿工", "slaviaprague" to "布拉格斯拉维亚", "slovanbratislava" to "布拉迪斯拉发",
+        "sportingcp" to "葡萄牙体育", "svelversberg" to "埃尔弗斯贝格", "torino" to "都灵", "tsghoffenheim" to "霍芬海姆", "udinese" to "乌迪内斯",
+        "valencia" to "瓦伦西亚", "venezia" to "威尼斯", "vfbstuttgart" to "斯图加特", "vikingfk" to "维京", "villarreal" to "比利亚雷亚尔",
+        "werderbremen" to "云达不来梅",
+    )
+
+    fun soccerClubCnName(enFull: String?): String? = enFull?.let { soccerClubCn[normClub(it)] }
 }

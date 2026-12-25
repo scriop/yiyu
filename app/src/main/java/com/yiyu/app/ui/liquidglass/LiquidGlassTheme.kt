@@ -13,13 +13,14 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.core.view.WindowCompat
 import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.yiyu.app.R
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 data class AccentPreset(val label: String, val color: Color, val hexLong: Long)
 
 val AccentPresets = listOf(
-    AccentPreset("虎扑珊瑚红", Color(0xFFF04444), 0xFFF04444L),
+    AccentPreset("珊瑚红", Color(0xFFF04444), 0xFFF04444L),
     AccentPreset("苹果蓝", Color(0xFF0A84FF), 0xFF0A84FFL),
     AccentPreset("极光紫", Color(0xFF7D4DFF), 0xFF7D4DFFL),
     AccentPreset("翡翠绿", Color(0xFF00A67D), 0xFF00A67DL),
@@ -142,6 +143,7 @@ fun buildLiquidColors(dark: Boolean, accentIndex: Int, glassLevel: Int): LiquidG
 val LocalLiquidColors = staticCompositionLocalOf { buildLiquidColors(false, 0, 2) }
 val LocalContentBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 val LocalChromeBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
+val LocalMotionReduced = staticCompositionLocalOf { false }
 
 object LiquidTheme {
     val colors: LiquidGlassColors
@@ -159,6 +161,7 @@ fun LiquidGlassTheme(
     themeMode: String,
     accentIndex: Int,
     glassLevel: Int,
+    motionReduced: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -173,6 +176,7 @@ fun LiquidGlassTheme(
         SideEffect {
             val activity = view.context as? Activity ?: return@SideEffect
             val window = activity.window ?: return@SideEffect
+            window.setBackgroundDrawableResource(if (dark) R.color.window_bg_dark else R.color.window_bg_light)
             window.statusBarColor = android.graphics.Color.TRANSPARENT
             window.navigationBarColor = android.graphics.Color.TRANSPARENT
             val controller = WindowCompat.getInsetsController(window, window.decorView)
@@ -184,5 +188,9 @@ fun LiquidGlassTheme(
             }
         }
     }
-    CompositionLocalProvider(LocalLiquidColors provides colors, content = content)
+    CompositionLocalProvider(
+        LocalLiquidColors provides colors,
+        LocalMotionReduced provides motionReduced,
+        content = content,
+    )
 }

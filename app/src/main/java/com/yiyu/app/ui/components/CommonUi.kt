@@ -92,6 +92,12 @@ fun formatFullDateTime(ms: Long): String {
     return sdf.format(Date(ms))
 }
 
+fun formatMonthDayCn(ms: Long): String {
+    val sdf = SimpleDateFormat("M月d日", Locale.CHINA)
+    sdf.timeZone = TimeZone.getTimeZone("Asia/Shanghai")
+    return sdf.format(Date(ms))
+}
+
 @Composable
 fun CompactFeedCard(
     item: FeedItem,
@@ -104,7 +110,7 @@ fun CompactFeedCard(
 
     Row(
         modifier = modifier
-            .pressScaleFeedback(targetScale = 0.97f, enabled = !motionReduced)
+            .pressScaleFeedback(targetScale = 0.98f, enabled = !motionReduced)
             .fillMaxWidth()
             .glassCard(cornerRadius = 16.dp)
             .clickable(
@@ -346,7 +352,7 @@ fun MatchHorizontalCard(
 
     Box(
         modifier = modifier
-            .pressScaleFeedback(targetScale = 0.97f, enabled = !motionReduced)
+            .pressScaleFeedback(targetScale = 0.98f, enabled = !motionReduced)
             .fillMaxWidth()
             .glassCard(cornerRadius = 20.dp)
             .clip(RoundedCornerShape(20.dp))
@@ -585,7 +591,7 @@ private fun WinProbInset(match: MatchItem, espn: MatchEspnOverlay, motionReduced
         if (liveHp != null) {
             val hp = kotlin.math.round(liveHp).toInt().coerceIn(0, 100)
             val ap = 100 - hp
-            InsetHeader("实时胜率参考 · ESPN", "仅供参考")
+            InsetHeader("实时胜率参考", "仅供参考")
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -602,7 +608,7 @@ private fun WinProbInset(match: MatchItem, espn: MatchEspnOverlay, motionReduced
             TwoWayBar(hp.toFloat(), motionReduced = motionReduced)
         } else if (pre != null) {
             InsetHeader(
-                left = "赛前模型预测 · ESPN",
+                left = "赛前模型预测",
                 right = "仅供参考",
             )
             Row(

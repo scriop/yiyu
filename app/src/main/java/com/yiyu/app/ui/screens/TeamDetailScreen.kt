@@ -25,12 +25,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.yiyu.app.data.EspnEvent
+import com.yiyu.app.data.EspnMatchMapping
 import com.yiyu.app.data.TeamDirectory
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
@@ -38,6 +41,7 @@ import com.yiyu.app.ui.components.ErrorRetryCard
 import com.yiyu.app.ui.components.MatchTeamBadge
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.liquidglass.LargeSegmentedControl
+import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.LocalContentBackdrop
 import com.yiyu.app.ui.liquidglass.TopBarIconButton
@@ -53,15 +57,14 @@ private fun isEspnFinal(statusName: String): Boolean =
     statusName.startsWith("STATUS_FINAL") || statusName == "STATUS_FULL_TIME"
 
 private fun formatBjMdHm(ms: Long): String {
-    val sdf = SimpleDateFormat("MM-dd HH:mm", Locale.CHINA)
+    val sdf = SimpleDateFormat("M月d日 HH:mm", Locale.CHINA)
     sdf.timeZone = TimeZone.getTimeZone("Asia/Shanghai")
     return sdf.format(Date(ms))
 }
 
 private fun teamDisplayCn(name: String, key: String?): String =
-    TeamDirectory.cnNameForEnglish(name)
-        ?: TeamDirectory.cnNameForKey(key)
-        ?: TeamDirectory.cnNameForKey(TeamDirectory.keyFor(name))
+    TeamDirectory.cnNameForKey(key)
+        ?: TeamDirectory.cnNameForEnglish(name, "basketball/nba")
         ?: name.ifBlank { "—" }
 
 private fun positionCn(abbr: String, name: String): String =
@@ -166,6 +169,49 @@ fun TeamDetailScreen(
                 }
             }
 
+            item(key = "td_form", contentType = "form") {
+                val st = vm.standing
+                if (st != null) {
+                    val rows = buildList<Pair<String, String>> {
+                        EspnMatchMapping.formatBasketballRecord(st.lastTenRecord)?.let { add("近10场" to it) }
+                        EspnMatchMapping.formatBasketballRecord(st.homeRecord)?.let { add("主场战绩" to it) }
+                        EspnMatchMapping.formatBasketballRecord(st.awayRecord)?.let { add("客场战绩" to it) }
+                        st.avgPointsForText?.takeIf { it.isNotBlank() }?.let { add("场均得分" to it) }
+                        st.avgPointsAgainstText?.takeIf { it.isNotBlank() }?.let { add("场均失分" to it) }
+                    }
+                    if (rows.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(14.dp),
+                        ) {
+                            BasicText(
+                                "赛季状态",
+                                style = TextStyle(color = colors.text1, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            rows.forEachIndexed { idx, (k, v) ->
+                                if (idx > 0) Spacer(Modifier.height(8.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    BasicText(
+                                        k,
+                                        style = TextStyle(color = colors.text3, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                    )
+                                    BasicText(
+                                        v,
+                                        style = TextStyle(color = colors.text1, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             item(key = "td_seg", contentType = "seg") {
                 LargeSegmentedControl(
                     options = listOf("赛程战绩", "阵容名单"),
@@ -198,7 +244,7 @@ fun TeamDetailScreen(
                             GroupCaption("近期比赛")
                         }
                         item(key = "ts_recent_card", contentType = "schedule_card") {
-                            TeamScheduleGroupCard(rows = recent)
+                            TeamScheduleGroupCard(rows = recent, teamEspnId = vm.espnTeamId, showWinLoss = true)
                         }
                     }
                     if (future.isNotEmpty()) {
@@ -206,7 +252,7 @@ fun TeamDetailScreen(
                             GroupCaption("未来赛程")
                         }
                         item(key = "ts_future_card", contentType = "schedule_card") {
-                            TeamScheduleGroupCard(rows = future)
+                            TeamScheduleGroupCard(rows = future, teamEspnId = vm.espnTeamId)
                         }
                     }
                 }
@@ -317,7 +363,11 @@ private fun SimpleMessageCard(text: String) {
 }
 
 @Composable
-private fun TeamScheduleGroupCard(rows: List<EspnEvent>) {
+private fun TeamScheduleGroupCard(
+    rows: List<EspnEvent>,
+    teamEspnId: String,
+    showWinLoss: Boolean = false,
+) {
     val colors = LiquidTheme.colors
     Column(
         modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(horizontal = 12.dp, vertical = 8.dp),
@@ -335,8 +385,9 @@ private fun TeamScheduleGroupCard(rows: List<EspnEvent>) {
                 BasicText(
                     text = formatBjMdHm(e.startTimeMs),
                     style = detailTextStyle(colors.text3, 11, tnum = true),
-                    modifier = Modifier.width(76.dp),
+                    modifier = Modifier.width(94.dp),
                     maxLines = 1,
+                    softWrap = false,
                 )
                 BasicText(
                     text = "$homeCn vs $awayCn",
@@ -345,20 +396,35 @@ private fun TeamScheduleGroupCard(rows: List<EspnEvent>) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (isFinal || isLive) {
-                    BasicText(
-                        text = "${e.homeScore ?: 0} : ${e.awayScore ?: 0}",
-                        style = detailTextStyle(if (isLive) colors.accent else colors.text1, 13, FontWeight.Bold, tnum = true),
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                } else {
-                    BasicText(
-                        text = "未开始",
-                        style = detailTextStyle(colors.text3, 11),
-                        maxLines = 1,
-                        softWrap = false,
-                    )
+                val ownScore = if (e.homeTeamId == teamEspnId) e.homeScore else e.awayScore
+                val oppScore = if (e.homeTeamId == teamEspnId) e.awayScore else e.homeScore
+                Box(modifier = Modifier.width(26.dp), contentAlignment = Alignment.Center) {
+                    if (showWinLoss && isFinal && ownScore != null && oppScore != null) {
+                        val win = ownScore > oppScore
+                        BasicText(
+                            text = if (win) "W" else "L",
+                            style = detailTextStyle(if (win) Color(0xFF2E9E5B) else colors.accent, 12, FontWeight.Bold),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+                Box(modifier = Modifier.width(76.dp), contentAlignment = Alignment.CenterEnd) {
+                    if (isFinal || isLive) {
+                        BasicText(
+                            text = "${e.homeScore ?: 0} : ${e.awayScore ?: 0}",
+                            style = detailTextStyle(if (isLive) colors.accent else colors.text1, 13, FontWeight.Bold, tnum = true),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    } else {
+                        BasicText(
+                            text = "未开始",
+                            style = detailTextStyle(colors.text3, 11),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
                 }
             }
             if (idx < rows.lastIndex) {

@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -31,11 +33,15 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -50,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -80,6 +87,7 @@ import com.yiyu.app.ui.navigation.MatchDetailRoute
 import com.yiyu.app.ui.state.MatchViewModel
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 
 @Composable
 fun MatchContent(
@@ -184,14 +192,19 @@ fun MatchContent(
                             style = TextStyle(color = colors.text2, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                         )
                     }
-                    BasicText(
-                        text = "清除",
-                        style = TextStyle(color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    Box(
                         modifier = Modifier
+                            .heightIn(min = 36.dp)
+                            .widthIn(min = 52.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .clickable(role = Role.Button) { vm.clearTeamFilter() }
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                    )
+                            .clickable(role = Role.Button) { vm.clearTeamFilter() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = "清除",
+                            style = TextStyle(color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        )
+                    }
                 }
             }
         }
@@ -297,7 +310,7 @@ fun MatchContent(
 @Composable
 fun MatchTopChrome(
     onOpenFilter: () -> Unit,
-    chromeBackdrop: com.kyant.backdrop.backdrops.LayerBackdrop,
+    chromeBackdrop: com.kyant.backdrop.Backdrop?,
     onOpenData: () -> Unit = {},
     filterActive: Boolean = false,
     selectedDay: String = "",
@@ -365,113 +378,137 @@ private fun MatchDateStrip(
         }
     }
     val days = remember(todayStr) { MatchFilterLogic.dateStripAround(todayStr, radiusDays = 14) }
-    val stripState = androidx.compose.foundation.lazy.rememberLazyListState()
-    var initialScrolled by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    val visibleCount = 7
+    val maxStart = (days.size - visibleCount).coerceAtLeast(0)
+    var windowStart by remember(todayStr, days) {
+        val idx = days.indexOfFirst { it.dateStr == selectedDay }.takeIf { it >= 0 }
+            ?: days.indexOfFirst { it.dateStr == todayStr }.coerceAtLeast(0)
+        mutableIntStateOf((idx - 3).coerceIn(0, maxStart))
+    }
 
     LaunchedEffect(selectedDay, days) {
         val idx = days.indexOfFirst { d -> d.dateStr == selectedDay }
-        if (idx < 0) return@LaunchedEffect
-        val targetFirst = (idx - 2).coerceIn(0, (days.size - 5).coerceAtLeast(0))
-        val visible = stripState.layoutInfo.visibleItemsInfo.map { it.index }
-        if (!initialScrolled) {
-            initialScrolled = true
-            stripState.scrollToItem(targetFirst)
-        } else if (idx !in visible) {
-            stripState.animateScrollToItem(targetFirst)
+        if (idx >= 0 && idx !in windowStart until (windowStart + visibleCount)) {
+            windowStart = (idx - 3).coerceIn(0, maxStart)
         }
     }
 
-    val showBackToToday by remember(selectedDay, todayStr, days, stripState) {
-        derivedStateOf {
-            val idx = days.indexOfFirst { d -> d.dateStr == todayStr }
-            val visible = stripState.layoutInfo.visibleItemsInfo.map { it.index }
-            selectedDay != todayStr || (idx >= 0 && idx !in visible)
-        }
-    }
+    val chipSpacing = 4.dp
+    val todayIdx = days.indexOfFirst { it.dateStr == todayStr }
+    val todayInWindow = todayIdx in windowStart until (windowStart + visibleCount)
+    val showBackToToday = selectedDay != todayStr || !todayInWindow
+    val visibleDays = days.subList(windowStart, (windowStart + visibleCount).coerceAtMost(days.size))
 
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.foundation.lazy.LazyRow(
-            state = stripState,
-            modifier = Modifier
-                .weight(1f)
-                .height(44.dp)
-                .glassCard(20.dp)
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        androidx.compose.foundation.layout.BoxWithConstraints(
+            modifier = Modifier.weight(1f).height(44.dp),
         ) {
-            items(items = days, key = { it.dateStr }, contentType = { "day_chip" }) { d ->
-                val active = d.dateStr == selectedDay
-                val cellBg by animateColorAsState(
-                    targetValue = if (active) colors.accentSoft else Color.Transparent,
-                    animationSpec = tween(200),
-                    label = "dayCellBg",
-                )
-                Column(
-                    modifier = Modifier
-                        .width(44.dp)
-                        .height(38.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(cellBg)
-                        .clickable(
-                            interactionSource = null,
-                            indication = null,
-                            role = Role.Tab,
-                            onClick = { onSelectDay(d.dateStr) },
-                        ),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    BasicText(
-                        text = d.dowLabel,
-                        style = TextStyle(
-                            color = if (active) colors.accent else colors.text2,
-                            fontSize = 11.sp,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                            lineHeight = 12.sp,
-                            letterSpacing = 0.sp,
-                            lineHeightStyle = LiquidLineHeightStyle,
-                        ),
+            val contentW = maxWidth - 6.dp
+            // 常态切换区间内的宽度落在 22..48dp 线性段内，不触发 cap 拐点跳变
+            val chipWidth = ((contentW - chipSpacing * (visibleCount - 1)) / visibleCount).coerceIn(22.dp, 48.dp)
+            val thresholdPx = 36.dp
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .glassCard(20.dp)
+                    .padding(horizontal = 3.dp)
+                    .pointerInput(days.size, windowStart) {
+                        var dragSum = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { dragSum = 0f },
+                            onDragCancel = { dragSum = 0f },
+                            onDragEnd = {
+                                val t = thresholdPx.toPx()
+                                if (abs(dragSum) >= t) {
+                                    windowStart = MatchFilterLogic.dateWindowStartAfterSwipe(
+                                        windowStart, days.size, forward = dragSum < 0, step = 3, windowSize = visibleCount,
+                                    )
+                                }
+                                dragSum = 0f
+                            },
+                            onHorizontalDrag = { change, dragAmount ->
+                                change.consume()
+                                dragSum += dragAmount
+                            },
+                        )
+                    },
+                horizontalArrangement = Arrangement.spacedBy(chipSpacing, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                for (d in visibleDays) {
+                    val active = d.dateStr == selectedDay
+                    val cellBg by animateColorAsState(
+                        targetValue = if (active) colors.accentSoft else Color.Transparent,
+                        animationSpec = tween(200),
+                        label = "dayCellBg",
                     )
-                    BasicText(
-                        text = d.dayNum.toString(),
-                        style = TextStyle(
-                            color = if (active) colors.accent else colors.text1,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum",
-                            lineHeight = 16.sp,
-                            letterSpacing = 0.sp,
-                            lineHeightStyle = LiquidLineHeightStyle,
-                        ),
-                    )
+                    Column(
+                        modifier = Modifier
+                            .width(chipWidth)
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(17.dp))
+                            .background(cellBg)
+                            .clickable(
+                                interactionSource = null,
+                                indication = null,
+                                role = Role.Tab,
+                                onClick = { onSelectDay(d.dateStr) },
+                            ),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        BasicText(
+                            text = d.dowLabel,
+                            style = TextStyle(
+                                color = if (active) colors.accent else colors.text2,
+                                fontSize = 11.sp,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                lineHeight = 12.sp,
+                                letterSpacing = 0.sp,
+                                lineHeightStyle = LiquidLineHeightStyle,
+                            ),
+                            maxLines = 1,
+                        )
+                        BasicText(
+                            text = d.dayNum.toString(),
+                            style = TextStyle(
+                                color = if (active) colors.accent else colors.text1,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum",
+                                lineHeight = 16.sp,
+                                letterSpacing = 0.sp,
+                                lineHeightStyle = LiquidLineHeightStyle,
+                            ),
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
         AnimatedVisibility(
             visible = showBackToToday,
-            enter = fadeIn() + expandHorizontally(),
-            exit = fadeOut() + shrinkHorizontally(),
+            enter = fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
+                expandHorizontally(animationSpec = tween(260, easing = FastOutSlowInEasing), expandFrom = Alignment.End),
+            exit = fadeOut(animationSpec = tween(160, easing = LinearEasing)) +
+                shrinkHorizontally(animationSpec = tween(240, easing = FastOutSlowInEasing), shrinkTowards = Alignment.End),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(8.dp))
+                // 间距放在动画内容内部，宽度收放结束时没有 6dp 外边距硬跳
+                Spacer(Modifier.width(6.dp))
                 Box(
                     modifier = Modifier
-                        .pressScaleFeedback(targetScale = 0.90f, enabled = !motionReduced)
-                        .tintedGlassButton(RoundedCornerShape(20.dp))
                         .height(44.dp)
+                        .pressScaleFeedback(targetScale = 0.94f, enabled = !motionReduced)
+                        .tintedGlassButton(RoundedCornerShape(20.dp))
                         .clickable(role = Role.Button, onClick = {
-                            scope.launch {
-                                onSelectDay(todayStr)
-                                val idx = days.indexOfFirst { d -> d.dateStr == todayStr }
-                                if (idx >= 0) {
-                                    stripState.animateScrollToItem((idx - 2).coerceIn(0, (days.size - 5).coerceAtLeast(0)))
-                                }
-                            }
+                            onSelectDay(todayStr)
+                            val idx = days.indexOfFirst { d -> d.dateStr == todayStr }
+                            if (idx >= 0) windowStart = (idx - 3).coerceIn(0, maxStart)
                         })
                         .padding(horizontal = 10.dp),
                     contentAlignment = Alignment.Center,

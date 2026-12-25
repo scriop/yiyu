@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>一域 ONEFIELD · 球队详情改造参考图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+  html, body { font-family: "MiSans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  :root {
+    --accent: #F04444;
+    --accent-soft: rgba(240, 68, 68, 0.10);
+    --win: #2E9E5B;
+    --win-soft: rgba(46, 158, 91, 0.12);
+    --gold: #B87A12;
+    --gold-soft: rgba(200, 138, 18, 0.14);
+  }
+  body {
+    background: #EEF1F7;
+    color: #17191E;
+  }
+  body.shot {
+    width: 390px; height: 844px; overflow: hidden;
+    background: transparent;
+  }
+  .board-wrap { padding: 36px 40px 32px; }
+  .board-head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 26px; }
+  .board-title { font-size: 26px; line-height: 34px; font-weight: 700; letter-spacing: 0; color: #14171C; }
+  .board-sub { font-size: 14px; line-height: 20px; color: #5D6472; margin-top: 6px; }
+  .board-actions { display: flex; gap: 10px; }
+  .board-btn { border: 1px solid #C4D0E2; background: #F9FAFD; border-radius: 999px; padding: 8px 16px; font-size: 13px; line-height: 18px; font-weight: 600; color: #2A303C; cursor: pointer; }
+  .board-grid { display: flex; gap: 26px; align-items: flex-start; }
+  .phone-col { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .phone-caption { font-size: 15px; line-height: 22px; font-weight: 700; color: #222732; }
+  .phone-caption span { font-weight: 400; font-size: 12px; color: #68707E; margin-left: 4px; }
+  .phone-shell { width: 390px; height: 844px; border-radius: 46px; overflow: hidden; position: relative; box-shadow: 0 22px 50px rgba(20, 28, 48, 0.18), 0 0 0 1px rgba(20,28,48,0.12), inset 0 0 0 5px #14171C; background: #F7F9FC; }
+  .board-foot { margin-top: 24px; font-size: 12px; line-height: 18px; color: #68707E; }
+
+  .phone { --bg: #F7F9FC; --card: #FFFFFF; --t1: #171A20; --t2: #5A616D; --t3: #8A919E;
+    --hair: rgba(0,0,0,0.075); --inner: rgba(112,122,145,0.08); --ring: #DDE5F0;
+    --btn-bg: #F9FAFD; --btn-ring: #C4D0E2; --glass-bg: rgba(255,255,255,0.74);
+    --track-bg: rgba(255,255,255,0.68); --lens-a: rgba(255,255,255,0.98); --lens-b: rgba(252,253,255,0.86);
+    width: 390px; height: 844px; background: var(--bg); position: relative; overflow: hidden; color: var(--t1); }
+  .phone.dark { --bg: #111418; --card: #1A1D22; --t1: #F2F4F8; --t2: #A4ABB8; --t3: #737B89;
+    --hair: rgba(255,255,255,0.09); --inner: rgba(255,255,255,0.07); --ring: rgba(255,255,255,0.12);
+    --btn-bg: #24272D; --btn-ring: rgba(255,255,255,0.20); --glass-bg: rgba(38,42,50,0.72);
+    --track-bg: rgba(32,36,43,0.72); --lens-a: rgba(255,255,255,0.22); --lens-b: rgba(255,255,255,0.13); }
+
+  .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 44px; z-index: 20; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 15px; line-height: 20px; font-weight: 600; }
+  .topbar { position: absolute; top: 44px; left: 0; right: 0; height: 56px; z-index: 20; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+  .topbar-title { font-size: 17px; line-height: 22px; font-weight: 600; }
+  .top-scrim { position: absolute; top: 0; left: 0; right: 0; height: 122px; z-index: 10; pointer-events: none;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    background: linear-gradient(to bottom, var(--bg) 0%, rgba(247,249,252,0.55) 65%, rgba(247,249,252,0) 100%);
+    -webkit-mask-image: linear-gradient(to bottom, black 60%, transparent 100%);
+    mask-image: linear-gradient(to bottom, black 60%, transparent 100%); }
+  .phone.dark .top-scrim { background: linear-gradient(to bottom, rgba(17,20,24,0.85) 0%, rgba(17,20,24,0.5) 65%, rgba(17,20,24,0) 100%); }
+  .glass-circle { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: var(--glass-bg); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border: 0.5px solid rgba(219,219,219,0.95); box-shadow: 0 2px 8px rgba(15,23,42,0.06), inset 0 1px 0 rgba(255,255,255,0.75); }
+  .phone.dark .glass-circle { border-color: rgba(255,255,255,0.16); box-shadow: 0 2px 10px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.12); }
+
+  .seg-strip { position: absolute; top: 120px; left: 0; right: 0; z-index: 15; background: var(--bg); padding: 2px 16px 10px; }
+  .seg { position: relative; height: 40px; border-radius: 999px; background: var(--track-bg);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border: 0.5px solid rgba(255,255,255,0.85); box-shadow: inset 0 0 0 0.5px rgba(160,170,190,0.22), 0 1px 4px rgba(20,30,50,0.04);
+    display: grid; grid-template-columns: repeat(4, 1fr); padding: 3px; }
+  .phone.dark .seg { border-color: rgba(255,255,255,0.12); }
+  .seg-lens { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 4);
+    border-radius: 999px;
+    background: linear-gradient(135deg, var(--lens-a), var(--lens-b));
+    box-shadow: 0 4px 12px rgba(20,30,50,0.10), 0 1px 2px rgba(0,0,0,0.05), inset 0 1px 0 rgba(255,255,255,0.9), inset 0 -1px 0 rgba(255,255,255,0.3);
+    border: 0.5px solid rgba(255,255,255,0.7); }
+  .phone.dark .seg-lens { border-color: rgba(255,255,255,0.24); box-shadow: 0 4px 14px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.25); }
+  .seg-item { position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--t2); cursor: pointer; }
+  .seg-item.on { font-weight: 600; color: var(--t1); }
+
+  .scroll { position: absolute; top: 172px; left: 0; right: 0; bottom: 20px; padding: 0 16px 20px; overflow: hidden;
+    -webkit-mask-image: linear-gradient(to bottom, #000 90%, rgba(0,0,0,0.7) 96%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 90%, rgba(0,0,0,0.7) 96%, transparent 100%); }
+  .card { background: var(--card); border-radius: 26px; border: 0.5px solid var(--ring); box-shadow: 0 2px 8px rgba(115,132,163,0.06), inset 0 0.5px 0 rgba(255,255,255,0.8); overflow: hidden; }
+  .phone.dark .card { box-shadow: 0 2px 10px rgba(0,0,0,0.25); }
+  .card20 { border-radius: 20px; }
+  .pad16 { padding: 14px 16px; }
+  .mb10 { margin-bottom: 10px; }
+  .cap { height: 26px; display: flex; align-items: center; padding: 0 4px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2); }
+  .hairline { height: 0.5px; background: var(--hairline); }
+  .hairline-in { margin: 12px 0; }
+  .row { display: flex; align-items: center; }
+  .sb { justify-content: space-between; }
+  .t1 { color: var(--t1); } .t2 { color: var(--t2); } .t3 { color: var(--t3); } .acc { color: var(--accent); }
+  .bold { font-weight: 700; } .semi { font-weight: 600; } .med { font-weight: 500; }
+  .ell { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .hero { background-image: radial-gradient(120% 90% at 8% 0%, rgba(85,37,131,0.075), rgba(85,37,131,0) 62%), radial-gradient(80% 60% at 100% 0%, rgba(253,185,48,0.06), rgba(253,185,48,0) 60%); background-color: var(--card); }
+  .phone.dark .hero { background-image: radial-gradient(120% 95% at 8% 0%, rgba(85,37,131,0.26), rgba(85,37,131,0) 64%), radial-gradient(80% 60% at 100% 0%, rgba(253,185,48,0.10), rgba(253,185,48,0) 60%); }
+  .metric-cell { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .metric-val { font-size: 16px; line-height: 21px; font-weight: 700; color: var(--t1); font-variant-numeric: tabular-nums; }
+  .metric-lbl { font-size: 12px; line-height: 16px; color: var(--t3); }
+
+  .btn-solid { background: var(--btn-bg); border: 1px solid var(--btn-ring); box-shadow: 0 2px 4px rgba(115,132,163,0.16); color: var(--t2); border-radius: 999px; height: 34px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; line-height: 18px; font-weight: 500; cursor: pointer; }
+  .btn-tint { background: var(--accent-soft); border: 1px solid rgba(240,68,68,0.32); color: var(--accent); border-radius: 999px; height: 34px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; line-height: 18px; font-weight: 600; cursor: pointer; }
+  .btn-mini { height: 30px; padding: 0 11px; font-size: 12px; line-height: 16px; }
+
+  .leader-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 2px 6px; border-radius: 16px; cursor: pointer; }
+  .leader-av { width: 48px; height: 48px; border-radius: 50%; background: var(--inner); object-fit: cover; }
+  .leader-val { font-size: 24px; line-height: 30px; font-weight: 800; color: var(--t1); font-variant-numeric: tabular-nums; }
+  .leader-name { font-size: 13px; line-height: 18px; color: var(--t1); font-weight: 500; max-width: 96px; }
+  .leader-tag { font-size: 12px; line-height: 16px; color: var(--t3); }
+
+  .wl { width: 20px; height: 20px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; line-height: 13px; font-weight: 800; }
+  .wl.w { background: var(--win-soft); color: var(--win); }
+  .wl.l { background: var(--accent-soft); color: var(--accent); }
+
+  .chip-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; padding: 2px 0 4px; }
+
+  .tbl-wrap { position: relative; }
+  .tbl-row { display: flex; align-items: center; height: 45px; }
+  .tbl-left { width: 100px; flex: none; display: flex; align-items: center; gap: 7px; padding-left: 12px; z-index: 3; background: var(--card); }
+  .tbl-av { width: 28px; height: 28px; border-radius: 50%; background: var(--inner); object-fit: cover; flex: none; }
+  .tbl-name { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--t1); white-space: nowrap; }
+  .tbl-cols { display: flex; flex: 1; overflow: hidden; }
+  .tbl-c { flex: none; width: 45px; text-align: right; font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; color: var(--t1); padding-right: 6px; box-sizing: border-box; white-space: nowrap; }
+  .tbl-c.head { color: var(--t3); font-size: 11px; font-weight: 500; height: 32px; display: flex; align-items: center; justify-content: flex-end; }
+  .tbl-c.pts { color: var(--accent); font-weight: 700; }
+  .fade-right { position: absolute; top: 0; right: 0; bottom: 22px; width: 24px; pointer-events: none; z-index: 4; background: linear-gradient(to right, rgba(255,255,255,0), var(--card) 88%); }
+  .note { font-size: 12px; line-height: 16px; color: var(--t3); padding: 8px 4px 0; }
+
+  .r-row { display: flex; align-items: center; height: 58px; padding: 0 12px; gap: 10px; cursor: pointer; }
+  .phone.dark .wl.l, .phone.dark .badge-out { color: #FF8080; background: rgba(240,68,68,0.22); }
+  .r-av { width: 42px; height: 42px; border-radius: 12px; background: var(--inner); object-fit: cover; flex: none; }
+  .badge { border-radius: 999px; padding: 2px 8px; font-size: 11px; line-height: 15px; font-weight: 600; white-space: nowrap; flex: none; }
+  .badge-out { background: var(--accent-soft); color: var(--accent); }
+  .badge-q { background: var(--gold-soft); color: var(--gold); }
+
+  .sched-tools { position: absolute; left: 0; right: 0; top: 172px; background: var(--bg); padding: 0 16px 8px; z-index: 14; }
+  .mstrip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+  .mstrip::-webkit-scrollbar { display: none; }
+  .mchip { flex: none; height: 28px; padding: 0 10px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; line-height: 16px; font-weight: 500; cursor: pointer; background: var(--btn-bg); border: 1px solid var(--btn-ring); color: var(--t2); }
+  .mchip.on { background: var(--accent-soft); border-color: rgba(240,68,68,0.32); color: var(--accent); font-weight: 600; }
+  .ha-pill { width: 28px; height: 21px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; line-height: 14px; font-weight: 700; color: #FFFFFF; flex: none; }
+  .ha-pill.home { background: #F04444; }
+  .ha-pill.away { background: #0A84FF; }
+
+  .home-bar { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 999px; background: rgba(0,0,0,0.32); z-index: 30; pointer-events: none; }
+  .phone.dark .home-bar { background: rgba(255,255,255,0.45); }
+
+  .toast { position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); background: rgba(24,28,36,0.92); color: #fff; font-size: 13px; padding: 10px 18px; border-radius: 999px; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 999; }
+</style>
+</head>
+<body>
+<script src="data.js"></script>
+<div id="app"></div>
+<div id="toast" class="toast"></div>
+<script>
+const D = window.TEAM_DATA;
+const qs = new URLSearchParams(location.search);
+const shot = qs.get('shot') === '1';
+
+const icons = {
+  back: '<path d="M14.5 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9m0-4.5V9H15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  chev: '<path d="M9.5 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+};
+function svg(path, size = 18, color = 'var(--t1)', sw = '') {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="color:${color};flex:none">${path}</svg>`;
+}
+function showToast(t) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = t;
+  el.style.opacity = '1';
+  clearTimeout(window.__tt);
+  window.__tt = setTimeout(() => el.style.opacity = '0', 1600);
+}
+
+const TEAM_ID = '13';
+const evs = D.events;
+const completed = evs.filter(e => e.completed && e.hs != null && e.as != null).sort((a,b)=>b.ms-a.ms);
+const last5 = completed.slice(0, 5);
+const last5Wins = last5.filter(e => (e.homeId === TEAM_ID ? e.hs : e.as) > (e.homeId === TEAM_ID ? e.as : e.hs)).length;
+const nextEv = evs.filter(e => !e.completed).sort((a,b)=>a.ms-b.ms)[0];
+
+function oppOf(e) {
+  const home = e.homeId === TEAM_ID;
+  const oid = home ? e.awayId : e.homeId;
+  return {
+    isHome: home,
+    name: home ? e.awayCn : e.homeCn,
+    logo: D.logos[oid],
+    own: home ? e.hs : e.as,
+    opp: home ? e.as : e.hs,
+  };
+}
+
+function shortSurname(cn) {
+  return cn.includes('·') ? cn.split('·').pop() : cn.split(' ').pop();
+}
+
+function fmt1(v, suffix = '') {
+  const n = Number(v);
+  return Number.isFinite(n) ? n.toFixed(1) + suffix : '—';
+}
+
+const okPlayers = D.players.filter(p => p.st);
+const leadPts = okPlayers.slice().sort((a,b)=>b.st.ptsNum - a.st.ptsNum)[0];
+const leadReb = okPlayers.slice().sort((a,b)=>b.st.rebNum - a.st.rebNum)[0];
+const leadAst = okPlayers.slice().sort((a,b)=>b.st.astNum - a.st.astNum)[0];
+const byPts = okPlayers.slice().sort((a,b)=>b.st.ptsNum - a.st.ptsNum || b.st.rebNum - a.st.rebNum);
+
+function renderSeg(active) {
+  const labels = ['概览', '赛程', '数据', '阵容'];
+  return `<div class="seg">
+    <div class="seg-lens" style="transform:translateX(${active * 100}%)"></div>
+    ${labels.map((l, i) => `<div class="seg-item ${i === active ? 'on' : ''}" data-act="tab" data-tab="${i}">${l}</div>`).join('')}
+  </div>`;
+}
+
+function renderTop(theme) {
+  return `
+    <div class="top-scrim"></div>
+    <div class="statusbar">
+      <span class="num">17:43</span>
+      <span style="display:flex;align-items:center;gap:5px">
+        <svg width="17" height="11" viewBox="0 0 18 12"><rect x="0" y="7" width="3" height="5" rx="1" fill="currentColor"/><rect x="5" y="5" width="3" height="7" rx="1" fill="currentColor"/><rect x="10" y="2" width="3" height="10" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor" opacity="0.4"/></svg>
+        <svg width="16" height="11" viewBox="0 0 16 12"><path d="M8 9.5a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zM8 5.2c-1.9 0-3.6.7-4.9 1.9l1.5 1.6A4.8 4.8 0 0 1 8 7.5c1.3 0 2.5.5 3.4 1.2l1.5-1.6A6.8 6.8 0 0 0 8 5.2zM8 1C5 1 2.2 2.1 0 4l1.5 1.6A9.2 9.2 0 0 1 8 3.3c2.5 0 4.8 1 6.5 2.3L16 4C13.8 2.1 11 1 8 1z" fill="currentColor" transform="translate(0,-1)"/></svg>
+        <svg width="25" height="12" viewBox="0 0 25 12"><rect x="0.5" y="0.5" width="21" height="11" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.4"/><rect x="2" y="2" width="17" height="8" rx="1.6" fill="currentColor"/><rect x="22.5" y="3.5" width="2" height="5" rx="1" fill="currentColor" opacity="0.4"/></svg>
+      </span>
+    </div>
+    <div class="topbar">
+      <div class="glass-circle" data-act="back">${svg(icons.back, 20)}</div>
+      <div class="topbar-title">湖人</div>
+      <div class="glass-circle" data-act="refresh">${svg(icons.refresh, 19)}</div>
+    </div>
+    <div class="seg-strip">${renderSeg(0).replace('renderSeg', '')}</div>
+  `;
+}
+
+function heroCard() {
+  return `<div class="card hero pad16 mb10">
+    <div class="row" style="gap:12px">
+      <img src="${D.lalLogo}" style="width:64px;height:64px;object-fit:contain;flex:none" />
+      <div style="flex:1;min-width:0">
+        <div class="row sb">
+          <div class="t1" style="font-size:22px;line-height:28px;font-weight:700">洛杉矶湖人</div>
+          <div class="badge" style="background:var(--inner);color:var(--t2);font-weight:500">太平洋赛区</div>
+        </div>
+        <div class="t1 semi" style="font-size:14px;line-height:20px;margin-top:3px">西部第 2 · 23胜7负</div>
+        <div class="t3" style="font-size:12px;line-height:16px;margin-top:2px">Los Angeles Lakers</div>
+      </div>
+    </div>
+    <div class="hairline hairline-in"></div>
+    <div class="row">
+      <div class="metric-cell"><div class="metric-val">10胜4负</div><div class="metric-lbl">主场战绩</div></div>
+      <div class="metric-cell"><div class="metric-val">13胜3负</div><div class="metric-lbl">客场战绩</div></div>
+      <div class="metric-cell"><div class="metric-val">7胜3负</div><div class="metric-lbl">近 10 场</div></div>
+    </div>
+  </div>`;
+}
+
+function nextGameCard() {
+  const home = nextEv.homeId === TEAM_ID;
+  const oppLogo = home ? D.logos[nextEv.awayId] : D.logos[nextEv.homeId];
+  const oppName = home ? nextEv.awayCn : nextEv.homeCn;
+  const dt = new Date(nextEv.ms);
+  const wk = '周' + '日一二三四五六'[dt.getDay()];
+  return `<div class="card pad16 mb10" data-act="open-match">
+    <div class="row sb" style="margin-bottom:10px">
+      <div class="t2 semi" style="font-size:13px;line-height:18px">下一场比赛</div>
+      <div class="t3" style="font-size:11px;line-height:16px">NBA常规赛</div>
+    </div>
+    <div class="row sb">
+      <div style="flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:5px">
+        <img src="${home ? D.lalLogo : oppLogo}" style="width:38px;height:38px;object-fit:contain" />
+        <div class="t1 semi" style="font-size:13px;line-height:18px">湖人 <span class="t3 med" style="font-size:11px">${home ? '主' : '客'}</span></div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center">
+        <div class="t1 num" style="font-size:26px;line-height:32px;font-weight:800">${nextEv.time}</div>
+        <div class="t2" style="font-size:12px;line-height:16px;margin-top:2px">${dt.getMonth()+1}月${dt.getDate()}日 ${wk}</div>
+      </div>
+      <div style="flex:1;display:flex;flex-direction:column;align-items:flex-end;gap:5px">
+        <img src="${home ? oppLogo : D.lalLogo}" style="width:38px;height:38px;object-fit:contain" />
+        <div class="t1 semi" style="font-size:13px;line-height:18px"><span class="t3 med" style="font-size:11px">${home ? '客' : '主'}</span> ${oppName}</div>
+      </div>
+    </div>
+    <div class="hairline" style="margin:12px 0 10px"></div>
+    <div class="row sb">
+      <div class="t3 ell" style="font-size:12px;line-height:16px">${nextEv.venue || '球馆待定'}</div>
+      <div class="row" style="gap:2px;color:var(--accent)"><span style="font-size:12px;line-height:16px;font-weight:600">比赛前瞻</span>${svg(icons.chev, 14, 'var(--accent)')}</div>
+    </div>
+  </div>`;
+}
+
+function leadersCard() {
+  const cols = [
+    { tag: '得分王', p: leadPts, v: leadPts.st.pts },
+    { tag: '篮板王', p: leadReb, v: leadReb.st.reb },
+    { tag: '助攻王', p: leadAst, v: leadAst.st.ast },
+  ];
+  return `<div class="card pad16 mb10" style="padding-bottom:10px">
+    <div class="row sb" style="margin-bottom:2px">
+      <div class="t1 semi" style="font-size:17px;line-height:22px">赛季数据王</div>
+      <div class="t3" style="font-size:11px;line-height:16px">常规赛场均</div>
+    </div>
+    <div class="row">
+      ${cols.map(c => `<div class="leader-col" data-act="open-player">
+        <div class="leader-tag">${c.tag}</div>
+        <img class="leader-av" src="${c.p.img || ''}" />
+        <div class="leader-val">${c.v}</div>
+        <div class="leader-name ell">${shortSurname(c.p.cn)}</div>
+      </div>`).join('')}
+    </div>
+  </div>`;
+}
+
+function last5Card() {
+  return `<div class="card card20 pad16" style="padding-top:12px;padding-bottom:4px">
+    <div class="row sb" style="margin-bottom:4px">
+      <div class="t1 semi" style="font-size:17px;line-height:22px">最近 5 场</div>
+      <div class="t2" style="font-size:12px;line-height:16px;font-weight:600">${last5Wins}胜${5 - last5Wins}负</div>
+    </div>
+    ${last5.map((e, i) => {
+      const o = oppOf(e);
+      const win = o.own > o.opp;
+      return `<div>
+        ${i > 0 ? '<div class="hairline"></div>' : ''}
+        <div class="row" style="height:42px;gap:8px" data-act="open-match">
+          <div class="t3 num" style="width:44px;font-size:12px;line-height:16px;flex:none">${e.day}</div>
+          <div class="t2" style="width:22px;font-size:11px;line-height:15px;flex:none">${o.isHome ? '主' : '客'}</div>
+          <img src="${o.logo || ''}" style="width:20px;height:20px;object-fit:contain;flex:none" />
+          <div class="t1 med ell" style="flex:1;font-size:13px;line-height:18px">${o.name}</div>
+          <div class="wl ${win ? 'w' : 'l'}">${win ? 'W' : 'L'}</div>
+          <div class="t1 num" style="width:74px;white-space:nowrap;text-align:right;font-size:14px;line-height:20px;font-weight:${win ? '700' : '500'};color:${win ? 'var(--t1)' : 'var(--t2)'}">${o.own} : ${o.opp}</div>
+        </div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function tabOverview() {
+  return heroCard() + nextGameCard() + leadersCard() + last5Card();
+}
+
+function schedRow(e, i, arr) {
+  const o = oppOf(e);
+  const fin = e.completed && e.hs != null && e.as != null;
+  const win = fin && o.own > o.opp;
+  return `<div>
+    ${i > 0 ? '<div class="hairline" style="margin-left:70px"></div>' : ''}
+    <div class="row" style="height:52px;padding:0 14px;gap:10px" data-act="open-match">
+      <div class="t1 num" style="width:46px;flex:none;font-size:14px;line-height:20px;font-weight:600">${e.day}</div>
+      <div class="row" style="flex:1;min-width:0;gap:8px">
+        <img src="${o.logo || ''}" style="width:24px;height:24px;object-fit:contain;flex:none" />
+        <div class="t1 med ell" style="font-size:14px;line-height:20px">${o.name}</div>
+      </div>
+      <div style="width:32px;flex:none;display:flex;justify-content:center">
+        <span class="ha-pill ${o.isHome ? 'home' : 'away'}">${o.isHome ? '主' : '客'}</span>
+      </div>
+      <div style="width:86px;flex:none;display:flex;justify-content:flex-end;align-items:center;gap:6px;white-space:nowrap">
+        ${fin
+          ? `<span class="wl ${win ? 'w' : 'l'}">${win ? 'W' : 'L'}</span><span class="t1 num" style="font-size:14px;line-height:20px;font-weight:${win ? '700' : '500'};color:${win ? 'var(--t1)' : 'var(--t2)'}">${o.own}:${o.opp}</span>`
+          : `<span class="t1 semi num" style="font-size:14px;line-height:20px">${e.time}</span>`}
+      </div>
+    </div>
+  </div>`;
+}
+
+const MONTHS = (() => {
+  const map = new Map();
+  evs.slice().sort((a,b)=>a.ms-b.ms).forEach(e => {
+    if (!map.has(e.month)) map.set(e.month, []);
+    map.get(e.month).push(e);
+  });
+  return Array.from(map.entries()).map(([key, list]) => {
+    const label = key.split('年')[1];
+    return { key, label, list };
+  });
+})();
+
+function scheduleTools(f, activeMonth) {
+  const chips = ['全部', '主场', '客场'].map((l, i) =>
+    `<div class="${f === i ? 'btn-tint' : 'btn-solid'} btn-mini" data-act="filter" data-f="${i}" style="height:32px">${l}</div>`
+  ).join('');
+  return `<div class="sched-tools">
+    <div class="row sb" style="margin-bottom:6px">
+      <div class="row" style="gap:8px">${chips}</div>
+      <div class="btn-tint btn-mini" data-act="today" style="height:32px;padding:0 10px;font-weight:500">回到今天</div>
+    </div>
+    <div class="mstrip">${MONTHS.map(m => `<div class="mchip ${m.key === activeMonth ? 'on' : ''}" data-act="month" data-mkey="${m.key}">${m.label}</div>`).join('')}</div>
+  </div>`;
+}
+
+function tabSchedule(phoneState) {
+  const f = phoneState?.filter || 0;
+  return MONTHS.map(m => {
+    let list = m.list;
+    if (f === 1) list = list.filter(e => e.homeId === TEAM_ID);
+    if (f === 2) list = list.filter(e => e.homeId !== TEAM_ID);
+    if (!list.length) return '';
+    return `<div class="month-sec" data-sec="${m.key}" style="margin-bottom:4px">
+      <div class="cap row sb"><span>${m.key}</span><span class="t3" style="font-size:11px;font-weight:500">${list.length} 场</span></div>
+      <div class="card card20">${list.map((e, i) => schedRow(e, i, list)).join('')}</div>
+    </div>`;
+  }).join('');
+}
+
+function teamStatsGrid() {
+  const ts = D.teamStats;
+  const cells = [
+    { lbl: '场均得分', v: fmt1(ts.avgPoints), sub: D.rankFor ? `联盟第 ${D.rankFor}` : '', subAcc: true },
+    { lbl: '场均失分', v: fmt1(D.lalOpp), sub: D.rankOpp ? `联盟第 ${D.rankOpp}` : '', subAcc: false },
+    { lbl: '投篮命中率', v: fmt1(ts.fieldGoalPct, '%'), sub: '', subAcc: false },
+    { lbl: '场均篮板', v: fmt1(ts.avgRebounds), sub: '', subAcc: false },
+    { lbl: '场均助攻', v: fmt1(ts.avgAssists), sub: '', subAcc: false },
+    { lbl: '场均抢断', v: fmt1(ts.avgSteals), sub: '', subAcc: false },
+  ];
+  return `<div class="card pad16 mb10" style="padding-bottom:12px">
+    <div class="row sb" style="margin-bottom:10px">
+      <div class="t1 semi" style="font-size:17px;line-height:22px">球队赛季数据</div>
+      <div class="t3" style="font-size:11px;line-height:16px">场均失分越低越好</div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);row-gap:12px">
+      ${cells.map(c => `<div style="display:flex;flex-direction:column;gap:2px">
+        <div class="t3" style="font-size:12px;line-height:16px">${c.lbl}</div>
+        <div class="t1 num" style="font-size:20px;line-height:25px;font-weight:700">${c.v}</div>
+        <div style="font-size:11px;line-height:15px;font-weight:600;color:${c.sub ? (c.subAcc ? 'var(--accent)' : 'var(--t2)') : 'transparent'}">${c.sub || '—'}</div>
+      </div>`).join('')}
+    </div>
+  </div>`;
+}
+
+function tabStats() {
+  const heads = ['得分', '篮板', '助攻', '投篮', '三分'];
+  const keys = ['pts', 'reb', 'ast', 'fg', 'tp'];
+  const rows = byPts.slice(0, 10);
+  return teamStatsGrid() + `
+    <div class="cap">球员赛季场均</div>
+    <div class="card card20 tbl-wrap" style="padding:0 0 4px">
+      <div class="tbl-row" style="height:34px;border-bottom:0.5px solid var(--hair)">
+        <div class="tbl-left t3" style="font-size:11px;font-weight:500">球员</div>
+        <div class="tbl-cols">${heads.map((h, i) => `<div class="tbl-c head ${i === 0 ? 'pts' : ''}" style="font-weight:${i===0?'700':'500'}">${h}</div>`).join('')}</div>
+      </div>
+      ${rows.map((p, i) => `<div>
+        ${i > 0 ? '<div class="hairline" style="margin-left:42px"></div>' : ''}
+        <div class="tbl-row" data-act="open-player">
+          <div class="tbl-left"><img class="tbl-av" src="${p.img || ''}" /><div class="tbl-name ell" style="flex:1">${shortSurname(p.cn)}</div></div>
+          <div class="tbl-cols">${keys.map((k, ci) => `<div class="tbl-c ${ci === 0 ? 'pts' : ''}" style="${ci===0?'':'font-weight:500'}">${p.st[k]}</div>`).join('')}</div>
+        </div>
+      </div>`).join('')}
+    </div>
+    <div class="note">左列球员固定，右侧数据列可左右滑动查看罚球、出场与分钟。</div>`;
+}
+
+function rosterRow(p) {
+  const injBadge = p.inj === 'Out'
+    ? '<span class="badge badge-out">缺阵</span>'
+    : (p.inj === 'Questionable' || p.inj === 'Day-To-Day') ? '<span class="badge badge-q">出战成疑</span>' : '';
+  const sub = [`#${p.jersey || '—'}`, p.posCn, p.cm, p.kg].filter(Boolean).join(' · ');
+  return `<div>
+    <div class="hairline" style="margin-left:64px"></div>
+    <div class="r-row" data-act="open-player" style="height:58px">
+      <img class="r-av" src="${p.img || ''}" />
+      <div style="flex:1;min-width:0">
+        <div class="t1 ell" style="font-size:15px;line-height:20px;font-weight:500">${p.cn}</div>
+        <div class="t3 ell" style="font-size:11px;line-height:16px;margin-top:2px">${sub}</div>
+      </div>
+      ${injBadge}
+      ${svg(icons.chev, 15, 'var(--t3)')}
+    </div>
+  </div>`;
+}
+function rosterRowFirst(p) {
+  const injBadge = p.inj === 'Out'
+    ? '<span class="badge badge-out">缺阵</span>'
+    : '';
+  const sub = [`#${p.jersey || '—'}`, p.posCn, p.cm, p.kg].filter(Boolean).join(' · ');
+  return `<div class="r-row" data-act="open-player" style="height:58px">
+    <img class="r-av" src="${p.img || ''}" />
+    <div style="flex:1;min-width:0">
+      <div class="t1 ell" style="font-size:15px;line-height:20px;font-weight:500">${p.cn}</div>
+      <div class="t3 ell" style="font-size:11px;line-height:16px;margin-top:2px">${sub}</div>
+    </div>
+    ${injBadge}
+    ${svg(icons.chev, 15, 'var(--t3)')}
+  </div>`;
+}
+
+function tabRoster() {
+  const groups = [
+    { name: '后卫', items: D.players.filter(p => p.posCn === '后卫') },
+    { name: '前锋', items: D.players.filter(p => p.posCn === '前锋') },
+    { name: '中锋', items: D.players.filter(p => p.posCn === '中锋') },
+  ];
+  groups.forEach(g => g.items.sort((a,b)=> (parseInt(a.jersey)||99) - (parseInt(b.jersey)||99)));
+  return `<div class="row sb" style="height:32px;padding:0 4px;margin-bottom:2px">
+      <div class="t2" style="font-size:13px;line-height:18px">主教练 <span class="t1 semi">${D.coach}</span></div>
+      <div class="t3" style="font-size:12px;line-height:16px">共 ${D.players.length} 人</div>
+    </div>
+    ${groups.map((g, gi) => `<div>
+      <div class="cap">${g.name} · ${g.items.length}人</div>
+      <div class="card card20 mb10" style="margin-bottom:${gi < 2 ? '10px' : '0'}">
+        ${g.items.map((p, i) => i === 0 ? rosterRowFirst(p) : rosterRow(p)).join('')}
+      </div>
+    </div>`).join('')}`;
+}
+
+const tabRenderers = [tabOverview, tabSchedule, tabStats, tabRoster];
+
+const phoneStates = new Map();
+function updateMonthChips(phoneEl, activeMonth) {
+  phoneEl.querySelectorAll('.mchip').forEach(c => {
+    c.classList.toggle('on', c.getAttribute('data-mkey') === activeMonth);
+  });
+}
+
+function scrollToMonth(phoneEl, key, smooth) {
+  const sc = phoneEl.querySelector('.scroll');
+  const sec = phoneEl.querySelector(`.month-sec[data-sec="${key}"]`);
+  if (!sc || !sec) return;
+  const top = sec.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - 2;
+  sc.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' });
+}
+
+function renderPhone(phoneEl, state) {
+  const { tab = 0, theme = 'light', filter = 0 } = state;
+  if (!state.month) state.month = '2026年12月';
+  phoneEl.className = 'phone' + (theme === 'dark' ? ' dark' : '');
+  phoneEl.innerHTML = `
+    <div class="top-scrim"></div>
+    <div class="statusbar">
+      <span class="num">17:43</span>
+      <span style="display:flex;align-items:center;gap:5px">
+        <svg width="17" height="11" viewBox="0 0 18 12"><rect x="0" y="7" width="3" height="5" rx="1" fill="currentColor"/><rect x="5" y="5" width="3" height="7" rx="1" fill="currentColor"/><rect x="10" y="2" width="3" height="10" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor" opacity="0.4"/></svg>
+        <svg width="16" height="11" viewBox="0 0 16 12"><path d="M8 9.5a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zM8 5.2c-1.9 0-3.6.7-4.9 1.9l1.5 1.6A4.8 4.8 0 0 1 8 7.5c1.3 0 2.5.5 3.4 1.2l1.5-1.6A6.8 6.8 0 0 0 8 5.2zM8 1C5 1 2.2 2.1 0 4l1.5 1.6A9.2 9.2 0 0 1 8 3.3c2.5 0 4.8 1 6.5 2.3L16 4C13.8 2.1 11 1 8 1z" fill="currentColor" transform="translate(0,-1)"/></svg>
+        <svg width="25" height="12" viewBox="0 0 25 12"><rect x="0.5" y="0.5" width="21" height="11" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.4"/><rect x="2" y="2" width="17" height="8" rx="1.6" fill="currentColor"/><rect x="22.5" y="3.5" width="2" height="5" rx="1" fill="currentColor" opacity="0.4"/></svg>
+      </span>
+    </div>
+    <div class="topbar">
+      <div class="glass-circle" data-act="back">${svg(icons.back, 20)}</div>
+      <div class="topbar-title">湖人</div>
+      <div class="glass-circle" data-act="refresh">${svg(icons.refresh, 19)}</div>
+    </div>
+    <div class="seg-strip">${renderSeg(tab)}</div>
+    ${tab === 1 ? scheduleTools(filter, state.month) : ''}
+    <div class="scroll" style="${tab === 1 ? 'top:250px;' : ''}">${tabRenderers[tab]({ filter })}</div>
+    <div class="home-bar"></div>
+  `;
+  if (tab === 1) {
+    const sc = phoneEl.querySelector('.scroll');
+    scrollToMonth(phoneEl, state.month, false);
+    sc.onscroll = () => {
+      const secs = Array.from(phoneEl.querySelectorAll('.month-sec'));
+      const scTop = sc.getBoundingClientRect().top;
+      let cur = state.month;
+      for (const s of secs) {
+        if (s.getBoundingClientRect().top - scTop <= 36) cur = s.getAttribute('data-sec');
+      }
+      if (cur !== state.month) {
+        state.month = cur;
+        updateMonthChips(phoneEl, cur);
+      }
+    };
+  }
+  phoneEl.onclick = (ev) => {
+    const t = ev.target.closest('[data-act]');
+    if (!t) return;
+    const act = t.getAttribute('data-act');
+    if (act === 'tab') {
+      state.tab = Number(t.getAttribute('data-tab'));
+      renderPhone(phoneEl, state);
+    } else if (act === 'filter') {
+      state.filter = Number(t.getAttribute('data-f'));
+      renderPhone(phoneEl, state);
+    } else if (act === 'month') {
+      state.month = t.getAttribute('data-mkey');
+      updateMonthChips(phoneEl, state.month);
+      scrollToMonth(phoneEl, state.month, !shot);
+    } else if (act === 'today') {
+      state.month = '2026年12月';
+      updateMonthChips(phoneEl, state.month);
+      scrollToMonth(phoneEl, '2026年12月', !shot);
+      showToast('已回到 2026年12月（当前赛程所在月份）');
+    } else if (act === 'open-match') {
+      showToast('示意跳转：进入该场比赛详情（比赛前瞻 / 球员数据 / 文字直播）');
+    } else if (act === 'open-player') {
+      showToast('示意跳转：进入该球员详情页');
+    } else if (act === 'refresh') {
+      showToast('下拉或点刷新：强制刷新球队赛程与名单');
+    } else if (act === 'back') {
+      showToast('返回上一页（iOS 对称视差 pop）');
+    }
+  };
+}
+
+if (shot) {
+  document.body.classList.add('shot');
+  const p = document.createElement('div');
+  document.getElementById('app').appendChild(p);
+  renderPhone(p, { tab: Number(qs.get('tab') || 0), theme: qs.get('theme') || 'light', filter: Number(qs.get('filter') || 0), month: qs.get('month') || '2026年12月' });
+} else {
+  const wrap = document.createElement('div');
+  wrap.className = 'board-wrap';
+  wrap.innerHTML = `
+    <div class="board-head">
+      <div>
+        <div class="board-title">一域 ONEFIELD · 球队详情改造参考图</div>
+        <div class="board-sub">参考 ESPN App 与虎扑球队页 · 液态玻璃卡片 + 单色珊瑚红主色 + 球队色极浅氛围 · 点击手机内分段胶囊可交互切换</div>
+      </div>
+      <div class="board-actions"><button class="board-btn" onclick="location.href='index.html'">重置视图</button></div>
+    </div>
+    <div class="board-grid" id="grid"></div>
+    <div class="board-foot">注：队名、名单、中文名（虎扑名单页 18/19 匹配）、场均数据、近 10 场与下一场比赛均取自 2026-12-25 真实接口快照，仅作视觉与布局参考；伤病状态为接口当日快照。</div>
+  `;
+  document.getElementById('app').appendChild(wrap);
+  const grid = document.getElementById('grid');
+  const configs = [
+    { title: '① 概览', sub: '默认页', tab: 0, theme: 'light' },
+    { title: '② 赛程', sub: '全季 82 场 · 按月跳转', tab: 1, theme: 'light' },
+    { title: '③ 数据', sub: '球队指标 + 球员场均', tab: 2, theme: 'light' },
+    { title: '④ 阵容', sub: '位置分组 · 伤病标', tab: 3, theme: 'light' },
+    { title: '⑤ 概览', sub: '深色模式对照', tab: 0, theme: 'dark' },
+  ];
+  configs.forEach((c) => {
+    const col = document.createElement('div');
+    col.className = 'phone-col';
+    col.innerHTML = `<div class="phone-caption">${c.title}<span>${c.sub}</span></div>`;
+    const shell = document.createElement('div');
+    shell.className = 'phone-shell';
+    const inner = document.createElement('div');
+    shell.appendChild(inner);
+    col.appendChild(shell);
+    grid.appendChild(col);
+    renderPhone(inner, { tab: c.tab, theme: c.theme, filter: 0 });
+  });
+}
+</script>
+</body>
+</html>

@@ -20,17 +20,20 @@
   - 手势取消（`CancellationException`）：**必须在 `withContext(kotlinx.coroutines.NonCancellable)` 中执行 `progress.snapTo(1f)` 再 `throw e`**（Huzai 注释说明：普通 `animateTo(1f)` 回弹途中若再被手势取消，会永久停在 `0.99x` 导致页面残留几像素右移露出白边）。
 
 **项目适配（Nav3 `AppRoot.kt`）**：
+> **2026-12-25 重要变更**：下方旧的「Huzai 280ms 盖入、下层 `EnterTransition.None` 静止、预测返回 120ms」定稿映射**已被用户最新 iOS 27 NavigationStack 对称视差规范取代**。本节 1.1 上文仅保留 Huzai 原始出处存档，编码时**严禁**按旧映射把下层改回 `EnterTransition.None`。
+
 - 项目用 Navigation 3 `NavDisplay` 而非每页自挂 `PredictiveBackHandler`，跟手位移与手势取消回弹交给 Nav3 运行时驱动 transitionSpec（不手写冲突的全局手势）。
-- 定稿映射：
-  - `transitionSpec`（push）：`slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(280, easing = FastOutSlowInEasing)) togetherWith EnterTransition.None`（下层静止）。
-  - `popTransitionSpec`（按钮/系统普通返回）：`EnterTransition.None togetherWith slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(280, easing = FastOutSlowInEasing))`（去掉旧 `-0.12f` 视差）。
-  - `predictivePopTransitionSpec`（预测性返回手势提交后的收尾）：`EnterTransition.None togetherWith slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(120, easing = FastOutSlowInEasing))`（对应 Huzai 手势越过阈值后 `tween(120)` 播完剩余退出）。
-  - `reduceMotion` 分支三个均保持 `EnterTransition.None togetherWith ExitTransition.None`。
-  - `sizeTransform = null` 保持不变；各顶层页面根容器保持不透明 `colors.bgBase` 防盖入时透出下层。
+- **当前有效定稿（iOS 27 对称视差，push 与 pop 下层严格互逆）**：
+  - 统一 spec：`val spec = tween<androidx.compose.ui.unit.IntOffset>(durationMillis = 350, easing = CubicBezierEasing(0.32f, 0.72f, 0.0f, 1f))`（无超调减速曲线，防下层推出正偏移露底）。
+  - `transitionSpec`（push）：`slideInHorizontally(initialOffsetX = { it }, animationSpec = spec)`（上层 `100%→0`）`togetherWith slideOutHorizontally(targetOffsetX = { (-it * 0.25f).toInt() }, animationSpec = spec)`（下层 `0→-25%`）。
+  - `popTransitionSpec`（普通返回）：`slideInHorizontally(initialOffsetX = { (-it * 0.25f).toInt() }, animationSpec = spec)`（下层 `-25%→0`）`togetherWith slideOutHorizontally(targetOffsetX = { it }, animationSpec = spec)`（上层 `0→100%`）。
+  - `predictivePopTransitionSpec`：`spec` 取 `tween<IntOffset>(durationMillis = 220, easing = FastOutSlowInEasing)`，下层同样 `slideInHorizontally(initialOffsetX = { (-it * 0.25f).toInt() }, animationSpec = spec)`（`-25%→0`）+ 上层 `slideOutHorizontally(targetOffsetX = { it }, animationSpec = spec)`（`0→100%`），下层绝不写死 `EnterTransition.None`。
+  - `reduceMotion`（`motionReduced`）分支三个均保持 `EnterTransition.None togetherWith ExitTransition.None` 直接切换。
+  - `sizeTransform = null` 保持不变；各顶层页面根容器保持不透明 `colors.bgBase` 防滑动时透出下层黑/白底。
 
 ### 1.2 主 Tab 切换（`MainActivity.kt:254`）与频道页切 Tab（`TabSwipe.kt`）
 - 主 Tab（Huzai 主 Activity）：四页常驻组合，非当前页 `offset` 目标 = `+0.167f`（索引在当前页右边时）或 `-0.167f`（左边时），即 **±1/6 屏宽视差**，`alpha` 目标非选中 `0f` / 选中 `1f`；两者均 `animateFloatAsState(target, tween(280))`；选中页 `zIndex = 1f`；**只在动画进行中挂 `Modifier.graphicsLayer`**（落定后 `offset==0 && alpha==1` 时不挂 `graphicsLayer`，防止把视频 `SurfaceView` 推进 Surface 事务路径引发崩溃），并加 `.tapGuard()` 防止 `alpha=0` 后台页被误点穿透。
-  - 项目适配：项目主壳用 `HorizontalPager`（手指横滑跟手，保留不改）。点击底栏切换时给 `pagerState.animateScrollToPage(index, animationSpec = tween<Float>(280, easing = FastOutSlowInEasing))` 显式传 Huzai 的 280ms 曲线，避免跨 3 个槽位时用默认 spring 慢速连滚过中间页内容（若编译报 `animationSpec` 类型签名差异，用 `androidx.compose.animation.core.tween<Float>(durationMillis = 280, easing = androidx.compose.animation.core.FastOutSlowInEasing)` 显式类型）。`motionReduced` 保持 `pagerState.scrollToPage(index)` 瞬时直达。
+  - 项目适配（2026-12-25 更新，取代旧 280ms 连滚规则）：项目主壳用 `HorizontalPager`（手指横滑跟手，保留不改）。点击底栏切 Tab 时：**相邻槽（`|index - pagerState.currentPage| <= 1`）**用 `pagerState.animateScrollToPage(index, tween<Float>(260, easing = FastOutSlowInEasing))` 连续滑页；**跨多槽（`> 1`）**用 `pagerState.scrollToPage(index)` **瞬时直达不连滚闪过中间页**，同时底栏 `bottomLensState` 调 `requestBridge` 用 `spring(0.85f, 420f)` 桥接滑到新槽；`motionReduced` 直接 `scrollToPage(index)` 且关闭透镜桥接；重选 Tab 仍只对索引 0（首页）回顶，其余不刷新。
 - 频道/内嵌 Tab 滑切（`HZ/ui/components/TabSwipe.kt:259`）常量：
   - `TAB_SLIDE_MS = 260`：方向性切换 `slideInHorizontally(tween(260)) { it } + fadeIn(tween(260))` togetherWith `slideOutHorizontally(tween(260)) { -it } + fadeOut(tween(260))`（反向时偏移取负）。
   - `TAB_FADE_MS = 120`：同位置或方向为 0 时纯淡入淡出 `fadeIn(tween(120)).togetherWith(fadeOut(tween(120)))`。
@@ -46,17 +49,20 @@
 - `Modifier.pressScale(scale)`：`this.graphicsLayer { scaleX = scale; scaleY = scale }`。
 
 ### 项目采纳定稿
-- 新建项目自研 `Modifier.pressScaleFeedback(targetScale: Float = 0.90f, enabled: Boolean = true)`（放在 `ui/components/` 下新文件或 `CommonUi.kt` 底部均可，纯自写）：
-  - 用 `rememberUpdatedState(enabled)` 或 `remember(enabled, targetScale)` key 的 `pointerInput`，Initial pass 监听 down 与 up/cancel 不消费任何事件（`requireUnconsumed = false`）。
-  - `scale` 用 `animateFloatAsState(targetValue = if (pressed && enabled) targetScale else 1f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessHigh), label = "pressScale")`。
+- 项目自研 `Modifier.pressScaleFeedback(targetScale: Float = 0.90f, enabled: Boolean = true)`（`ui/components/PressFeedback.kt`）：
+  - **2026-12-25 弹簧参数已更新（用户反馈原 0.5 阻尼弹簧过冲回弹显廉价）**：统一改为临界阻尼无过冲 **`spring(dampingRatio = 1f, stiffness = 520f, visibilityThreshold = 0.001f)`**，禁止改回 `DampingRatioMediumBouncy`。
+  - 用 `pointerInput(active)`（含 `LocalMotionReduced`），Initial pass 监听 down 与 up/cancel 不消费任何事件（`requireUnconsumed = false`）。
+  - `scale` 用 `animateFloatAsState` 配合上述无过冲弹簧，`State.value` 只在 `graphicsLayer` lambda 内读取。
   - 最外层（或返回链末尾）挂 `Modifier.graphicsLayer { val s = scale.value; scaleX = s; scaleY = s }`（注意 `animateFloatAsState` 的 `State` 在 `graphicsLayer` lambda 内读取以只触发 layer 重绘不重组）。
   - `enabled = false` 时直接不挂缩放 `pointerInput` 并保持 `1f`；在 `motionReduced` 页面把 `enabled` 传 `false` 或由内部读取 `LocalLiquidColors` 对应 reduce 状态关闭动画。
 - 挂载位置与倍率：
   - 小件/非透镜胶囊按钮/chip（如比赛页非选中筛选 chip、筛选页 chip 等——若这些已是 `solidGlassButton`/`tintedGlassButton`，直接把 `pressScaleFeedback` 放在按钮 modifier 最外层）：**`0.90f`**。
-  - 大卡片：`CompactFeedCard`、`MatchHorizontalCard` 根容器最外层（**在 `glassCard` 与 `padding` 之前**，保证卡片底色与描边跟着一起缩放，而不是只缩文字）挂 **`0.97f`**（项目大卡片适配值；Huzai 大卡片原本用 ripple 而非 0.90 缩放）。
+  - 大卡片：`CompactFeedCard`、`MatchHorizontalCard` 根容器最外层（**在 `glassCard` 与 `padding` 之前**，保证卡片底色与描边跟着一起缩放）挂 **`0.98f`**（2026-12-25 起由 0.97 调整为 0.98，配合无过冲弹簧）。
   - **禁止挂载的位置**：底栏 `GlassBottomBar`、频道条 `GlassChannelBar`、分段控件 `LargeSegmentedControl` 的内部槽位/Row（它们走 `liquidLensDrag` 透镜手势，叠 pointerInput 会干扰透镜拖动）；底栏透镜自身放大由 `DampedDragAnimation`/`liquidLens` 已有弹簧负责。
 
 ## 3. 弹簧与阻尼参数总表（Huzai 实测出处）
+
+> 注：本表为 **Huzai 源码实测原值**存档；其中「二级页盖入/盖出 280ms 下层静止」「预测返回 120ms」「主 Tab 切页 280ms 连滚」在本项目中已不作为采纳定稿（项目采纳值见上文 1.1/1.2 的 iOS 27 对称视差与跨槽瞬达+桥接定稿）。
 
 ### 普通 `tween` 参数
 | 场景 | Huzai 数值 | 出处 |

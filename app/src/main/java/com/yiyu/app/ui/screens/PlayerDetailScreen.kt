@@ -200,10 +200,6 @@ fun PlayerDetailScreen(
                 item(key = "pd_recent", contentType = "recent") {
                     PlayerRecentCard(games = d.recentGames, motionReduced = motionReduced)
                 }
-
-                item(key = "pd_recent_note", contentType = "note") {
-                    SectionFooter("数据来自 ESPN 常规赛统计与逐场记录；中文名来自虎扑公开资料。")
-                }
             }
         }
     }
@@ -224,7 +220,6 @@ private fun PlayerAveragesCard(av: NbaPlayerSeasonAverages, onRetry: () -> Unit,
             val rightText = listOf(
                 av.seasonLabel.takeIf { it.isNotBlank() },
                 "出场 ${av.stats["gamesPlayed"] ?: "—"} 场",
-                "ESPN",
             ).filterNotNull().joinToString(" · ")
             BasicText(
                 rightText,
@@ -301,14 +296,11 @@ private fun PlayerRecentCard(games: List<NbaPlayerGameLogItem>, motionReduced: B
         Column(
             modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(14.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BasicText("近 10 场表现", style = detailTextStyle(colors.text1, 15, FontWeight.Bold), maxLines = 1)
-                BasicText("ESPN", style = detailTextStyle(colors.text3, 11), maxLines = 1)
-            }
+            BasicText(
+                "近 10 场表现",
+                style = detailTextStyle(colors.text1, 15, FontWeight.Bold),
+                maxLines = 1,
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),

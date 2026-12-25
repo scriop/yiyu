@@ -59,6 +59,18 @@ object MatchFilterLogic {
         return out
     }
 
+    fun dateWindowStartAfterSwipe(
+        currentStart: Int,
+        daysCount: Int,
+        forward: Boolean,
+        step: Int = 3,
+        windowSize: Int = 7,
+    ): Int {
+        val maxStart = (daysCount - windowSize).coerceAtLeast(0)
+        val delta = if (forward) step else -step
+        return (currentStart + delta).coerceIn(0, maxStart)
+    }
+
     fun dateStripAround(
         centerDayStr: String,
         radiusDays: Int = 14,

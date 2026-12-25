@@ -30,8 +30,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -50,8 +52,12 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawPlainBackdrop
 import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.isRenderEffectSupported
 import com.kyant.shapes.Capsule
 import com.yiyu.app.ui.components.AppIcon
@@ -146,12 +152,15 @@ fun GlassCapsuleIconGroup(
     }
 }
 
+val LocalTopBarBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+
 @Composable
 fun TopSoftScrim(
     solidBelowStatusBar: Dp,
     fadeBelowStatusBar: Dp,
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = null,
+    recordTo: LayerBackdrop? = null,
 ) {
     val bg = LiquidTheme.colors.bgBase
     val density = LocalDensity.current
@@ -161,9 +170,17 @@ fun TopSoftScrim(
     val stop = (solidPx / fadePx).coerceIn(0f, 0.999f)
     val midStop = (stop + (1f - stop) * 0.45f).coerceIn(stop, 0.999f)
     val totalDp = with(density) { fadePx.toDp() }
+    val blurEnabled = backdrop != null && isRenderEffectSupported()
+    val blurPx = with(density) { 12.dp.toPx() }
 
-    Box(modifier = modifier.fillMaxWidth().height(totalDp)) {
-        if (backdrop != null && isRenderEffectSupported()) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(totalDp)
+            .then(if (recordTo != null && blurEnabled) Modifier.layerBackdrop(recordTo) else Modifier),
+    ) {
+        val sourceBackdrop = backdrop
+        if (blurEnabled && sourceBackdrop != null) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -183,9 +200,12 @@ fun TopSoftScrim(
                         )
                     }
                     .drawPlainBackdrop(
-                        backdrop = backdrop,
+                        backdrop = sourceBackdrop,
                         shape = { RectangleShape },
-                        effects = { blur(18.dp.toPx()) },
+                        effects = {
+                            vibrancy()
+                            blur(blurPx)
+                        },
                     ),
             )
         }
@@ -195,11 +215,11 @@ fun TopSoftScrim(
                 .height(totalDp)
                 .background(
                     brush = Brush.verticalGradient(
-                        colorStops = if (backdrop != null && isRenderEffectSupported()) {
+                        colorStops = if (blurEnabled) {
                             arrayOf(
-                                0f to bg.copy(alpha = 0.94f),
-                                stop to bg.copy(alpha = 0.90f),
-                                midStop to bg.copy(alpha = 0.45f),
+                                0f to bg.copy(alpha = 0.80f),
+                                stop to bg.copy(alpha = 0.55f),
+                                midStop to bg.copy(alpha = 0.22f),
                                 1f to bg.copy(alpha = 0f),
                             )
                         } else {
@@ -212,6 +232,31 @@ fun TopSoftScrim(
                     ),
                 ),
         )
+    }
+}
+
+@Composable
+fun UnifiedTopChrome(
+    backdrop: Backdrop?,
+    solidBelowStatusBar: Dp = 56.dp,
+    fadeBelowStatusBar: Dp = 76.dp,
+    modifier: Modifier = Modifier,
+    content: @Composable (topBarBackdrop: LayerBackdrop?) -> Unit,
+) {
+    val topBarBackdrop = rememberLayerBackdrop()
+    val blurSupported = backdrop != null && isRenderEffectSupported()
+    Box(modifier = modifier.fillMaxWidth()) {
+        TopSoftScrim(
+            solidBelowStatusBar = solidBelowStatusBar,
+            fadeBelowStatusBar = fadeBelowStatusBar,
+            backdrop = backdrop,
+            recordTo = if (blurSupported) topBarBackdrop else null,
+        )
+        CompositionLocalProvider(
+            LocalTopBarBackdrop provides (if (blurSupported) topBarBackdrop else null),
+        ) {
+            content(if (blurSupported) topBarBackdrop else null)
+        }
     }
 }
 
@@ -261,7 +306,7 @@ fun GlassChannelBar(
     onSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = LocalChromeBackdrop.current ?: LocalContentBackdrop.current,
-    reduceMotion: Boolean = false,
+    reduceMotion: Boolean = LocalMotionReduced.current,
 ) {
     val colors = LiquidTheme.colors
     val density = LocalDensity.current

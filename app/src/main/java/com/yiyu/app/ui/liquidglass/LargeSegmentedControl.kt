@@ -42,7 +42,7 @@ fun LargeSegmentedControl(
     onSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = LocalContentBackdrop.current,
-    reduceMotion: Boolean = false,
+    reduceMotion: Boolean = LocalMotionReduced.current,
 ) {
     val colors = LiquidTheme.colors
     val density = LocalDensity.current

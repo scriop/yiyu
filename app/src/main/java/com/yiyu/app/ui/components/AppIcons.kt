@@ -57,6 +57,7 @@ object AppIcons {
     val Sparkles = "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8Z"
     val Data = "M4 20h16 M7.5 16.5v-5m4.5 5V7m4.5 9.5V4"
     val Filter = "M4 6.5h16M6.8 12h10.4M9.6 17.5h4.8"
+    val Calendar = "M7 3.5v3M17 3.5v3M4 8.5h16M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"
 }
 
 @Composable

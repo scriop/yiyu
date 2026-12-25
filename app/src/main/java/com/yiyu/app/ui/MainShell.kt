@@ -43,8 +43,11 @@ import com.yiyu.app.ui.liquidglass.GlassBottomBar
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.MainTabHeaderBar
 import com.yiyu.app.ui.liquidglass.TopBarIconButton
+import com.yiyu.app.ui.liquidglass.UnifiedTopChrome
+import com.yiyu.app.ui.liquidglass.currentVisualPos
 import com.yiyu.app.ui.liquidglass.liquidBottomBarBottomPadding
-import com.yiyu.app.ui.liquidglass.TopSoftScrim
+import com.yiyu.app.ui.liquidglass.rememberLiquidLensBarState
+import com.yiyu.app.ui.liquidglass.shouldAnimatePagerAdjacent
 import com.yiyu.app.ui.navigation.MatchDetailRoute
 import com.yiyu.app.ui.screens.HomeContent
 import com.yiyu.app.ui.screens.HomeTopChrome
@@ -96,17 +99,6 @@ fun MainShell(
     val homeUi by homeVm.ui.collectAsStateWithLifecycle()
     val matchUi by matchVm.ui.collectAsStateWithLifecycle()
 
-    fun handleTabClick(index: Int) {
-        if (index == pagerState.settledPage && !pagerState.isScrollInProgress) {
-            if (index == 0) homeVm.selectChannel(homeUi.selectedIndex)
-            return
-        }
-        scope.launch {
-            if (settings.motionReduced) pagerState.scrollToPage(index)
-            else pagerState.animateScrollToPage(index, animationSpec = tween<Float>(durationMillis = 280, easing = FastOutSlowInEasing))
-        }
-    }
-
     val tabs = remember {
         listOf(
             BottomTabSpec("首页", AppIcons.Home),
@@ -115,6 +107,51 @@ fun MainShell(
             BottomTabSpec("专区", AppIcons.Zone),
             BottomTabSpec("我的", AppIcons.Person),
         )
+    }
+    val pagerPosition: () -> Float = remember(pagerState) { { pagerState.currentPage + pagerState.currentPageOffsetFraction } }
+    val bottomLensState = rememberLiquidLensBarState(
+        selectedIndex = pagerState.currentPage,
+        count = tabs.size,
+        reduceMotion = settings.motionReduced,
+        position = pagerPosition,
+    )
+
+    fun handleTabClick(index: Int) {
+        if (index == pagerState.settledPage && !pagerState.isScrollInProgress) {
+            if (index == 0) homeVm.selectChannel(homeUi.selectedIndex)
+            return
+        }
+        when {
+            settings.motionReduced -> {
+                bottomLensState.cancelBridge()
+                scope.launch { pagerState.scrollToPage(index) }
+            }
+            bottomLensState.bridgeSpec != null -> {
+                bottomLensState.requestBridge(
+                    from = bottomLensState.currentVisualPos(pagerPosition),
+                    to = index.toFloat(),
+                )
+                scope.launch {
+                    if (shouldAnimatePagerAdjacent(pagerState.currentPage, index)) {
+                        pagerState.animateScrollToPage(index, animationSpec = tween<Float>(260, easing = FastOutSlowInEasing))
+                    } else {
+                        pagerState.scrollToPage(index)
+                    }
+                }
+            }
+            shouldAnimatePagerAdjacent(pagerState.currentPage, index) -> {
+                scope.launch {
+                    pagerState.animateScrollToPage(index, animationSpec = tween<Float>(260, easing = FastOutSlowInEasing))
+                }
+            }
+            else -> {
+                bottomLensState.requestBridge(
+                    from = bottomLensState.currentVisualPos(pagerPosition),
+                    to = index.toFloat(),
+                )
+                scope.launch { pagerState.scrollToPage(index) }
+            }
+        }
     }
 
     Box(
@@ -191,42 +228,39 @@ fun MainShell(
             modifier = Modifier.align(Alignment.TopCenter),
         ) { page ->
             when (page) {
-                0 -> {
-                    TopSoftScrim(
-                        solidBelowStatusBar = 104.dp,
-                        fadeBelowStatusBar = 120.dp,
-                        backdrop = chromeBackdrop,
-                    )
+                0 -> UnifiedTopChrome(
+                    backdrop = chromeBackdrop,
+                    solidBelowStatusBar = 104.dp,
+                    fadeBelowStatusBar = 120.dp,
+                ) { topBarBackdrop ->
                     HomeTopChrome(
                         selectedIndex = homeUi.selectedIndex,
                         onChannelSelected = { homeVm.selectChannel(it) },
                         onOpenSearch = onOpenSearch,
-                        chromeBackdrop = chromeBackdrop,
+                        chromeBackdrop = topBarBackdrop,
                         reduceMotion = settings.motionReduced,
                     )
                 }
-                1 -> {
-                    TopSoftScrim(
-                        solidBelowStatusBar = 104.dp,
-                        fadeBelowStatusBar = 120.dp,
-                        backdrop = chromeBackdrop,
-                    )
+                1 -> UnifiedTopChrome(
+                    backdrop = chromeBackdrop,
+                    solidBelowStatusBar = 104.dp,
+                    fadeBelowStatusBar = 120.dp,
+                ) { topBarBackdrop ->
                     MatchTopChrome(
                         onOpenFilter = onOpenMatchFilter,
                         onOpenData = { handleTabClick(2) },
-                        chromeBackdrop = chromeBackdrop,
+                        chromeBackdrop = topBarBackdrop,
                         filterActive = matchUi.filterTeamKeys.isNotEmpty(),
                         selectedDay = matchUi.selectedDay,
                         onSelectDay = { matchVm.selectDay(it) },
                         motionReduced = settings.motionReduced,
                     )
                 }
-                2 -> {
-                    TopSoftScrim(
-                        solidBelowStatusBar = 56.dp,
-                        fadeBelowStatusBar = 76.dp,
-                        backdrop = chromeBackdrop,
-                    )
+                2 -> UnifiedTopChrome(
+                    backdrop = chromeBackdrop,
+                    solidBelowStatusBar = 56.dp,
+                    fadeBelowStatusBar = 76.dp,
+                ) { topBarBackdrop ->
                     MainTabHeaderBar(
                         title = "数据",
                         modifier = Modifier.padding(bottom = 10.dp),
@@ -235,25 +269,23 @@ fun MainShell(
                                 iconPath = AppIcons.Refresh,
                                 contentDescription = "刷新数据",
                                 onClick = { dataVm.refresh() },
-                                backdrop = chromeBackdrop,
+                                backdrop = topBarBackdrop,
                             )
                         },
                     )
                 }
-                3 -> {
-                    TopSoftScrim(
-                        solidBelowStatusBar = 56.dp,
-                        fadeBelowStatusBar = 76.dp,
-                        backdrop = chromeBackdrop,
-                    )
+                3 -> UnifiedTopChrome(
+                    backdrop = chromeBackdrop,
+                    solidBelowStatusBar = 56.dp,
+                    fadeBelowStatusBar = 76.dp,
+                ) {
                     ZoneTopChrome()
                 }
-                4 -> {
-                    TopSoftScrim(
-                        solidBelowStatusBar = 56.dp,
-                        fadeBelowStatusBar = 76.dp,
-                        backdrop = chromeBackdrop,
-                    )
+                4 -> UnifiedTopChrome(
+                    backdrop = chromeBackdrop,
+                    solidBelowStatusBar = 56.dp,
+                    fadeBelowStatusBar = 76.dp,
+                ) {
                     MeTopChrome()
                 }
             }
@@ -271,7 +303,8 @@ fun MainShell(
                 tabs = tabs,
                 backdrop = chromeBackdrop,
                 reduceMotion = settings.motionReduced,
-                position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
+                position = pagerPosition,
+                lensState = bottomLensState,
             )
         }
     }

@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -28,19 +29,25 @@ import kotlin.math.roundToInt
 
 private val lensSpring = spring<Float>(dampingRatio = 0.84f, stiffness = 420f, visibilityThreshold = 0.001f)
 private val lensPressSpring = spring<Float>(dampingRatio = 0.80f, stiffness = 420f, visibilityThreshold = 0.001f)
+private val lensBridgeSpring = spring<Float>(dampingRatio = 0.85f, stiffness = 420f, visibilityThreshold = 0.001f)
 
 internal data class LensSettle(val from: Float, val to: Float, val seq: Int)
+internal data class LensBridge(val from: Float, val to: Float, val seq: Int)
 
 @Stable
 class LiquidLensBarState internal constructor(initial: Float) {
     internal val settleAnim = Animatable(initial)
     internal val idleAnim = Animatable(initial)
     internal val pressAnim = Animatable(0f)
+    internal val bridgeAnim = Animatable(initial)
     internal var reduceMotion: Boolean = false
     internal var readySettleSeq by mutableIntStateOf(-1)
+    internal var readyBridgeSeq by mutableIntStateOf(-1)
+    private var bridgeSeqCounter = 0
     var dragPos by mutableStateOf<Float?>(null)
         internal set
     internal var settleSpec by mutableStateOf<LensSettle?>(null)
+    internal var bridgeSpec by mutableStateOf<LensBridge?>(null)
     var barPressed by mutableStateOf(false)
         internal set
     var dragVelocity by mutableFloatStateOf(0f)
@@ -49,6 +56,18 @@ class LiquidLensBarState internal constructor(initial: Float) {
         internal set
 
     val pressProgress: Float get() = if (reduceMotion) 0f else pressAnim.value
+
+    fun requestBridge(from: Float, to: Float) {
+        bridgeSeqCounter++
+        Snapshot.withMutableSnapshot {
+            settleSpec = null
+            bridgeSpec = LensBridge(from = from, to = to, seq = bridgeSeqCounter)
+        }
+    }
+
+    fun cancelBridge() {
+        if (bridgeSpec != null) bridgeSpec = null
+    }
 }
 
 @Composable
@@ -63,6 +82,7 @@ fun rememberLiquidLensBarState(
     val hasPosition = position != null
     val maxIdx = (count - 1).coerceAtLeast(0)
     val settle = state.settleSpec
+    val bridge = state.bridgeSpec
     val isDragging = state.dragPos != null
 
     LaunchedEffect(state, state.barPressed, reduceMotion) {
@@ -77,6 +97,10 @@ fun rememberLiquidLensBarState(
         if (!isDragging) {
             val targetIdx = selectedIndex.coerceIn(0, maxIdx)
             state.localIndex = targetIdx
+            val b = state.bridgeSpec
+            if (b != null && b.to.roundToInt().coerceIn(0, maxIdx) != targetIdx) {
+                state.bridgeSpec = null
+            }
             if (!hasPosition) {
                 val target = targetIdx.toFloat()
                 if (reduceMotion) state.idleAnim.snapTo(target)
@@ -94,14 +118,28 @@ fun rememberLiquidLensBarState(
         else state.settleAnim.animateTo(spec.to, lensSpring)
         if (state.settleSpec == spec) state.settleSpec = null
     }
+
+    LaunchedEffect(state, bridge, reduceMotion) {
+        val b = bridge ?: return@LaunchedEffect
+        if (reduceMotion) {
+            if (state.bridgeSpec == b) state.bridgeSpec = null
+            return@LaunchedEffect
+        }
+        state.bridgeAnim.snapTo(b.from)
+        state.readyBridgeSeq = b.seq
+        state.bridgeAnim.animateTo(b.to, lensBridgeSpring)
+        if (state.bridgeSpec == b) state.bridgeSpec = null
+    }
     return state
 }
 
 fun LiquidLensBarState.currentVisualPos(position: (() -> Float)?): Float {
     val d = dragPos
     if (d != null) return d
-    val spec = settleSpec
-    if (spec != null) return if (readySettleSeq == spec.seq) settleAnim.value else spec.from
+    val b = bridgeSpec
+    if (b != null) return if (readyBridgeSeq == b.seq) bridgeAnim.value else b.from
+    val s = settleSpec
+    if (s != null) return if (readySettleSeq == s.seq) settleAnim.value else s.from
     return position?.invoke() ?: idleAnim.value
 }
 
@@ -132,6 +170,7 @@ fun Modifier.liquidLensDrag(
             decayJob?.cancel()
             settleJobHolder[0]?.cancel()
             state.dragVelocity = 0f
+            state.barPressed = true
 
             fun posFromX(x: Float): Float = ((x - padInsetPx) / itemWidthPx - 0.5f).coerceIn(0f, maxIdx)
 
@@ -143,52 +182,73 @@ fun Modifier.liquidLensDrag(
             var lastY = downY
             var moved = false
             var cancelled = false
-            while (true) {
-                val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull { it.id == down.id } ?: continue
-                lastX = change.position.x
-                lastY = change.position.y
-                val isUp = change.changedToUpIgnoreConsumed() || (event.type == PointerEventType.Release && !change.pressed)
-                if (!change.pressed && !isUp) {
-                    cancelled = true
-                    break
-                }
-                if (isUp) break
-                if (!moved) {
-                    val dx = lastX - downX
-                    val dy = lastY - downY
-                    if (abs(dx) > viewConfiguration.touchSlop || abs(dy) > viewConfiguration.touchSlop) {
-                        if (abs(dy) >= abs(dx)) {
-                            cancelled = true
-                            break
+            try {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: run {
+                        cancelled = true
+                        state.barPressed = false
+                        break
+                    }
+                    lastX = change.position.x
+                    lastY = change.position.y
+                    val isUp = change.changedToUpIgnoreConsumed() || (event.type == PointerEventType.Release && !change.pressed)
+                    if (!change.pressed && !isUp) {
+                        cancelled = true
+                        state.barPressed = false
+                        break
+                    }
+                    if (isUp) break
+                    if (!moved) {
+                        val dx = lastX - downX
+                        val dy = lastY - downY
+                        if (abs(dx) > viewConfiguration.touchSlop || abs(dy) > viewConfiguration.touchSlop) {
+                            if (abs(dy) >= abs(dx)) {
+                                cancelled = true
+                                state.barPressed = false
+                                break
+                            }
+                            moved = true
+                            val curVis = state.currentVisualPos(posProvider).coerceIn(0f, maxIdx)
+                            Snapshot.withMutableSnapshot {
+                                state.settleSpec = null
+                                state.bridgeSpec = null
+                                state.barPressed = true
+                                state.dragPos = curVis
+                            }
                         }
-                        moved = true
-                        val curVis = state.currentVisualPos(posProvider).coerceIn(0f, maxIdx)
+                    }
+                    if (moved) {
+                        change.consume()
+                        val nextPos = posFromX(lastX)
+                        val prevPos = state.dragPos ?: nextPos
                         Snapshot.withMutableSnapshot {
-                            state.settleSpec = null
-                            state.barPressed = true
-                            state.dragPos = curVis
+                            state.dragVelocity = (state.dragVelocity * 0.45f + (nextPos - prevPos) * 1.2f).coerceIn(-0.8f, 0.8f)
+                            state.dragPos = nextPos
+                            state.localIndex = nextPos.roundToInt().coerceIn(0, count - 1)
+                        }
+                        decayJob?.cancel()
+                        decayJob = decayScope.launch {
+                            delay(50)
+                            state.dragVelocity = 0f
                         }
                     }
                 }
-                if (moved) {
-                    change.consume()
-                    val nextPos = posFromX(lastX)
-                    val prevPos = state.dragPos ?: nextPos
-                    Snapshot.withMutableSnapshot {
-                        state.dragVelocity = (state.dragVelocity * 0.45f + (nextPos - prevPos) * 1.2f).coerceIn(-0.8f, 0.8f)
-                        state.dragPos = nextPos
-                        state.localIndex = nextPos.roundToInt().coerceIn(0, count - 1)
-                    }
-                    decayJob?.cancel()
-                    decayJob = decayScope.launch {
-                        delay(50)
-                        state.dragVelocity = 0f
-                    }
+            } catch (ce: CancellationException) {
+                decayJob?.cancel()
+                Snapshot.withMutableSnapshot {
+                    state.barPressed = false
+                    state.dragVelocity = 0f
+                    state.dragPos = null
+                    state.settleSpec = null
                 }
+                throw ce
+            } finally {
+                decayJob?.cancel()
             }
 
             decayJob?.cancel()
+            state.barPressed = false
             val curVis = (state.dragPos ?: state.currentVisualPos(posProvider)).coerceIn(0f, maxIdx)
             val liftPos = if (moved) posFromX(lastX).coerceIn(0f, maxIdx) else curVis
             val target = when {
@@ -206,6 +266,7 @@ fun Modifier.liquidLensDrag(
                     state.barPressed = false
                     state.dragPos = null
                     if (moved && !cancelled) {
+                        state.bridgeSpec = null
                         state.settleSpec = LensSettle(from = curVis, to = targetF, seq = mySeq)
                     } else {
                         state.settleSpec = null

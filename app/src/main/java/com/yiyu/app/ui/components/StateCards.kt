@@ -47,7 +47,7 @@ fun AccentTextButton(
                 onClick = onClick,
             )
             .padding(horizontal = 20.dp)
-            .height(40.dp),
+            .heightIn(min = 44.dp),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(

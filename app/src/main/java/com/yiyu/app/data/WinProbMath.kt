@@ -21,6 +21,21 @@ object WinProbMath {
 
     fun defaultReplayIndex(points: List<WinProbPoint>): Int = points.lastIndex
 
+    val REPLAY_JUMP_TARGETS: List<Pair<String, Double>> = listOf(
+        "Q1" to 0.0,
+        "Q2" to 12.0,
+        "Q3" to 24.0,
+        "Q4 决胜时刻" to 43.0,
+    )
+
+    fun activeReplayJumpLabel(minute: Double): String? = when {
+        minute < 12.0 -> "Q1"
+        minute < 24.0 -> "Q2"
+        minute < 36.0 -> "Q3"
+        minute >= 43.0 && minute < 47.99 -> "Q4 决胜时刻"
+        else -> null
+    }
+
     fun periodLabel(point: WinProbPoint): String {
         if (point.minute >= 47.999 && point.clock in listOf("0", "0.0", "0:00")) return "比赛结束"
         val c = formatClockDisplay(point.clock)

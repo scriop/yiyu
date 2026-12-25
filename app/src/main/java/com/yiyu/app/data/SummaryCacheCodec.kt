@@ -57,6 +57,55 @@ object SummaryCacheCodec {
             ts.put(JSONArray().put(t.key).put(t.label).put(t.homeText).put(t.awayText).put(t.homeVal).put(t.awayVal))
         }
         root.put("teamStats", ts)
+
+        val injArr = JSONArray()
+        for (t in s.injuries) {
+            val list = JSONArray()
+            for (it in t.items) {
+                list.put(
+                    JSONObject()
+                        .put("n", it.athleteName)
+                        .put("s", it.statusCn)
+                        .put("d", it.detailText)
+                        .put("r", it.returnDateLabel)
+                        .put("aid", it.athleteId)
+                        .put("pos", it.positionAbbr)
+                        .put("hs", it.headshotUrl ?: JSONObject.NULL)
+                )
+            }
+            injArr.put(JSONObject().put("id", t.teamEspnId).put("ha", t.isHome).put("list", list))
+        }
+        root.put("injuries", injArr)
+        root.put("seasonSeriesSummary", s.seasonSeriesSummary)
+        val ssArr = JSONArray()
+        for (g in s.seasonSeriesItems) {
+            ssArr.put(
+                JSONObject()
+                    .put("d", g.dateMs)
+                    .put("dl", g.dateLabel)
+                    .put("hid", g.homeTeamId)
+                    .put("aid", g.awayTeamId)
+                    .put("hs", g.homeScore)
+                    .put("as", g.awayScore)
+                    .put("ha", g.homeAbbr)
+                    .put("aa", g.awayAbbr)
+            )
+        }
+        root.put("seasonSeriesItems", ssArr)
+        s.gameInfo?.let { g ->
+            root.put(
+                "gameInfo",
+                JSONObject()
+                    .put("venueName", g.venueName)
+                    .put("cityText", g.cityText)
+                    .put("attendance", g.attendance ?: JSONObject.NULL)
+                    .put("officialsText", g.officialsText)
+            )
+        }
+        root.put("homeLeaders", leadersJson(s.homeLeaders))
+        root.put("awayLeaders", leadersJson(s.awayLeaders))
+        root.put("homeTeamEspnId", s.homeTeamEspnId)
+        root.put("awayTeamEspnId", s.awayTeamEspnId)
         return root.toString()
     }
 
@@ -169,7 +218,70 @@ object SummaryCacheCodec {
             }
         }
 
-        if (pts.isEmpty() && modelPred == null && plays.isEmpty() && boxes.isEmpty()) return null
+        val injuries = ArrayList<TeamInjuries>()
+        val injArr = root.optJSONArray("injuries")
+        if (injArr != null) {
+            for (i in 0 until injArr.length()) {
+                val o = injArr.optJSONObject(i) ?: continue
+                val items = ArrayList<InjuryItem>()
+                val list = o.optJSONArray("list")
+                if (list != null) {
+                    for (j in 0 until list.length()) {
+                        val jo = list.optJSONObject(j) ?: continue
+                        items.add(
+                            InjuryItem(
+                                athleteName = jo.optString("n", ""),
+                                statusCn = jo.optString("s", ""),
+                                detailText = jo.optString("d", ""),
+                                returnDateLabel = jo.optString("r", ""),
+                                athleteId = jo.optString("aid", ""),
+                                positionAbbr = jo.optString("pos", ""),
+                                headshotUrl = if (jo.isNull("hs")) null else jo.optString("hs", "").ifBlank { null },
+                            )
+                        )
+                    }
+                }
+                injuries.add(TeamInjuries(teamEspnId = o.optString("id", ""), isHome = o.optBoolean("ha", false), items = items))
+            }
+        }
+        val seasonSeriesSummary = root.optString("seasonSeriesSummary", "")
+        val seasonSeriesItems = ArrayList<SeasonSeriesGame>()
+        val ssArr = root.optJSONArray("seasonSeriesItems")
+        if (ssArr != null) {
+            for (i in 0 until ssArr.length()) {
+                val o = ssArr.optJSONObject(i) ?: continue
+                seasonSeriesItems.add(
+                    SeasonSeriesGame(
+                        dateMs = o.optLong("d", 0L),
+                        dateLabel = o.optString("dl", ""),
+                        homeTeamId = o.optString("hid", ""),
+                        awayTeamId = o.optString("aid", ""),
+                        homeScore = o.optInt("hs", 0),
+                        awayScore = o.optInt("as", 0),
+                        homeAbbr = o.optString("ha", ""),
+                        awayAbbr = o.optString("aa", ""),
+                    )
+                )
+            }
+        }
+        val gameInfo = root.optJSONObject("gameInfo")?.let { o ->
+            GameInfoExtra(
+                venueName = o.optString("venueName", ""),
+                cityText = o.optString("cityText", ""),
+                attendance = if (!o.has("attendance") || o.isNull("attendance")) null else o.optLong("attendance").takeIf { it > 0L },
+                officialsText = o.optString("officialsText", ""),
+            )
+        }
+        val homeLeaders = leadersFromJson(root.optJSONObject("homeLeaders"))
+        val awayLeaders = leadersFromJson(root.optJSONObject("awayLeaders"))
+
+        if (
+            pts.isEmpty() && modelPred == null && plays.isEmpty() && boxes.isEmpty() &&
+            injuries.isEmpty() && seasonSeriesSummary.isBlank() && seasonSeriesItems.isEmpty() &&
+            gameInfo == null && homeLeaders == null && awayLeaders == null
+        ) {
+            return null
+        }
         val fhs = if (root.isNull("fhs")) null else root.optInt("fhs")
         val fas = if (root.isNull("fas")) null else root.optInt("fas")
         WinProbSummary(
@@ -183,8 +295,73 @@ object SummaryCacheCodec {
             awayLinescores = als,
             playerBoxes = boxes,
             teamStats = teamStats,
+            injuries = injuries,
+            seasonSeriesSummary = seasonSeriesSummary,
+            seasonSeriesItems = seasonSeriesItems,
+            gameInfo = gameInfo,
+            homeLeaders = homeLeaders,
+            awayLeaders = awayLeaders,
+            homeTeamEspnId = root.optString("homeTeamEspnId", ""),
+            awayTeamEspnId = root.optString("awayTeamEspnId", ""),
         )
     }.getOrNull()
+
+    private fun gameItemJson(it: GameLeaderItem?): Any {
+        if (it == null) return JSONObject.NULL
+        return JSONObject()
+            .put("id", it.athleteId)
+            .put("en", it.nameEn)
+            .put("cn", it.nameCn)
+            .put("j", it.jersey)
+            .put("hs", it.headshotUrl ?: JSONObject.NULL)
+            .put("v", it.valueText)
+            .put("sub", it.subStatsText)
+    }
+
+    private fun gameItemFromJson(raw: Any?): GameLeaderItem? {
+        if (raw == null || raw == JSONObject.NULL) return null
+        if (raw is String) {
+            val idx = raw.lastIndexOf(' ')
+            if (idx <= 0 || idx >= raw.length - 1) return null
+            val name = raw.substring(0, idx)
+            return GameLeaderItem(nameEn = name, nameCn = name, valueText = raw.substring(idx + 1))
+        }
+        val o = raw as? JSONObject ?: return null
+        val en = o.optString("en", "")
+        val valueText = o.optString("v", "")
+        if (en.isBlank() || valueText.isBlank()) return null
+        return GameLeaderItem(
+            athleteId = o.optString("id", ""),
+            nameEn = en,
+            nameCn = o.optString("cn", "").ifBlank { en },
+            jersey = o.optString("j", ""),
+            headshotUrl = if (o.isNull("hs")) null else o.optString("hs", "").ifBlank { null },
+            valueText = valueText,
+            subStatsText = o.optString("sub", ""),
+        )
+    }
+
+    private fun leadersJson(t: TeamLeaders?): JSONObject? {
+        if (t == null) return null
+        return JSONObject()
+            .put("id", t.teamEspnId)
+            .put("ha", t.isHome)
+            .put("p", gameItemJson(t.points))
+            .put("r", gameItemJson(t.rebounds))
+            .put("a", gameItemJson(t.assists))
+    }
+
+    private fun leadersFromJson(o: JSONObject?): TeamLeaders? {
+        if (o == null) return null
+        val tl = TeamLeaders(
+            teamEspnId = o.optString("id", ""),
+            isHome = o.optBoolean("ha", false),
+            points = gameItemFromJson(o.opt("p")),
+            rebounds = gameItemFromJson(o.opt("r")),
+            assists = gameItemFromJson(o.opt("a")),
+        )
+        return if (tl.isEmpty) null else tl
+    }
 
     private fun strList(arr: JSONArray?): List<String> {
         if (arr == null) return emptyList()

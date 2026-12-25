@@ -1,5 +1,15 @@
 package com.yiyu.app.data.parser
 
+import com.yiyu.app.data.GameInfoExtra
+import com.yiyu.app.data.GameLeaderItem
+import com.yiyu.app.data.InjuryItem
+import com.yiyu.app.data.SeasonLeaderItem
+import com.yiyu.app.data.SeasonSeriesGame
+import com.yiyu.app.data.TeamInjuries
+import com.yiyu.app.data.TeamLeaders
+import com.yiyu.app.data.TeamRecentGame
+import com.yiyu.app.data.TeamSeasonLeaders
+import com.yiyu.app.data.TeamSeasonProfileStats
 import com.yiyu.app.data.TeamStatItem
 import com.yiyu.app.data.NbaPlayerProfile
 import com.yiyu.app.data.NbaPlayerSeasonAverages
@@ -193,6 +203,11 @@ object EspnParser {
                 var points: Int? = null
                 var goalDiff: Int? = null
                 var streak: String? = null
+                var lastTenRecord: String? = null
+                var homeRecord: String? = null
+                var awayRecord: String? = null
+                var avgPointsForText: String? = null
+                var avgPointsAgainstText: String? = null
                 for (s in 0 until stats.length()) {
                     val st = stats.objAt(s) ?: continue
                     when (st.optText("name")) {
@@ -216,6 +231,11 @@ object EspnParser {
                             }
                         }
                         "streak" -> streak = st.optTextOrNull("displayValue")
+                        "Last Ten Games" -> lastTenRecord = st.optTextOrNull("displayValue")?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+                        "Home" -> homeRecord = st.optTextOrNull("displayValue")?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+                        "Road" -> awayRecord = st.optTextOrNull("displayValue")?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+                        "avgPointsFor" -> avgPointsForText = st.optTextOrNull("displayValue")?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+                        "avgPointsAgainst" -> avgPointsAgainstText = st.optTextOrNull("displayValue")?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
                     }
                 }
                 val finalRank = seed ?: rank ?: (j + 1)
@@ -234,8 +254,9 @@ object EspnParser {
                     t.optTextOrNull("name"),
                 )
                 val cn = teamKey?.let { TeamDirectory.cnNameForKey(it) }
-                    ?: TeamDirectory.cnNameForEnglish(enShort)
-                    ?: TeamDirectory.cnNameForEnglish(enFull)
+                    ?: TeamDirectory.cnNameForEnglish(enShort, leaguePath)
+                    ?: TeamDirectory.cnNameForEnglish(enFull, leaguePath)
+                    ?: (if (!isBasketball) TeamDirectory.soccerClubCnName(enFull) else null)
                     ?: enShort.ifBlank { enFull }
                 val teamId = t.optText("id")
                 val tAbbr = t.optText("abbreviation")
@@ -264,6 +285,11 @@ object EspnParser {
                         points = points,
                         goalDiff = goalDiff,
                         streak = streak,
+                        lastTenRecord = lastTenRecord,
+                        homeRecord = homeRecord,
+                        awayRecord = awayRecord,
+                        avgPointsForText = avgPointsForText,
+                        avgPointsAgainstText = avgPointsAgainstText,
                     )
                 )
             }
@@ -339,13 +365,13 @@ object EspnParser {
             val at = item.optObj("athlete") ?: continue
             val team0 = at.optArr("teams")?.objAt(0)
             val teamDisplay = team0?.optTextOrNull("displayName")
-            val teamKey = TeamDirectory.keyFor(teamDisplay)
-                ?: TeamDirectory.keyFor(at.optTextOrNull("teamName"))
+            val teamKey = TeamDirectory.keyForInLeague("basketball/nba", teamDisplay)
+                ?: TeamDirectory.keyForInLeague("basketball/nba", at.optTextOrNull("teamName"))
             val teamAbbr = at.optTextOrNull("teamShortName")
                 ?: team0?.optTextOrNull("abbreviation")
                 ?: teamDisplay.orEmpty().take(3).uppercase(Locale.ROOT)
             val teamCn = teamKey?.let { TeamDirectory.cnNameForKey(it) }
-                ?: TeamDirectory.cnNameForEnglish(at.optTextOrNull("teamName"))
+                ?: TeamDirectory.cnNameForEnglish(at.optTextOrNull("teamName"), "basketball/nba")
                 ?: at.optTextOrNull("teamName")
                 ?: teamAbbr
             val logo = pickLogoHref(team0?.optArr("logos")) ?: pickLogoHref(at.optArr("teamLogos"))
@@ -378,6 +404,7 @@ object EspnParser {
                     teamLogoUrl = logo,
                     headshotUrl = at.optObj("headshot")?.optTextOrNull("href")?.let { HupuHtml.toHttps(it) },
                     stats = stats,
+                    teamEspnId = at.optTextOrNull("teamId") ?: team0?.optTextOrNull("id").orEmpty(),
                 )
             )
         }
@@ -469,7 +496,7 @@ object EspnParser {
                 t.optTextOrNull("name"),
             )
             val teamCn = teamKey?.let { TeamDirectory.cnNameForKey(it) }
-                ?: TeamDirectory.cnNameForEnglish(t.optTextOrNull("shortDisplayName"))
+                ?: TeamDirectory.cnNameForEnglish(t.optTextOrNull("shortDisplayName"), leaguePath)
                 ?: t.optTextOrNull("shortDisplayName")
                 ?: t.optText("displayName")
             val teamLogo = t.optTextOrNull("logo")?.let { HupuHtml.toHttps(it) } ?: pickLogoHref(t.optArr("logos"))
@@ -533,8 +560,8 @@ object EspnParser {
             short ?: t?.optTextOrNull("shortDisplayName"),
             t?.optTextOrNull("location"),
             t?.optTextOrNull("name"),
-        ) ?: TeamDirectory.keyFor(display) ?: TeamDirectory.keyFor(short)
-        val cn = TeamDirectory.cnNameForKey(key) ?: TeamDirectory.cnNameForEnglish(display) ?: TeamDirectory.cnNameForEnglish(short)
+        ) ?: TeamDirectory.keyForInLeague("basketball/nba", display) ?: TeamDirectory.keyForInLeague("basketball/nba", short)
+        val cn = TeamDirectory.cnNameForKey(key) ?: TeamDirectory.cnNameForEnglish(display, "basketball/nba") ?: TeamDirectory.cnNameForEnglish(short, "basketball/nba")
         return key to (cn ?: display ?: short.orEmpty())
     }
 
@@ -670,10 +697,10 @@ object EspnParser {
                 val oppDisplay = opp?.optTextOrNull("displayName")
                 val oppAbbr = opp?.optTextOrNull("abbreviation") ?: ""
                 val oppKey = TeamDirectory.teamKeyFromEspn("basketball/nba", oppDisplay, oppAbbr, null, oppAbbr)
-                    ?: TeamDirectory.keyFor(oppDisplay)
+                    ?: TeamDirectory.keyForInLeague("basketball/nba", oppDisplay)
                 val oppCn = TeamDirectory.cnNameForKey(oppKey)
-                    ?: TeamDirectory.cnNameForEnglish(oppDisplay)
-                    ?: TeamDirectory.cnNameForEnglish(oppAbbr)
+                    ?: TeamDirectory.cnNameForEnglish(oppDisplay, "basketball/nba")
+                    ?: TeamDirectory.cnNameForEnglish(oppAbbr, "basketball/nba")
                     ?: oppAbbr.ifBlank { oppDisplay.orEmpty() }
 
                 fun statByLabel(label: String): String? {
@@ -778,6 +805,53 @@ object EspnParser {
         return out
     }
 
+    fun parseTeamScheduleEvents(json: String, leaguePath: String = "basketball/nba"): List<EspnEvent> {
+        val root = runCatching { JSONObject(json) }.getOrNull() ?: return emptyList()
+        val events = root.optArr("events") ?: return emptyList()
+        val out = ArrayList<EspnEvent>()
+        for (i in 0 until events.length()) {
+            val ev = events.objAt(i) ?: continue
+            val comp = ev.optArr("competitions")?.objAt(0) ?: continue
+            val comps = comp.optArr("competitors")
+            val home = compBySide(comps, "home") ?: continue
+            val away = compBySide(comps, "away") ?: continue
+            val dateMs = parseIsoTimeMs(ev.optTextOrNull("date") ?: comp.optTextOrNull("date"))
+            if (dateMs <= 0L) continue
+            val statusObj = (ev.optObj("status") ?: comp.optObj("status"))?.optObj("type")
+            val statusName = statusObj?.optText("name").orEmpty()
+            val homeTeam = home.optObj("team")
+            val awayTeam = away.optObj("team")
+            out.add(
+                EspnEvent(
+                    eventId = ev.optText("id"),
+                    startTimeMs = dateMs,
+                    leaguePath = leaguePath,
+                    homeName = homeTeam?.optText("shortDisplayName")?.ifEmpty { null }
+                        ?: homeTeam?.optText("displayName").orEmpty(),
+                    awayName = awayTeam?.optText("shortDisplayName")?.ifEmpty { null }
+                        ?: awayTeam?.optText("displayName").orEmpty(),
+                    homeKey = teamKeyOf(leaguePath, home),
+                    awayKey = teamKeyOf(leaguePath, away),
+                    homeScore = scoreIntOf(home.opt("score")),
+                    awayScore = scoreIntOf(away.opt("score")),
+                    homeLinescores = linescoresOf(home),
+                    awayLinescores = linescoresOf(away),
+                    statusName = statusName,
+                    homeLogo = homeTeam?.optTextOrNull("logo")?.let { HupuHtml.toHttps(it) }
+                        ?: pickLogoHref(homeTeam?.optArr("logos"))?.let { HupuHtml.toHttps(it) },
+                    awayLogo = awayTeam?.optTextOrNull("logo")?.let { HupuHtml.toHttps(it) }
+                        ?: pickLogoHref(awayTeam?.optArr("logos"))?.let { HupuHtml.toHttps(it) },
+                    statusDetail = statusObj?.optText("shortDetail")?.ifBlank { statusObj.optText("description") }.orEmpty(),
+                    homeRecordSummary = overallRecordSummary(home),
+                    awayRecordSummary = overallRecordSummary(away),
+                    homeTeamId = homeTeam?.optTextOrNull("id") ?: home.optTextOrNull("id").orEmpty(),
+                    awayTeamId = awayTeam?.optTextOrNull("id") ?: away.optTextOrNull("id").orEmpty(),
+                )
+            )
+        }
+        return out.distinctBy { it.eventId }.sortedBy { it.startTimeMs }
+    }
+
     fun parseSummary(
         json: String,
         eventId: String,
@@ -792,6 +866,12 @@ object EspnParser {
         val comps = comp0?.optArr("competitors")
         val homeC = compBySide(comps, "home")
         val awayC = compBySide(comps, "away")
+        val homeTeamId = homeC?.optObj("team")?.optText("id").orEmpty()
+        val awayTeamId = awayC?.optObj("team")?.optText("id").orEmpty()
+        val injuries = if (isSoccer) emptyList() else parseInjuries(root, homeTeamId)
+        val (seasonSeriesSummary, seasonSeriesItems) = if (isSoccer) "" to emptyList() else parseSeasonSeries(root)
+        val gameInfo = parseGameInfoExtra(root)
+        val (homeLeaders, awayLeaders) = if (isSoccer) null to null else parseTeamLeaders(root, homeTeamId)
         val finalHomeScore = homeC?.opt("score")?.let { if (it == JSONObject.NULL) null else it.toString().toDoubleOrNull()?.toInt() }
         val finalAwayScore = awayC?.opt("score")?.let { if (it == JSONObject.NULL) null else it.toString().toDoubleOrNull()?.toInt() }
 
@@ -922,6 +1002,357 @@ object EspnParser {
             awayLinescores = linescoresOf(awayC),
             playerBoxes = if (isSoccer) emptyList() else parseBoxScorePlayers(root, leaguePath),
             teamStats = if (isSoccer) emptyList() else parseTeamStats(root),
+            injuries = injuries,
+            seasonSeriesSummary = seasonSeriesSummary,
+            seasonSeriesItems = seasonSeriesItems,
+            gameInfo = gameInfo,
+            homeLeaders = homeLeaders,
+            awayLeaders = awayLeaders,
+            homeTeamEspnId = homeTeamId,
+            awayTeamEspnId = awayTeamId,
+        )
+    }
+
+    private fun isValidIsoDateLabel(s: String): Boolean {
+        if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(s)) return false
+        return runCatching {
+            val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+                isLenient = false
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            val d = fmt.parse(s) ?: return false
+            fmt.format(d) == s
+        }.getOrDefault(false)
+    }
+
+    private fun parseInjuries(root: JSONObject, homeTeamId: String): List<TeamInjuries> = runCatching {
+        val arr = root.optArr("injuries") ?: return@runCatching emptyList()
+        val todayBj = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            .apply { timeZone = TimeZone.getTimeZone("Asia/Shanghai") }
+            .format(Date())
+        val out = ArrayList<TeamInjuries>()
+        for (i in 0 until arr.length()) {
+            val entry = arr.objAt(i) ?: continue
+            val teamId = entry.optObj("team")?.optText("id").orEmpty()
+            val list = entry.optArr("injuries") ?: continue
+            val items = ArrayList<InjuryItem>()
+            for (j in 0 until list.length()) {
+                val inj = list.objAt(j) ?: continue
+                val ath = inj.optObj("athlete")
+                val athleteName = ath?.optText("displayName").orEmpty()
+                if (athleteName.isBlank()) continue
+                val rawStatus = inj.optText("status")
+                val statusCn = when (rawStatus.lowercase(Locale.US)) {
+                    "out" -> "缺阵"
+                    "questionable" -> "出战成疑"
+                    "doubtful" -> "大概率缺阵"
+                    "probable" -> "大概率出战"
+                    "day-to-day" -> "每日观察"
+                    else -> rawStatus
+                }
+                val det = inj.optObj("details")
+                val parts = listOf(
+                    det?.optText("side").orEmpty(),
+                    det?.optText("location").orEmpty(),
+                    det?.optText("detail").orEmpty(),
+                ).filter { it.isNotBlank() }
+                val detailText = if (parts.isNotEmpty()) parts.joinToString(" ") else det?.optText("type").orEmpty()
+                val retRaw = det?.optText("returnDate").orEmpty()
+                val candidate = if (retRaw.length >= 10) retRaw.substring(0, 10) else ""
+                val returnDateLabel = if (isValidIsoDateLabel(candidate) && candidate >= todayBj) candidate else ""
+                items.add(
+                    InjuryItem(
+                        athleteName = athleteName,
+                        statusCn = statusCn,
+                        detailText = detailText,
+                        returnDateLabel = returnDateLabel,
+                        athleteId = ath?.optText("id").orEmpty(),
+                        positionAbbr = ath?.optObj("position")?.optTextOrNull("abbreviation").orEmpty(),
+                        headshotUrl = ath?.optObj("headshot")?.optTextOrNull("href")?.let { HupuHtml.toHttps(it) },
+                    )
+                )
+            }
+            if (items.isNotEmpty()) {
+                out.add(TeamInjuries(teamEspnId = teamId, isHome = teamId == homeTeamId, items = items))
+            }
+        }
+        out.sortedByDescending { it.isHome }
+    }.getOrDefault(emptyList())
+
+    private fun parseSeasonSeries(root: JSONObject): Pair<String, List<SeasonSeriesGame>> = runCatching {
+        val arr = root.optArr("seasonseries") ?: return@runCatching ("" to emptyList())
+        if (arr.length() == 0) return@runCatching ("" to emptyList())
+        val summaryText = arr.objAt(0)?.optText("summary").orEmpty()
+        val games = ArrayList<SeasonSeriesGame>()
+        val fmt = SimpleDateFormat("MM-dd", Locale.CHINA).apply { timeZone = TimeZone.getTimeZone("Asia/Shanghai") }
+        val seenIds = HashSet<String>()
+        for (s in 0 until arr.length()) {
+            val events = arr.objAt(s)?.optArr("events") ?: continue
+            for (e in 0 until events.length()) {
+                val ev = events.objAt(e) ?: continue
+                val id = ev.optText("id")
+                if (id.isNotEmpty() && !seenIds.add(id)) continue
+                val comps = ev.optArr("competitors")
+                    ?: ev.optObj("competitions")?.optArr("competitors")
+                val statusObj = ev.optObj("statusType") ?: ev.optObj("status")?.optObj("type")
+                val isPre = statusObj?.optText("state") == "pre" || statusObj?.optText("name") == "STATUS_SCHEDULED" || ev.optText("status") == "pre"
+                if (isPre || statusObj?.optText("state") == "in") continue
+                val home = compBySide(comps, "home") ?: continue
+                val away = compBySide(comps, "away") ?: continue
+                val hScore = scoreIntOf(home.opt("score")) ?: continue
+                val aScore = scoreIntOf(away.opt("score")) ?: continue
+                val dateMs = parseIsoTimeMs(ev.optText("date"))
+                if (dateMs <= 0L) continue
+                games.add(
+                    SeasonSeriesGame(
+                        dateMs = dateMs,
+                        dateLabel = fmt.format(Date(dateMs)),
+                        homeTeamId = home.optObj("team")?.optText("id").orEmpty(),
+                        awayTeamId = away.optObj("team")?.optText("id").orEmpty(),
+                        homeScore = hScore,
+                        awayScore = aScore,
+                        homeAbbr = home.optObj("team")?.let { it.optTextOrNull("abbreviation") ?: it.optText("shortDisplayName") }.orEmpty(),
+                        awayAbbr = away.optObj("team")?.let { it.optTextOrNull("abbreviation") ?: it.optText("shortDisplayName") }.orEmpty(),
+                    )
+                )
+            }
+        }
+        val sorted = games.sortedBy { it.dateMs }.let { if (it.size > 5) it.takeLast(5) else it }
+        Pair(summaryText, sorted)
+    }.getOrDefault("" to emptyList())
+
+    private fun scoreIntOf(v: Any?): Int? = when (v) {
+        null, JSONObject.NULL -> null
+        is JSONObject -> v.optTextOrNull("displayValue")?.toDoubleOrNull()?.toInt()
+            ?: v.opt("value")?.let { if (it == JSONObject.NULL) null else it.toString().toDoubleOrNull()?.toInt() }
+        else -> v.toString().toDoubleOrNull()?.toInt()
+    }
+
+    private fun parseGameInfoExtra(root: JSONObject): GameInfoExtra? = runCatching {
+        val gi = root.optObj("gameInfo") ?: return@runCatching null
+        val venue = gi.optObj("venue")
+        val venueName = venue?.optText("fullName").orEmpty()
+        val addr = venue?.optObj("address")
+        val cityText = listOf(addr?.optText("city").orEmpty(), addr?.optText("state").orEmpty())
+            .filter { it.isNotBlank() }
+            .joinToString(", ")
+        val att = gi.optLong2("attendance", 0L)
+        val attendance = if (att > 0L) att else null
+        val offArr = gi.optArr("officials")
+        val officials = ArrayList<String>()
+        if (offArr != null) {
+            val limit = minOf(3, offArr.length())
+            for (i in 0 until limit) {
+                val o = offArr.objAt(i) ?: continue
+                val name = o.optTextOrNull("displayName") ?: o.optText("name")
+                if (name.isNotBlank()) officials.add(name)
+            }
+        }
+        val officialsText = officials.joinToString("、")
+        if (venueName.isBlank() && cityText.isBlank() && attendance == null && officialsText.isBlank()) {
+            null
+        } else {
+            GameInfoExtra(venueName = venueName, cityText = cityText, attendance = attendance, officialsText = officialsText)
+        }
+    }.getOrNull()
+
+    private fun parseTeamLeaders(root: JSONObject, homeTeamId: String): Pair<TeamLeaders?, TeamLeaders?> = runCatching {
+        val arr = root.optArr("leaders") ?: return@runCatching (null to null)
+        var homeLeaders: TeamLeaders? = null
+        var awayLeaders: TeamLeaders? = null
+        for (i in 0 until arr.length()) {
+            val entry = arr.objAt(i) ?: continue
+            val teamId = entry.optObj("team")?.optText("id").orEmpty()
+            val isHome = teamId == homeTeamId
+            val cats = entry.optArr("leaders") ?: continue
+            fun leaderItem(catName: String): GameLeaderItem? {
+                for (c in 0 until cats.length()) {
+                    val cat = cats.objAt(c) ?: continue
+                    if (cat.optText("name") != catName) continue
+                    val first = cat.optArr("leaders")?.objAt(0) ?: return null
+                    val ath = first.optObj("athlete")
+                    val athleteName = ath?.optTextOrNull("displayName") ?: ath?.optText("fullName").orEmpty()
+                    if (athleteName.isBlank()) return null
+                    val dv = first.optTextOrNull("displayValue")
+                    val valText = if (!dv.isNullOrBlank()) {
+                        dv
+                    } else {
+                        val v = first.opt("value")
+                        when {
+                            v == null || v == JSONObject.NULL -> ""
+                            v is Number -> if (v.toDouble() % 1.0 == 0.0) v.toLong().toString() else v.toString()
+                            else -> v.toString().removeSuffix(".0")
+                        }
+                    }
+                    if (valText.isBlank()) return null
+                    return GameLeaderItem(
+                        athleteId = ath?.optText("id").orEmpty(),
+                        nameEn = athleteName,
+                        nameCn = athleteName,
+                        jersey = ath?.optText("jersey").orEmpty(),
+                        headshotUrl = ath?.optObj("headshot")?.optTextOrNull("href")?.let { HupuHtml.toHttps(it) },
+                        valueText = valText,
+                        subStatsText = first.optText("summary").orEmpty(),
+                    )
+                }
+                return null
+            }
+            val tl = TeamLeaders(
+                teamEspnId = teamId,
+                isHome = isHome,
+                points = leaderItem("points"),
+                rebounds = leaderItem("rebounds"),
+                assists = leaderItem("assists"),
+            )
+            if (tl.isEmpty) continue
+            if (isHome) homeLeaders = tl else awayLeaders = tl
+        }
+        Pair(homeLeaders, awayLeaders)
+    }.getOrDefault(null to null)
+
+    fun nbaSeasonYearFor(nowMs: Long): Int {
+        val cal = java.util.Calendar.getInstance(TimeZone.getTimeZone("America/New_York"), Locale.US)
+        cal.timeInMillis = nowMs
+        val y = cal.get(java.util.Calendar.YEAR)
+        return if (cal.get(java.util.Calendar.MONTH) >= java.util.Calendar.SEPTEMBER) y + 1 else y
+    }
+
+    fun parseTeamCoreStats(json: String, teamId: String): TeamSeasonProfileStats {
+        val root = runCatching { JSONObject(json) }.getOrNull() ?: return TeamSeasonProfileStats(teamEspnId = teamId)
+        val cats = root.optObj("splits")?.optArr("categories") ?: root.optArr("categories")
+            ?: return TeamSeasonProfileStats(teamEspnId = teamId)
+        val values = HashMap<String, Double>()
+        for (i in 0 until cats.length()) {
+            val stats = cats.objAt(i)?.optArr("stats") ?: continue
+            for (j in 0 until stats.length()) {
+                val s = stats.objAt(j) ?: continue
+                val name = s.optTextOrNull("name") ?: continue
+                val v = s.opt("value")?.let { o -> if (o == JSONObject.NULL) null else o.toString().toDoubleOrNull() }
+                    ?: s.optTextOrNull("displayValue")?.toDoubleOrNull()
+                if (v != null) values[name] = v
+            }
+        }
+        return TeamSeasonProfileStats(
+            teamEspnId = teamId,
+            avgPoints = values["avgPoints"],
+            fieldGoalPct = values["fieldGoalPct"],
+            avgRebounds = values["avgRebounds"],
+            avgAssists = values["avgAssists"],
+            avgBlocks = values["avgBlocks"],
+            avgSteals = values["avgSteals"],
+        )
+    }
+
+    fun parseTeamLastGames(json: String, teamId: String, limit: Int = 5): List<TeamRecentGame> {
+        val root = runCatching { JSONObject(json) }.getOrNull() ?: return emptyList()
+        val events = root.optArr("events") ?: return emptyList()
+        val out = ArrayList<TeamRecentGame>()
+        val fmt = SimpleDateFormat("MM/dd", Locale.CHINA).apply { timeZone = TimeZone.getTimeZone("Asia/Shanghai") }
+        for (i in 0 until events.length()) {
+            val ev = events.objAt(i) ?: continue
+            val comp = ev.optArr("competitions")?.objAt(0) ?: continue
+            val comps = comp.optArr("competitors") ?: continue
+            val statusType = (ev.optObj("status") ?: comp.optObj("status"))?.optObj("type")
+            val stName = statusType?.optText("name").orEmpty()
+            val completed = statusType?.optBool2("completed", false) == true ||
+                statusType?.optText("state") == "post" || stName.startsWith("STATUS_FINAL")
+            if (!completed) continue
+            var ownC: JSONObject? = null
+            var oppC: JSONObject? = null
+            for (j in 0 until comps.length()) {
+                val c = comps.objAt(j) ?: continue
+                val tid = c.optObj("team")?.optTextOrNull("id") ?: c.optTextOrNull("id").orEmpty()
+                if (tid == teamId) ownC = c else oppC = c
+            }
+            val oc = ownC ?: continue
+            val pc = oppC ?: continue
+            val ownScore = scoreIntOf(oc.opt("score")) ?: continue
+            val oppScore = scoreIntOf(pc.opt("score")) ?: continue
+            val dateMs = parseIsoTimeMs(ev.optTextOrNull("date") ?: comp.optTextOrNull("date"))
+            if (dateMs <= 0L) continue
+            val oppTeam = pc.optObj("team")
+            val oppKey = TeamDirectory.teamKeyFromEspn(
+                "basketball/nba",
+                oppTeam?.optTextOrNull("displayName"),
+                oppTeam?.optTextOrNull("shortDisplayName"),
+                oppTeam?.optTextOrNull("location"),
+                oppTeam?.optTextOrNull("name"),
+            )
+            val oppCn = oppKey?.let { TeamDirectory.cnNameForKey(it) }
+                ?: oppTeam?.optTextOrNull("shortDisplayName")
+                ?: oppTeam?.optTextOrNull("abbreviation").orEmpty()
+            val oppLogo = oppTeam?.optTextOrNull("logo")?.let { HupuHtml.toHttps(it) }
+                ?: pickLogoHref(oppTeam?.optArr("logos"))?.let { HupuHtml.toHttps(it) }
+            out.add(
+                TeamRecentGame(
+                    eventId = ev.optText("id"),
+                    dateMs = dateMs,
+                    dateLabel = fmt.format(Date(dateMs)),
+                    isHome = oc.optText("homeAway") == "home",
+                    oppEspnId = pc.optObj("team")?.optTextOrNull("id").orEmpty(),
+                    oppNameCn = oppCn,
+                    oppAbbr = oppTeam?.optTextOrNull("abbreviation").orEmpty(),
+                    oppLogoUrl = oppLogo,
+                    ownScore = ownScore,
+                    oppScore = oppScore,
+                    isWin = ownScore > oppScore,
+                )
+            )
+        }
+        return out.sortedByDescending { it.dateMs }.take(limit)
+    }
+
+    fun buildTeamSeasonLeaders(
+        teamId: String,
+        pointsPool: List<AthleteSeasonStat>,
+        reboundsPool: List<AthleteSeasonStat>,
+        assistsPool: List<AthleteSeasonStat>,
+        jerseyByAthleteId: Map<String, String> = emptyMap(),
+    ): TeamSeasonLeaders {
+        fun leaderOf(pool: List<AthleteSeasonStat>, statKey: String): AthleteSeasonStat? =
+            pool.filter { it.teamEspnId == teamId && it.stats.containsKey(statKey) }
+                .maxByOrNull { it.stats[statKey]?.toDoubleOrNull() ?: Double.NEGATIVE_INFINITY }
+
+        fun itemOf(s: AthleteSeasonStat?, kind: String): SeasonLeaderItem? {
+            if (s == null) return null
+            val st = s.stats
+            val minTxt = st["avgMinutes"].orEmpty()
+            val sub = when (kind) {
+                "points" -> listOfNotNull(
+                    st["fieldGoalPct"]?.takeIf { it.isNotBlank() }?.let { "$it FG%" },
+                    st["freeThrowPct"]?.takeIf { it.isNotBlank() }?.let { "$it FT%" },
+                ).joinToString(", ")
+                "rebounds" -> if (minTxt.isNotBlank()) "场均出场 $minTxt 分钟" else ""
+                else -> {
+                    val to = st["avgTurnovers"].orEmpty()
+                    when {
+                        to.isNotBlank() && minTxt.isNotBlank() -> "失误 $to · 出场 $minTxt 分钟"
+                        to.isNotBlank() -> "场均失误 $to 次"
+                        else -> ""
+                    }
+                }
+            }
+            val vKey = when (kind) {
+                "points" -> "avgPoints"
+                "rebounds" -> "avgRebounds"
+                else -> "avgAssists"
+            }
+            return SeasonLeaderItem(
+                athleteId = s.athleteId,
+                nameEn = s.name,
+                nameCn = s.nameCn ?: "",
+                jersey = jerseyByAthleteId[s.athleteId].orEmpty(),
+                headshotUrl = s.headshotUrl ?: if (s.athleteId.isNotBlank()) "https://a.espncdn.com/i/headshots/nba/players/full/${s.athleteId}.png" else null,
+                valueText = st[vKey].orEmpty(),
+                subStatsText = sub,
+            )
+        }
+
+        return TeamSeasonLeaders(
+            teamEspnId = teamId,
+            points = itemOf(leaderOf(pointsPool, "avgPoints"), "points"),
+            rebounds = itemOf(leaderOf(reboundsPool, "avgRebounds"), "rebounds"),
+            assists = itemOf(leaderOf(assistsPool, "avgAssists"), "assists"),
         )
     }
 }

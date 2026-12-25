@@ -57,13 +57,14 @@ fun GlassBottomBar(
     tabs: List<BottomTabSpec>,
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = LocalChromeBackdrop.current,
-    reduceMotion: Boolean = false,
+    reduceMotion: Boolean = LocalMotionReduced.current,
     position: (() -> Float)? = null,
+    lensState: LiquidLensBarState? = null,
 ) {
     val colors = LiquidTheme.colors
     val density = LocalDensity.current
     val capsuleShape = remember { Capsule() }
-    val lensState = rememberLiquidLensBarState(
+    val activeLensState = lensState ?: rememberLiquidLensBarState(
         selectedIndex = selectedIndex,
         count = tabs.size,
         reduceMotion = reduceMotion,
@@ -88,6 +89,14 @@ fun GlassBottomBar(
         val padPx = with(density) { 4.dp.toPx() }
         val itemWPx = (wPx - 2f * padPx) / tabs.size.coerceAtLeast(1)
         val lensH = 54.dp
+        val lensState = activeLensState
+        val tabTints = tabs.mapIndexed { index, _ ->
+            animateColorAsState(
+                targetValue = if (index == lensState.localIndex) colors.accent else colors.tabLabel,
+                animationSpec = tween(150),
+                label = "tabTint_$index",
+            )
+        }
 
         Row(
             modifier = Modifier
@@ -101,11 +110,6 @@ fun GlassBottomBar(
                                 vibrancy()
                                 blur(barBlurPx)
                                 lens(barLensHPx, barLensAPx, chromaticAberration = false)
-                            },
-                            layerBlock = {
-                                val bs = 1f + 0.025f * lensState.pressProgress
-                                scaleX = bs
-                                scaleY = bs
                             },
                             highlight = {
                                 Highlight.Default.copy(alpha = if (colors.isDark) 0.42f else 0.62f)
@@ -128,11 +132,7 @@ fun GlassBottomBar(
         ) {
             tabs.forEachIndexed { index, tab ->
                 val selected = index == lensState.localIndex
-                val tint by animateColorAsState(
-                    targetValue = if (selected) colors.accent else colors.tabLabel,
-                    animationSpec = tween(150),
-                    label = "tabTint",
-                )
+                val tint by tabTints[index]
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -194,7 +194,7 @@ fun GlassBottomBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             tabs.forEachIndexed { index, tab ->
-                val iconTint = if (index == lensState.localIndex) colors.accent else colors.tabLabel
+                val iconTint by tabTints[index]
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -251,11 +251,10 @@ fun GlassBottomBar(
                         InnerShadow(radius = (8.dp * pc), alpha = 0.12f * pc)
                     },
                     layerBlock = {
-                        val p = lensState.pressProgress
-                        val s = 1f + 0.17f * p
-                        scaleX = s
-                        scaleY = s
-                        val vx = (lensState.dragVelocity * 0.22f).coerceIn(-0.12f, 0.12f)
+                        val p = if (reduceMotion) 0f else lensState.pressProgress
+                        scaleX = 1f + 0.08f * p
+                        scaleY = 1f + 0.12f * p
+                        val vx = if (reduceMotion) 0f else (lensState.dragVelocity * 0.22f).coerceIn(-0.05f, 0.05f)
                         scaleX /= 1f - vx
                         scaleY *= 1f - vx * 0.5f
                     },

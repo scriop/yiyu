@@ -140,7 +140,7 @@ fun HomeTopChrome(
     selectedIndex: Int,
     onChannelSelected: (Int) -> Unit,
     onOpenSearch: () -> Unit,
-    chromeBackdrop: com.kyant.backdrop.backdrops.LayerBackdrop,
+    chromeBackdrop: com.kyant.backdrop.Backdrop?,
     reduceMotion: Boolean,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {

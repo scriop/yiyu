@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -137,11 +138,18 @@ fun TeamFilterScreen(
                         },
                     )
                     if (query.isNotEmpty()) {
-                        BasicText(
-                            "清除",
-                            style = TextStyle(color = colors.accent, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                            modifier = Modifier.clickable(role = Role.Button) { query = "" }.padding(start = 8.dp),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .clickable(role = Role.Button) { query = "" }
+                                .padding(start = 8.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            BasicText(
+                                "清除",
+                                style = TextStyle(color = colors.accent, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                            )
+                        }
                     }
                 }
             }

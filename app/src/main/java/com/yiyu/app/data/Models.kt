@@ -178,6 +178,11 @@ data class LeagueStandingRow(
     val points: Int?,
     val goalDiff: Int?,
     val streak: String?,
+    val lastTenRecord: String? = null,
+    val homeRecord: String? = null,
+    val awayRecord: String? = null,
+    val avgPointsForText: String? = null,
+    val avgPointsAgainstText: String? = null,
 )
 
 data class TeamBoxPlayer(
@@ -211,6 +216,7 @@ data class AthleteSeasonStat(
     val headshotUrl: String?,
     val stats: Map<String, String>,
     val nameCn: String? = null,
+    val teamEspnId: String = "",
 )
 
 data class HupuNbaDateGame(
@@ -252,6 +258,111 @@ data class TeamStatItem(
     val awayVal: Double,
 )
 
+data class InjuryItem(
+    val athleteName: String = "",
+    val statusCn: String = "",
+    val detailText: String = "",
+    val returnDateLabel: String = "",
+    val athleteId: String = "",
+    val positionAbbr: String = "",
+    val headshotUrl: String? = null,
+)
+
+data class TeamInjuries(
+    val teamEspnId: String = "",
+    val isHome: Boolean = false,
+    val items: List<InjuryItem> = emptyList(),
+)
+
+data class GameInfoExtra(
+    val venueName: String = "",
+    val cityText: String = "",
+    val attendance: Long? = null,
+    val officialsText: String = "",
+)
+
+data class GameLeaderItem(
+    val athleteId: String = "",
+    val nameEn: String = "",
+    val nameCn: String = "",
+    val jersey: String = "",
+    val headshotUrl: String? = null,
+    val valueText: String = "",
+    val subStatsText: String = "",
+)
+
+data class TeamLeaders(
+    val teamEspnId: String = "",
+    val isHome: Boolean = false,
+    val points: GameLeaderItem? = null,
+    val rebounds: GameLeaderItem? = null,
+    val assists: GameLeaderItem? = null,
+) {
+    val isEmpty: Boolean get() = points == null && rebounds == null && assists == null
+}
+
+data class SeasonLeaderItem(
+    val athleteId: String = "",
+    val nameEn: String = "",
+    val nameCn: String = "",
+    val jersey: String = "",
+    val headshotUrl: String? = null,
+    val valueText: String = "",
+    val subStatsText: String = "",
+)
+
+data class TeamSeasonLeaders(
+    val teamEspnId: String = "",
+    val points: SeasonLeaderItem? = null,
+    val rebounds: SeasonLeaderItem? = null,
+    val assists: SeasonLeaderItem? = null,
+) {
+    val isEmpty: Boolean get() = points == null && rebounds == null && assists == null
+}
+
+data class SeasonSeriesGame(
+    val dateMs: Long = 0L,
+    val dateLabel: String = "",
+    val homeTeamId: String = "",
+    val awayTeamId: String = "",
+    val homeScore: Int = 0,
+    val awayScore: Int = 0,
+    val homeAbbr: String = "",
+    val awayAbbr: String = "",
+)
+
+data class TeamSeasonProfileStats(
+    val teamEspnId: String = "",
+    val avgPoints: Double? = null,
+    val avgPointsAgainst: Double? = null,
+    val fieldGoalPct: Double? = null,
+    val avgRebounds: Double? = null,
+    val avgAssists: Double? = null,
+    val avgBlocks: Double? = null,
+    val avgSteals: Double? = null,
+) {
+    val hasAny: Boolean
+        get() = avgPoints != null || avgPointsAgainst != null || fieldGoalPct != null ||
+            avgRebounds != null || avgAssists != null || avgBlocks != null || avgSteals != null
+}
+
+data class TeamRecentGame(
+    val eventId: String = "",
+    val dateMs: Long = 0L,
+    val dateLabel: String = "",
+    val isHome: Boolean = false,
+    val oppEspnId: String = "",
+    val oppNameCn: String = "",
+    val oppAbbr: String = "",
+    val oppLogoUrl: String? = null,
+    val ownScore: Int = 0,
+    val oppScore: Int = 0,
+    val isWin: Boolean = false,
+) {
+    val resultPrefix: String get() = if (isWin) "W" else "L"
+    val resultScoreText: String get() = if (isWin) "$ownScore-$oppScore" else "$oppScore-$ownScore"
+}
+
 data class WinProbSummary(
     val eventId: String,
     val points: List<WinProbPoint>,
@@ -263,6 +374,14 @@ data class WinProbSummary(
     val awayLinescores: List<Int>,
     val playerBoxes: List<TeamBoxScore> = emptyList(),
     val teamStats: List<TeamStatItem> = emptyList(),
+    val injuries: List<TeamInjuries> = emptyList(),
+    val seasonSeriesSummary: String = "",
+    val seasonSeriesItems: List<SeasonSeriesGame> = emptyList(),
+    val gameInfo: GameInfoExtra? = null,
+    val homeLeaders: TeamLeaders? = null,
+    val awayLeaders: TeamLeaders? = null,
+    val homeTeamEspnId: String = "",
+    val awayTeamEspnId: String = "",
 )
 
 data class NbaPlayerProfile(

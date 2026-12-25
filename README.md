@@ -3,12 +3,12 @@
 > 不止于比赛 —— 虎扑社区第三方 Android 客户端（非官方）
 
 - **包名**：`com.yiyu.app`（`applicationId`、`namespace` 与 Kotlin 根包一致）
-- **当前版本**：`1.0.0`（`versionCode = 1`）
+- **当前版本**：`1.0.2`（`versionCode = 3`）
 - **系统要求**：`minSdk 24` / `targetSdk 37` / `compileSdk` 37 minor `2`
 - **技术栈**：纯 Android + Kotlin + Jetpack Compose + Navigation 3 + Kyant Backdrop `2.0.2` 液态玻璃（不做 CMP/KMP，页面壳与主组件不使用 Material3/Miuix）
 - **开源协议**：本项目依据 [GPL-3.0](LICENSE) 开源发布（代码、UI 与状态管理为独立新写，虎扑接口的 URL、参数、请求头与字段位置参考了 GPL-3.0 开源项目 [Huzai](https://github.com/Kanezikiiu/Huzai)，在此保留鸣谢；部分玻璃交互参考蓝本遵循 Apache-2.0 并保留原版权头）
 
-## 当前功能清单（v1.0.0）
+## 当前功能清单（v1.0.2）
 
 底栏固定 5 个两字一级 Tab，顺序为 **首页 / 比赛 / 数据 / 专区 / 我的**（索引 0~4），不含「评分」模块与任何打分入口。
 

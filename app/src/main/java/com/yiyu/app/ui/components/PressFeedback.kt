@@ -1,6 +1,5 @@
 package com.yiyu.app.ui.components
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -16,24 +15,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import com.yiyu.app.ui.liquidglass.LocalMotionReduced
 
 @Composable
 fun Modifier.pressScaleFeedback(targetScale: Float = 0.90f, enabled: Boolean = true): Modifier {
+    val active = enabled && !LocalMotionReduced.current
     var pressed by remember { mutableStateOf(false) }
     val scaleState = animateFloatAsState(
-        targetValue = if (pressed && enabled) targetScale else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessHigh),
+        targetValue = if (pressed && active) targetScale else 1f,
+        animationSpec = spring(dampingRatio = 1f, stiffness = 520f, visibilityThreshold = 0.001f),
         label = "pressScale",
     )
-    LaunchedEffect(enabled) {
-        if (!enabled) pressed = false
+    LaunchedEffect(active) {
+        if (!active) pressed = false
     }
     return this.then(
-        if (!enabled) {
+        if (!active) {
             Modifier
         } else {
             Modifier
-                .pointerInput(enabled) {
+                .pointerInput(active) {
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                         pressed = true

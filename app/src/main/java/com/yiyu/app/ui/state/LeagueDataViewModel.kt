@@ -30,6 +30,15 @@ val AthleteStatCategories = listOf(
     AthleteStatCategory("盖帽", "defensive.avgBlocks", "avgBlocks", "场均盖帽"),
 )
 
+val LeagueTabs = listOf(
+    "NBA" to "basketball/nba",
+    "英超" to "soccer/eng.1",
+    "西甲" to "soccer/esp.1",
+    "德甲" to "soccer/ger.1",
+    "意甲" to "soccer/ita.1",
+    "欧冠" to "soccer/uefa.champions",
+)
+
 class LeagueDataViewModel(private val repo: AppRepository) : ViewModel() {
 
     var selectedLeague by mutableIntStateOf(0)
@@ -53,13 +62,15 @@ class LeagueDataViewModel(private val repo: AppRepository) : ViewModel() {
         private set
     private var athleteJob: Job? = null
 
-    var eplStandings by mutableStateOf<List<LeagueStandingRow>>(emptyList())
+    var soccerStandings by mutableStateOf<List<LeagueStandingRow>>(emptyList())
         private set
-    var eplLoading by mutableStateOf(false)
+    var soccerLoading by mutableStateOf(false)
         private set
-    var eplError by mutableStateOf<String?>(null)
+    var soccerError by mutableStateOf<String?>(null)
         private set
-    private var eplLoadedOnce = false
+    private val soccerCache = HashMap<String, List<LeagueStandingRow>>()
+    private val soccerLoadedOnce = mutableSetOf<String>()
+    private var soccerJob: Job? = null
 
     init {
         loadNbaStandings(false)
@@ -95,11 +106,24 @@ class LeagueDataViewModel(private val repo: AppRepository) : ViewModel() {
     }
 
     fun selectLeague(index: Int) {
-        if (selectedLeague == index) return
+        if (index !in LeagueTabs.indices) return
+        if (index == selectedLeague) return
         selectedLeague = index
-        if (index == 1 && !eplLoadedOnce) {
-            eplLoadedOnce = true
-            loadEplStandings(false)
+        if (index == 0) return
+        val path = LeagueTabs[index].second
+        soccerJob?.cancel()
+        soccerError = null
+        val cached = soccerCache[path]
+        if (!cached.isNullOrEmpty()) {
+            soccerStandings = cached
+            soccerLoading = false
+        } else {
+            soccerStandings = emptyList()
+            soccerLoading = true
+        }
+        if (path !in soccerLoadedOnce || cached.isNullOrEmpty()) {
+            soccerLoadedOnce.add(path)
+            loadSoccerStandings(path, false)
         }
     }
 
@@ -111,12 +135,11 @@ class LeagueDataViewModel(private val repo: AppRepository) : ViewModel() {
     }
 
     fun refresh() {
-        when (selectedLeague) {
-            0 -> {
-                loadNbaStandings(true)
-                loadAthletes(AthleteStatCategories[statCategoryIndex].sortKey, true)
-            }
-            1 -> loadEplStandings(true)
+        if (selectedLeague == 0) {
+            loadNbaStandings(true)
+            loadAthletes(AthleteStatCategories[statCategoryIndex].sortKey, true)
+        } else {
+            loadSoccerStandings(LeagueTabs.getOrElse(selectedLeague) { LeagueTabs[1] }.second, force = true)
         }
     }
 
@@ -177,25 +200,52 @@ class LeagueDataViewModel(private val repo: AppRepository) : ViewModel() {
         }
     }
 
-    private fun loadEplStandings(force: Boolean) {
-        viewModelScope.launch {
-            eplLoading = eplStandings.isEmpty()
-            eplError = null
+    private fun loadSoccerStandings(leaguePath: String, force: Boolean) {
+        soccerJob?.cancel()
+        soccerLoadedOnce.add(leaguePath)
+        val label = LeagueTabs.firstOrNull { it.second == leaguePath }?.first ?: "足球"
+        soccerJob = viewModelScope.launch {
+            val currentPath = { LeagueTabs.getOrNull(selectedLeague)?.second == leaguePath }
+            val cached = soccerCache[leaguePath]
+            if (!force && !cached.isNullOrEmpty()) {
+                if (currentPath()) {
+                    soccerStandings = cached
+                    soccerLoading = false
+                    soccerError = null
+                }
+                return@launch
+            }
+            if (currentPath()) {
+                soccerLoading = soccerStandings.isEmpty()
+                soccerError = null
+            }
             try {
-                val rows = repo.loadLeagueStandingsList("soccer/eng.1", force)
-                if (!isActive) return@launch
-                eplLoading = false
-                if (rows.isNotEmpty()) {
-                    eplStandings = rows
-                } else if (eplStandings.isEmpty()) {
-                    eplError = "英超积分榜加载失败，请重试"
+                val rows = repo.loadLeagueStandingsList(leaguePath, force)
+                if (rows.isNotEmpty()) soccerCache[leaguePath] = rows
+                if (currentPath()) {
+                    if (rows.isNotEmpty()) {
+                        soccerStandings = rows
+                        soccerLoading = false
+                        soccerError = null
+                    } else {
+                        soccerLoading = false
+                        if (soccerCache[leaguePath].isNullOrEmpty()) {
+                            soccerStandings = emptyList()
+                            soccerError = "${label}积分榜加载失败，请重试"
+                        }
+                    }
                 }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
                 if (!isActive) return@launch
-                eplLoading = false
-                eplError = "英超积分榜加载失败，请重试"
+                if (currentPath()) {
+                    soccerLoading = false
+                    if (soccerCache[leaguePath].isNullOrEmpty()) {
+                        soccerStandings = emptyList()
+                        soccerError = "${label}积分榜加载失败，请重试"
+                    }
+                }
             }
         }
     }

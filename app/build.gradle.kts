@@ -1,10 +1,17 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
+import java.io.FileInputStream
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+}
+
+val keyPropsFile = rootProject.file("key.properties")
+val keyProps = Properties().apply {
+    if (keyPropsFile.exists()) FileInputStream(keyPropsFile).use { load(it) }
 }
 
 android {
@@ -16,17 +23,29 @@ android {
         applicationId = "com.yiyu.app"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 3
+        versionName = "1.0.2"
+    }
+
+    signingConfigs {
+        create("yiyuSigning") {
+            if (keyPropsFile.exists()) {
+                storeFile = file(keyProps.getProperty("storeFile"))
+                storePassword = keyProps.getProperty("storePassword")
+                keyAlias = keyProps.getProperty("keyAlias")
+                keyPassword = keyProps.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         debug {
+            signingConfig = if (keyPropsFile.exists()) signingConfigs.getByName("yiyuSigning") else signingConfigs.getByName("debug")
         }
         release {
             isMinifyEnabled = false
-            // shortcut: 未配置正式 key.properties，release 回退 debug 签名保证可安装；配置正式 keystore 后需同步切换
-            signingConfig = signingConfigs.getByName("debug")
+            // debug 与 release 统一优先使用 key.properties 中已配置的同一把密钥，缺失才回退默认 debug 签名
+            signingConfig = if (keyPropsFile.exists()) signingConfigs.getByName("yiyuSigning") else signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

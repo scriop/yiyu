@@ -44,8 +44,11 @@ import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.LocalContentBackdrop
 import com.yiyu.app.ui.liquidglass.glassCard
+import com.yiyu.app.ui.liquidglass.solidGlassButton
+import com.yiyu.app.ui.liquidglass.tintedGlassButton
 import com.yiyu.app.ui.state.AthleteStatCategories
 import com.yiyu.app.ui.state.LeagueDataViewModel
+import com.yiyu.app.ui.state.LeagueTabs
 import java.util.Locale
 
 @Composable
@@ -57,6 +60,7 @@ fun LeagueDataContent(
     onOpenPlayer: (String) -> Unit = {},
     onOpenTeam: (LeagueStandingRow) -> Unit = {},
 ) {
+    val colors = LiquidTheme.colors
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
@@ -64,13 +68,36 @@ fun LeagueDataContent(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = "ld_league_seg", contentType = "seg") {
-            LargeSegmentedControl(
-                options = listOf("NBA", "英超"),
-                selectedIndex = vm.selectedLeague,
-                onSelected = { vm.selectLeague(it) },
-                backdrop = LocalContentBackdrop.current,
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-            )
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                LeagueTabs.indices.forEach { index ->
+                    val selected = index == vm.selectedLeague
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(34.dp)
+                            .then(if (selected) Modifier.tintedGlassButton() else Modifier.solidGlassButton())
+                            .clickable(role = Role.Tab) { vm.selectLeague(index) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = LeagueTabs[index].first,
+                            style = TextStyle(
+                                color = if (selected) colors.accent else colors.text2,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                lineHeight = 18.sp,
+                                letterSpacing = 0.sp,
+                                lineHeightStyle = LiquidLineHeightStyle,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
         }
 
         if (vm.selectedLeague == 0) {
@@ -107,7 +134,7 @@ fun LeagueDataContent(
             }
 
             item(key = "ld_nba_ath_cap", contentType = "cap") {
-                SectionLabel(left = "球员单赛季场均数据", right = "前 20 名 · ESPN")
+                SectionLabel(left = "球员单赛季场均数据", right = "前 20 名")
             }
 
             item(key = "ld_ath_seg", contentType = "seg") {
@@ -125,30 +152,35 @@ fun LeagueDataContent(
             }
 
             item(key = "ld_nba_note", contentType = "note") {
-                NoteText("排名与球员场均数据均来自 ESPN 公开赛况与赛季统计接口（球员榜为满足出场资格球员，取前 20 名）。\n东/西部第 1–6 名为季后赛直通区（主色条），第 7–10 名为附加赛区（金色条）；连胜/连败来自 ESPN。统计仅供参考。")
+                NoteText("球员榜为满足出场资格球员的赛季场均前 20 名。\n东/西部第 1–6 名为季后赛直通区（主色条），第 7–10 名为附加赛区（金色条）。统计仅供参考。")
             }
         } else {
-            item(key = "ld_epl_cap", contentType = "cap") {
-                SectionLabel(left = "英超积分榜", right = "场次 · 胜平负 · 净胜球 · 积分")
+            val cur = LeagueTabs.getOrElse(vm.selectedLeague) { LeagueTabs[1] }
+            val leagueLabel = cur.first
+            val keySuffix = "_${cur.second}"
+            item(key = "ld_epl_cap$keySuffix", contentType = "cap") {
+                SectionLabel(left = "${leagueLabel}积分榜", right = "场次 · 胜平负 · 净胜球 · 积分")
             }
 
             when {
-                vm.eplStandings.isEmpty() && vm.eplLoading -> {
-                    item(key = "ld_epl_load", contentType = "loading") {
-                        LoadingBox("正在加载英超积分榜…")
+                vm.soccerStandings.isEmpty() && vm.soccerLoading -> {
+                    item(key = "ld_epl_load$keySuffix", contentType = "loading") {
+                        LoadingBox("正在加载${leagueLabel}积分榜…")
                     }
                 }
-                vm.eplStandings.isEmpty() && vm.eplError != null -> {
-                    item(key = "ld_epl_err", contentType = "error") {
-                        ErrorRetryCard(message = vm.eplError!!, onRetry = { vm.refresh() })
+                vm.soccerStandings.isEmpty() && vm.soccerError != null -> {
+                    item(key = "ld_epl_err$keySuffix", contentType = "error") {
+                        ErrorRetryCard(message = vm.soccerError!!, onRetry = { vm.refresh() })
                     }
                 }
-                vm.eplStandings.isNotEmpty() -> {
-                    item(key = "ld_epl_table", contentType = "epl_table") {
-                        EplStandingsCard(rows = vm.eplStandings)
+                vm.soccerStandings.isNotEmpty() -> {
+                    item(key = "ld_epl_table$keySuffix", contentType = "epl_table") {
+                        EplStandingsCard(rows = vm.soccerStandings, showZoneBars = vm.selectedLeague == 1)
                     }
-                    item(key = "ld_epl_note", contentType = "note") {
-                        NoteText("积分榜数据来自 ESPN 公开赛程接口（soccer/eng.1），积分相同时按净胜球排序口径以 ESPN 返回为准。\n英超蓝色条为欧战区参考（具体名额以当赛季官方规则为准），红色条为降级区（后 3 名）。")
+                    if (vm.selectedLeague == 1) {
+                        item(key = "ld_epl_note$keySuffix", contentType = "note") {
+                            NoteText("积分相同时排名口径以官方规则为准；蓝色条为欧战区参考（具体名额以当赛季官方规则为准），红色条为降级区（后 3 名）。")
+                        }
                     }
                 }
             }
@@ -204,14 +236,11 @@ private fun ConferenceStandingsCard(title: String, rows: List<LeagueStandingRow>
     Column(
         modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
-        Row(
+        BasicText(
+            title,
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicText(title, style = TextStyle(color = colors.text1, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
-            BasicText("ESPN", style = TextStyle(color = colors.text3, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
-        }
+            style = TextStyle(color = colors.text1, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+        )
 
         NbaStandingHeaderRow()
         Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
@@ -248,12 +277,15 @@ private fun NbaStandingHeaderRow() {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Spacer(Modifier.width(9.dp))
-        TextCell("#", 22.dp, colors.text3, header = true)
-        BasicText("球队", modifier = Modifier.weight(1f).padding(start = 30.dp), style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
-        TextCell("胜", 28.dp, colors.text3, header = true)
-        TextCell("负", 28.dp, colors.text3, header = true)
-        TextCell("胜率", 50.dp, colors.text3, header = true)
-        TextCell("胜差", 36.dp, colors.text3, header = true)
+        TextCell("#", 24.dp, colors.text3, header = true)
+        Box(Modifier.width(30.dp))
+        BasicText("球队", modifier = Modifier.width(68.dp), style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle), maxLines = 1)
+        Row(modifier = Modifier.weight(1f)) {
+            TextCell("胜", 0.dp, colors.text3, header = true, modifier = Modifier.weight(1f))
+            TextCell("负", 0.dp, colors.text3, header = true, modifier = Modifier.weight(1f))
+            TextCell("胜率", 0.dp, colors.text3, header = true, modifier = Modifier.weight(1f))
+            TextCell("胜差", 0.dp, colors.text3, header = true, modifier = Modifier.weight(1f))
+        }
     }
 }
 
@@ -280,36 +312,37 @@ private fun NbaStandingDataRow(row: LeagueStandingRow, onOpenTeam: (LeagueStandi
                 .background(barColor),
         )
         Spacer(Modifier.width(6.dp))
-        TextCell(row.rank.toString(), 22.dp, if (row.rank <= 6) colors.text1 else colors.text2, bold = row.rank <= 6)
-        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            MatchTeamBadge(logoUrl = row.logoUrl, teamName = row.nameCn, size = 24.dp, textOverride = row.abbr.ifBlank { null })
-            Spacer(Modifier.width(6.dp))
-            Column(modifier = Modifier.weight(1f)) {
+        TextCell(row.rank.toString(), 24.dp, if (row.rank <= 6) colors.text1 else colors.text2, bold = row.rank <= 6)
+        MatchTeamBadge(logoUrl = row.logoUrl, teamName = row.nameCn, size = 24.dp, textOverride = row.abbr.ifBlank { null })
+        Spacer(Modifier.width(6.dp))
+        Column(modifier = Modifier.width(68.dp)) {
+            BasicText(
+                row.nameCn,
+                style = TextStyle(color = colors.text1, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 17.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (streakText != null) {
                 BasicText(
-                    row.nameCn,
-                    style = TextStyle(color = colors.text1, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 17.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    streakText,
+                    style = TextStyle(
+                        color = if (streakText.endsWith("连败")) colors.text3 else colors.accent,
+                        fontSize = 11.sp,
+                        lineHeight = 13.sp,
+                        letterSpacing = 0.sp,
+                        lineHeightStyle = LiquidLineHeightStyle,
+                    ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (streakText != null) {
-                    BasicText(
-                        streakText,
-                        style = TextStyle(
-                            color = if (streakText.endsWith("连败")) colors.text3 else colors.accent,
-                            fontSize = 11.sp,
-                            lineHeight = 13.sp,
-                            letterSpacing = 0.sp,
-                            lineHeightStyle = LiquidLineHeightStyle,
-                        ),
-                        maxLines = 1,
-                    )
-                }
             }
         }
-        TextCell(row.wins.toString(), 28.dp, colors.text1)
-        TextCell(row.losses.toString(), 28.dp, colors.text2)
-        TextCell(wp, 50.dp, colors.text1, bold = true)
-        TextCell(row.gamesBack ?: "—", 36.dp, colors.text2)
+        Row(modifier = Modifier.weight(1f)) {
+            TextCell(row.wins.toString(), 0.dp, colors.text1, modifier = Modifier.weight(1f))
+            TextCell(row.losses.toString(), 0.dp, colors.text2, modifier = Modifier.weight(1f))
+            TextCell(wp, 0.dp, colors.text1, bold = true, modifier = Modifier.weight(1f))
+            TextCell(row.gamesBack ?: "—", 0.dp, colors.text2, modifier = Modifier.weight(1f))
+        }
     }
 }
 
@@ -328,9 +361,11 @@ private fun AthleteSeasonTable(vm: LeagueDataViewModel, onOpenPlayer: (String) -
         ) {
             TextCell("#", 24.dp, colors.text3, header = true)
             Box(Modifier.width(44.dp))
-            BasicText("球员 / 球队", modifier = Modifier.weight(1f), style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
-            TextCell("出场", 40.dp, colors.text3, header = true)
-            TextCell(cat.label, 56.dp, colors.text3, header = true)
+            BasicText("球员 / 球队", modifier = Modifier.width(112.dp), style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle), maxLines = 1)
+            Row(modifier = Modifier.weight(1f)) {
+                TextCell("出场", 0.dp, colors.text3, header = true, modifier = Modifier.weight(1f))
+                TextCell(cat.label, 0.dp, colors.text3, header = true, modifier = Modifier.weight(1f))
+            }
         }
         Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
 
@@ -372,24 +407,26 @@ private fun AthleteSeasonTable(vm: LeagueDataViewModel, onOpenPlayer: (String) -
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TextCell((idx + 1).toString(), 24.dp, if (idx < 3) colors.accent else colors.text2, bold = idx < 3)
-                        Box(
-                            modifier = Modifier
-                                .padding(start = 4.dp, end = 8.dp)
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(colors.innerFill),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            AsyncImage(
-                                model = p.headshotUrl,
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop,
-                            )
+                        Box(modifier = Modifier.width(44.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(start = 4.dp, end = 8.dp)
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.innerFill),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AsyncImage(
+                                    model = p.headshotUrl,
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop,
+                                )
+                            }
                         }
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.width(112.dp)) {
                             BasicText(
-                                p.nameCn ?: p.name,
+                                EspnMatchMapping.playerDisplayName(p.nameCn ?: p.name),
                                 style = TextStyle(color = colors.text1, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -401,8 +438,10 @@ private fun AthleteSeasonTable(vm: LeagueDataViewModel, onOpenPlayer: (String) -
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        TextCell(p.stats["gamesPlayed"] ?: "—", 40.dp, colors.text2)
-                        TextCell(p.stats[cat.statKey] ?: "—", 56.dp, colors.accent, bold = true, sizeSp = 15)
+                        Row(modifier = Modifier.weight(1f)) {
+                            TextCell(p.stats["gamesPlayed"] ?: "—", 0.dp, colors.text2, modifier = Modifier.weight(1f))
+                            TextCell(p.stats[cat.statKey] ?: "—", 0.dp, colors.accent, bold = true, sizeSp = 15, modifier = Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -411,7 +450,7 @@ private fun AthleteSeasonTable(vm: LeagueDataViewModel, onOpenPlayer: (String) -
 }
 
 @Composable
-private fun EplStandingsCard(rows: List<LeagueStandingRow>) {
+private fun EplStandingsCard(rows: List<LeagueStandingRow>, showZoneBars: Boolean = false) {
     val colors = LiquidTheme.colors
     Column(
         modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(horizontal = 12.dp, vertical = 12.dp),
@@ -435,6 +474,7 @@ private fun EplStandingsCard(rows: List<LeagueStandingRow>) {
 
         rows.forEach { row ->
             val barColor = when {
+                !showZoneBars -> Color.Transparent
                 row.rank in 1..4 -> colors.awayBlue
                 row.rank >= 18 -> colors.accent
                 else -> Color.Transparent
@@ -449,7 +489,7 @@ private fun EplStandingsCard(rows: List<LeagueStandingRow>) {
                         .background(barColor),
                 )
                 Spacer(Modifier.width(6.dp))
-                TextCell(row.rank.toString(), 20.dp, if (row.rank <= 4) colors.accent else colors.text2, bold = row.rank <= 4)
+                TextCell(row.rank.toString(), 20.dp, if (showZoneBars && row.rank <= 4) colors.accent else colors.text2, bold = row.rank <= 4)
                 MatchTeamBadge(logoUrl = row.logoUrl, teamName = row.nameCn, size = 24.dp, textOverride = row.abbr.take(3).ifBlank { null })
                 BasicText(
                     row.nameCn,
@@ -478,10 +518,11 @@ private fun TextCell(
     header: Boolean = false,
     bold: Boolean = false,
     sizeSp: Int = 12,
+    modifier: Modifier? = null,
 ) {
     BasicText(
         text = text,
-        modifier = Modifier.width(width),
+        modifier = modifier ?: Modifier.width(width),
         style = TextStyle(
             color = color,
             fontSize = if (header) 11.sp else sizeSp.sp,

@@ -27,6 +27,9 @@ data object AppearanceRoute : NavKey
 data object AboutRoute : NavKey
 
 @Serializable
+data object DataSourcesRoute : NavKey
+
+@Serializable
 data class LegalDetailRoute(val title: String) : NavKey
 
 @Serializable

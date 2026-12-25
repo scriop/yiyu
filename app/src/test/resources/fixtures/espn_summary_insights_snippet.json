@@ -1,0 +1,183 @@
+{
+  "header": {
+    "competitions": [
+      {
+        "status": { "type": { "name": "STATUS_SCHEDULED", "completed": false } },
+        "competitors": [
+          { "homeAway": "home", "team": { "id": "1", "displayName": "Atlanta Hawks", "abbreviation": "ATL" } },
+          { "homeAway": "away", "team": { "id": "2", "displayName": "Boston Celtics", "abbreviation": "BOS" } }
+        ]
+      }
+    ]
+  },
+  "injuries": [
+    {
+      "team": { "id": "2", "displayName": "Boston Celtics" },
+      "injuries": [
+        {
+          "status": "Questionable",
+          "athlete": { "displayName": "Jayson Tatum" },
+          "details": {
+            "side": "Right",
+            "location": "Ankle",
+            "detail": "Sprain",
+            "type": "Ankle",
+            "returnDate": "2099-03-15T12:00Z"
+          }
+        },
+        {
+          "status": "Out",
+          "athlete": { "displayName": "Jaylen Brown" },
+          "details": {
+            "type": "Hamstring",
+            "returnDate": "2020-01-02T00:00Z"
+          }
+        },
+        {
+          "status": "Out",
+          "athlete": { "displayName": "" },
+          "details": { "type": "Knee" }
+        }
+      ]
+    },
+    {
+      "team": { "id": "1", "displayName": "Atlanta Hawks" },
+      "injuries": [
+        {
+          "status": "Probable",
+          "athlete": { "displayName": "Trae Young" },
+          "details": {
+            "side": "Left",
+            "location": "Shoulder",
+            "detail": "",
+            "type": "Soreness",
+            "returnDate": "2099-12-31T23:59:59Z"
+          }
+        },
+        {
+          "status": "Day-To-Day",
+          "athlete": { "displayName": "Dyson Daniels" },
+          "details": {
+            "location": "Knee",
+            "type": "",
+            "returnDate": "invalid-date"
+          }
+        },
+        {
+          "status": "doubtful",
+          "athlete": { "displayName": "Onyeka Okongwu" },
+          "details": {}
+        }
+      ]
+    },
+    {
+      "team": { "id": "99", "displayName": "Empty Team" },
+      "injuries": []
+    }
+  ],
+  "seasonseries": [
+    {
+      "summary": "BOS leads series 2-1",
+      "events": [
+        {
+          "id": "e1",
+          "date": "2026-11-22T20:30:00Z",
+          "statusType": { "completed": true },
+          "competitors": [
+            { "homeAway": "away", "team": { "abbreviation": "BOS" }, "score": "115" },
+            { "homeAway": "home", "team": { "abbreviation": "ATL" }, "score": "107" }
+          ]
+        },
+        {
+          "id": "e2",
+          "date": "2026-11-10T00:30:00Z",
+          "statusType": { "completed": false },
+          "competitors": [
+            { "homeAway": "home", "team": { "abbreviation": "ATL" }, "score": "98" },
+            { "homeAway": "away", "team": { "abbreviation": "BOS" }, "score": "102" }
+          ]
+        },
+        {
+          "id": "e3",
+          "date": "2026-12-01T01:00:00Z",
+          "statusType": { "completed": true },
+          "competitors": [
+            { "homeAway": "away", "team": { "abbreviation": "ATL" }, "score": "119" },
+            { "homeAway": "home", "team": { "abbreviation": "BOS" }, "score": "121" }
+          ]
+        },
+        {
+          "id": "e4",
+          "date": "2027-01-01T01:00:00Z",
+          "status": "pre",
+          "statusType": { "completed": false, "state": "pre", "name": "STATUS_SCHEDULED" },
+          "competitors": [
+            { "homeAway": "home", "team": { "abbreviation": "ATL" }, "score": "0" },
+            { "homeAway": "away", "team": { "abbreviation": "BOS" }, "score": "0" }
+          ]
+        }
+      ]
+    }
+  ],
+  "gameInfo": {
+    "venue": {
+      "fullName": "State Farm Arena",
+      "address": { "city": "Atlanta", "state": "GA" }
+    },
+    "attendance": 16018,
+    "officials": [
+      { "displayName": "Ref One" },
+      { "name": "Ref Two" },
+      { "displayName": "Ref Three" },
+      { "displayName": "Ref Four" }
+    ]
+  },
+  "leaders": [
+    {
+      "team": { "id": "2", "displayName": "Boston Celtics" },
+      "leaders": [
+        {
+          "name": "points",
+          "leaders": [
+            { "displayValue": "32", "value": 32.0, "athlete": { "displayName": "Jayson Tatum" } }
+          ]
+        },
+        {
+          "name": "rebounds",
+          "leaders": [
+            { "value": 11.0, "athlete": { "displayName": "Jaylen Brown" } }
+          ]
+        },
+        {
+          "name": "assists",
+          "leaders": [
+            { "value": 6.5, "athlete": { "displayName": "Derrick White" } }
+          ]
+        }
+      ]
+    },
+    {
+      "team": { "id": "1", "displayName": "Atlanta Hawks" },
+      "leaders": [
+        {
+          "name": "points",
+          "leaders": [
+            { "displayValue": "28", "athlete": { "displayName": "Trae Young" } }
+          ]
+        },
+        {
+          "name": "rebounds",
+          "leaders": [
+            { "displayValue": "9", "athlete": { "displayName": "Clint Capela" } }
+          ]
+        },
+        {
+          "name": "assists",
+          "leaders": [
+            { "displayValue": "14", "athlete": { "displayName": "Trae Young" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

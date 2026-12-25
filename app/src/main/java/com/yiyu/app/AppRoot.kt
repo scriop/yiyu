@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
@@ -27,8 +28,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +64,8 @@ import com.kyant.backdrop.effects.vibrancy
 import com.kyant.shapes.RoundedRectangle
 import com.yiyu.app.data.AppRepository
 import com.yiyu.app.ui.MainShell
+import com.yiyu.app.ui.components.UpdateController
+import com.yiyu.app.ui.components.UpdateDialogHost
 import com.yiyu.app.ui.legal.LegalCopy
 import com.yiyu.app.ui.liquidglass.LiquidGlassTheme
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
@@ -66,6 +74,7 @@ import com.yiyu.app.ui.liquidglass.LocalContentBackdrop
 import com.yiyu.app.ui.navigation.AboutRoute
 import com.yiyu.app.ui.navigation.AppearanceRoute
 import com.yiyu.app.ui.navigation.BoardFeedRoute
+import com.yiyu.app.ui.navigation.DataSourcesRoute
 import com.yiyu.app.ui.navigation.LegalDetailRoute
 import com.yiyu.app.ui.navigation.LoginRoute
 import com.yiyu.app.ui.navigation.MainShellRoute
@@ -78,6 +87,7 @@ import com.yiyu.app.ui.navigation.ThreadRoute
 import com.yiyu.app.ui.screens.AboutScreen
 import com.yiyu.app.ui.screens.AppearanceScreen
 import com.yiyu.app.ui.screens.BoardFeedScreen
+import com.yiyu.app.ui.screens.DataSourcesScreen
 import com.yiyu.app.ui.screens.LegalDetailScreen
 import com.yiyu.app.ui.screens.LoginPlaceholderScreen
 import com.yiyu.app.ui.screens.MatchDetailScreen
@@ -104,12 +114,32 @@ fun AppRoot(repo: AppRepository) {
         themeMode = settings.themeMode,
         accentIndex = settings.accentIndex,
         glassLevel = settings.glassLevel,
+        motionReduced = settings.motionReduced,
     ) {
         val colors = LiquidTheme.colors
         val bgBackdrop = rememberLayerBackdrop()
         val backStack = rememberNavBackStack(MainShellRoute)
         val pop: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
         val reduceMotion = settings.motionReduced
+        val updateScope = rememberCoroutineScope()
+        val updateController = remember { UpdateController(context.applicationContext, repo.settingsStore, updateScope) }
+        SideEffect {
+            updateController.attachActivity(context as? Activity)
+        }
+        var autoUpdateTriggered by remember { mutableStateOf(false) }
+
+        LaunchedEffect(settings.disclaimerAccepted) {
+            if (settings.disclaimerAccepted && settings.autoCheckUpdate && !autoUpdateTriggered) {
+                autoUpdateTriggered = true
+                updateController.autoCheckColdStart()
+            }
+        }
+        LaunchedEffect(updateController.notice) {
+            val msg = updateController.notice ?: return@LaunchedEffect
+            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+            updateController.consumeNotice()
+        }
+
 
         Box(modifier = Modifier.fillMaxSize()) {
             AuroraLayer(
@@ -131,25 +161,33 @@ fun AppRoot(repo: AppRepository) {
                                 if (reduceMotion) {
                                     EnterTransition.None togetherWith ExitTransition.None
                                 } else {
+                                    val spec = tween<androidx.compose.ui.unit.IntOffset>(
+                                        durationMillis = 350,
+                                        easing = CubicBezierEasing(0.32f, 0.72f, 0.0f, 1f),
+                                    )
                                     slideInHorizontally(
                                         initialOffsetX = { it },
-                                        animationSpec = tween<androidx.compose.ui.unit.IntOffset>(
-                                            durationMillis = 280,
-                                            easing = FastOutSlowInEasing,
-                                        ),
-                                    ) togetherWith ExitTransition.None
+                                        animationSpec = spec,
+                                    ) togetherWith slideOutHorizontally(
+                                        targetOffsetX = { (-it * 0.25f).toInt() },
+                                        animationSpec = spec,
+                                    )
                                 }
                             },
                             popTransitionSpec = {
                                 if (reduceMotion) {
                                     EnterTransition.None togetherWith ExitTransition.None
                                 } else {
-                                    EnterTransition.None togetherWith slideOutHorizontally(
+                                    val spec = tween<androidx.compose.ui.unit.IntOffset>(
+                                        durationMillis = 350,
+                                        easing = CubicBezierEasing(0.32f, 0.72f, 0.0f, 1f),
+                                    )
+                                    slideInHorizontally(
+                                        initialOffsetX = { (-it * 0.25f).toInt() },
+                                        animationSpec = spec,
+                                    ) togetherWith slideOutHorizontally(
                                         targetOffsetX = { it },
-                                        animationSpec = tween<androidx.compose.ui.unit.IntOffset>(
-                                            durationMillis = 280,
-                                            easing = FastOutSlowInEasing,
-                                        ),
+                                        animationSpec = spec,
                                     )
                                 }
                             },
@@ -157,12 +195,16 @@ fun AppRoot(repo: AppRepository) {
                                 if (reduceMotion) {
                                     EnterTransition.None togetherWith ExitTransition.None
                                 } else {
-                                    EnterTransition.None togetherWith slideOutHorizontally(
+                                    val spec = tween<androidx.compose.ui.unit.IntOffset>(
+                                        durationMillis = 220,
+                                        easing = FastOutSlowInEasing,
+                                    )
+                                    slideInHorizontally(
+                                        initialOffsetX = { (-it * 0.25f).toInt() },
+                                        animationSpec = spec,
+                                    ) togetherWith slideOutHorizontally(
                                         targetOffsetX = { it },
-                                        animationSpec = tween<androidx.compose.ui.unit.IntOffset>(
-                                            durationMillis = 120,
-                                            easing = FastOutSlowInEasing,
-                                        ),
+                                        animationSpec = spec,
                                     )
                                 }
                             },
@@ -215,6 +257,7 @@ fun AppRoot(repo: AppRepository) {
                                         onBack = pop,
                                         onOpenPlayer = { pid -> backStack.add(PlayerDetailRoute(pid)) },
                                         onOpenTeam = { box -> backStack.add(TeamDetailRoute(box.teamEspnId, box.teamName, box.teamLogoUrl)) },
+                                        onOpenTeamDetail = { r -> backStack.add(r) },
                                         motionReduced = reduceMotion,
                                     )
                                 }
@@ -272,7 +315,17 @@ fun AppRoot(repo: AppRepository) {
                                     AboutScreen(
                                         onOpenLegal = { title -> backStack.add(LegalDetailRoute(title)) },
                                         onBack = pop,
+                                        checkingUpdate = updateController.checking,
+                                        autoCheckUpdate = settings.autoCheckUpdate,
+                                        onCheckUpdate = { updateController.manualCheck() },
+                                        onToggleAutoCheck = { repo.settingsStore.setAutoCheckUpdate(it) },
+                                        motionReduced = reduceMotion,
+                                        onOpenDataSources = { backStack.add(DataSourcesRoute) },
                                     )
+                                }
+
+                                entry<DataSourcesRoute> {
+                                    DataSourcesScreen(onBack = pop)
                                 }
 
                                 entry<LegalDetailRoute> { key ->
@@ -297,6 +350,8 @@ fun AppRoot(repo: AppRepository) {
                     )
                 }
             }
+
+            UpdateDialogHost(controller = updateController, motionReduced = settings.motionReduced)
         }
     }
 }

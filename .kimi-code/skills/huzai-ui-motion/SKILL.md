@@ -20,7 +20,7 @@ metadata:
    - 底栏玻璃透镜结构（`GlassBottomBar` 高 `62dp`、槽高 `54dp`、标签 `11sp`、透镜宽严格 `itemWPx`、`graphicsLayer` 平移、透镜不叠 `blur`）不改成 Huzai 原始 `64/56dp`；本 Skill 提供的是 5 槽下仍符合节奏的信息排布规则。
    - 比赛卡 `20.dp` 圆角 `glassCard`、卡内**不重复显示赛事行 `leagueIntro`**、比分槽 `widthIn(88.dp, 112.dp)`、队标用方/圆角自适应展示 ESPN 透明底队徽（**不套 Huzai `CircleShape` 硬裁**，否则会切掉 ESPN 队徽四角）均保持项目定稿。
    - 底栏/频道条/分段控件的 `liquidLensDrag` 透镜手势栏**严禁再叠本 Skill 的卡片/chip 按压缩放 `pointerInput`**，避免干扰透镜拖动。
-4. **本 Skill 主导的范围（必须按它执行）**：信息流卡片尺寸/字号/间距节奏、列表条目间距、普通卡片与非透镜小按钮的按压反馈、二级页转场时长与视差规则、数据比例条过渡动效、下拉回顶防闪与加载更多防连发节奏。具体「Huzai 原值 vs 本项目采纳定稿」见下表与 `references/`。
+4. **本 Skill 主导的范围（必须按它执行）**：信息流卡片尺寸/字号/间距节奏、列表条目间距、普通卡片与非透镜小按钮的按压反馈、数据比例条过渡动效、下拉回顶防闪与加载更多防连发节奏。**注意（2026-12-25 更新）**：原「二级页 Huzai 盖入式转场」与「底栏点击 `280ms` 连滚切 Tab」条款已被用户最新 **iOS 27 对称视差（`-0.25`、350ms）+ 跨多槽 `scrollToPage` 瞬达与透镜桥接**规范取代，一律以根 `AGENTS.md` 最新条款与下表「本项目采纳定稿」列为准（下文 Huzai 原值列仅作历史出处参考，严禁照旧把代码改回下层静止盖入）。具体「Huzai 原值 vs 本项目采纳定稿」见下表与 `references/`。
 
 ## 本项目采纳定稿速查表（编码直接用这张表）
 
@@ -40,12 +40,12 @@ metadata:
 ### 动效（详见 `references/motion-spec.md`）
 | 场景 | Huzai 原值 | 本项目采纳定稿 |
 |---|---|---|
-| 二级页推入（盖入） | `tween(280)`（默认 `FastOutSlowInEasing`）、上层 `100% → 0` 全宽滑入、下层静止 | **`tween(280, easing = FastOutSlowInEasing)`**、上层 `initialOffsetX = { it }`、下层 `EnterTransition.None`（去掉旧 340ms 自定义曲线） |
-| 二级页返回（退场） | `tween(280)`、上层 `0 → 100%` 滑出、下层静止无视差 | **`tween(280, FastOutSlowInEasing)`**，pop 下层去掉 `-0.12f` 视差改 `EnterTransition.None` |
-| 预测性返回松手收尾 | 跟手 `1 - event.progress`；提交后 `tween(120)`；取消 `NonCancellable { progress.snapTo(1f) }` | `predictivePopTransitionSpec` 用 **`tween(120, easing = FastOutSlowInEasing)`**（下层仍 `EnterTransition.None`）；Nav3 自管跟手与回弹 |
-| 点击底栏切 Tab（非跟手拖动） | Huzai 主 Tab `tween(280)` 视差+淡切 | 保留 `HorizontalPager` 跟手横滑；点击时 `pagerState.animateScrollToPage(index, tween<Float>(280, easing = FastOutSlowInEasing))`（`motionReduced` 仍 `scrollToPage` 直跳） |
-| 小件/chip/胶囊按钮按压 | **按下 `0.90f`**、`spring(DampingRatioMediumBouncy, StiffnessHigh)`、Initial pass 立即捕获、无 ripple | 非透镜按钮/chip 统一挂 **`pressScaleFeedback(0.90f)`** |
-| 大卡片按压（信息流/比赛/球队球员卡等） | Huzai 大卡片走系统 ripple 无缩；本项目卡片 `indication = null` 无反馈 | 大卡片最外层 modifier 首位挂 **`pressScaleFeedback(0.97f)`**（项目适配值，缩卡片整体底+内容） |
+| 二级页推入（已被新规范取代） | Huzai 原值：`tween(280)` 上层盖入、下层静止 | **已被用户最新 iOS 27 对称视差规范取代（2026-12-25）**：`tween<IntOffset>(350, CubicBezierEasing(0.32f, 0.72f, 0.0f, 1f))`，上层 `initialOffsetX = { it }`（`100%→0`）`togetherWith` 下层 `slideOutHorizontally({ (-it * 0.25f).toInt() })`（`0→-25%` 左视差）；**下层不再静止** |
+| 二级页返回（已被新规范取代） | Huzai 原值：`tween(280)` 上层滑出、下层静止 | **已被新规范取代**：同一 `350ms CubicBezierEasing(0.32, 0.72, 0, 1)` spec，下层 `slideInHorizontally({ (-it * 0.25f).toInt() })`（`-25%→0`）`togetherWith` 上层 `slideOutHorizontally({ it })`（`0→100%`），与 push 严格互逆 |
+| 预测性返回松手收尾（已被新规范取代） | 跟手 `1 - event.progress`；提交后 Huzai `tween(120)` | `predictivePopTransitionSpec` 用 **`tween<IntOffset>(220, easing = FastOutSlowInEasing)`** 且下层同样 `slideInHorizontally({ (-it * 0.25f).toInt() })`（`-25%→0`）+ 上层 `slideOutHorizontally({ it })`（**禁止下层 `EnterTransition.None`**）；跟手与取消回弹由 Nav3 运行时驱动；`reduceMotion` 三者均 `None togetherWith None` |
+| 点击底栏切 Tab（已被新规范取代） | Huzai 主 Tab `tween(280)` 视差+淡切 | **已被新规范取代（2026-12-25）**：相邻槽（`|Δ| ≤ 1`）`animateScrollToPage(index, tween<Float>(260, FastOutSlowInEasing))` 连续滑页；跨多槽（`> 1`）`pagerState.scrollToPage(index)` 瞬达不闪中间页 + 底栏透镜 `bottomLensState.requestBridge` 用 `spring(0.85f, 420f)` 桥接滑到新槽后回落 `position()`；`motionReduced` 直接 `scrollToPage`；重选仍仅索引 0 首页回顶 |
+| 小件/chip/胶囊按钮按压 | **按下 `0.90f`**、Huzai 原弹簧 `MediumBouncy/High`（本项目已改无过冲）、Initial pass 立即捕获、无 ripple | 非透镜按钮/chip 挂 `pressScaleFeedback(0.90f)`；2026-12-25 起公共弹簧统一为 **`spring(1f, 520f, 0.001f)` 临界阻尼零过冲**（用户反馈弹跳显廉价） |
+| 大卡片按压（信息流/比赛/球队球员卡等） | Huzai 大卡片走系统 ripple 无缩 | 大卡片最外层 modifier 首位挂 **`pressScaleFeedback(0.98f)`**（2026-12-25 起由 0.97 调整为 0.98 + 临界阻尼无过冲，缩整体底+内容） |
 | 数据比例条过渡 | `tween(500, easing = FastOutSlowInEasing)`（球员/统计条 550ms 亦属同档） | 胜率条、两队数据对比双比例条统一 **`tween(500, FastOutSlowInEasing)`** 平滑变化 |
 | 减少动态效果 | Huzai 部分支持；项目全局 `motionReduced`/`reduceMotion` | `motionReduced = true` 时**所有按压缩放、进度条动画、转场动画全部关闭**直接到位 |
 | 重选已选中底栏 Tab | Huzai 首页/比赛重选发刷新信号 | **按项目最新规则：只在首页（索引 0）触发回顶 `homeVm.selectChannel(...)`，严禁比赛 Tab 重选强制刷新** |

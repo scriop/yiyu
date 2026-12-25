@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>球队对比卡 · 双队品牌色参考图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+  body { font-family: "MiSans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; background: #EEF1F7; color: #171A20; padding: 28px 30px; }
+  .head { margin-bottom: 20px; }
+  .title { font-size: 24px; line-height: 32px; font-weight: 700; }
+  .sub { font-size: 13px; line-height: 20px; color: #5A616D; margin-top: 4px; }
+  .grid { display: flex; gap: 24px; align-items: flex-start; }
+  .col { width: 390px; }
+  .cap { font-size: 14px; line-height: 20px; font-weight: 700; margin-bottom: 4px; }
+  .note { font-size: 12px; line-height: 18px; color: #68707E; margin-bottom: 10px; }
+  .surface { padding: 0; }
+  .card { border-radius: 26px; padding: 16px; background: #FFFFFF; border: 0.5px solid #DDE5F0; box-shadow: 0 2px 8px rgba(115,132,163,0.07); }
+  .dark-surface .card { background: #1A1D22; border-color: rgba(255,255,255,0.12); box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+  .dark-surface { background: #111418; padding: 14px; border-radius: 30px; }
+  .t1 { color: #171A20; } .t2 { color: #5A616D; } .t3 { color: #8A919E; }
+  .dark-surface .t1 { color: #F2F4F8; } .dark-surface .t2 { color: #A4ABB8; } .dark-surface .t3 { color: #737B89; }
+  .hair { height: 0.5px; background: rgba(0,0,0,0.075); margin: 12px 0; }
+  .dark-surface .hair { background: rgba(255,255,255,0.09); }
+  .hatch-box { width: 14px; height: 14px; border-radius: 3px; }
+  .solid-box { width: 14px; height: 14px; border-radius: 3px; }
+  .row { display: flex; align-items: center; }
+  .m-row { padding: 8px 0; }
+  .m-vals { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .m-val { font-size: 18px; line-height: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .m-lbl { font-size: 13px; line-height: 18px; font-weight: 500; }
+  .track-wrap { position: relative; height: 8px; }
+  .half-track { width: calc(50% - 4px); height: 8px; border-radius: 4px; overflow: hidden; position: relative; }
+</style>
+</head>
+<body>
+<div class="head">
+  <div class="title">两队数据对比卡 · 品牌色方案（色值取自本地 TeamDirectory.color1）</div>
+  <div class="sub">左队斜纹 = 左队品牌色 · 右队实色 = 右队品牌色 · 斜纹/实色纹理保留，兼顾色弱辨识与原定稿结构</div>
+</div>
+<div class="grid" id="grid"></div>
+
+<script>
+const LAL = { name: '湖人', logo: 'assets/lal.png', raw: '#552583', lightC: '#552583', darkC: '#8557C9',
+  stats: { avgPoints: 117.13, avgPointsAgainst: 112.4, fieldGoalPct: 47.86, avgRebounds: 41.8, avgAssists: 24.47, avgBlocks: 5.73, avgSteals: 10.17 } };
+
+
+
+function hatchBg(color, dark) {
+  // denser crisp stripes like Canvas hatch
+  return dark
+    ? `repeating-linear-gradient(135deg, ${color} 0px, ${color} 2px, rgba(255,255,255,0.05) 2px, rgba(255,255,255,0.05) 5px)`
+    : `repeating-linear-gradient(135deg, ${color} 0px, ${color} 2px, #FFFFFF 2px, #FFFFFF 5px)`;
+}
+
+function cardHTML(L, R, dark) {
+  const lc = dark ? L.darkC : L.lightC;
+  const rc = dark ? R.darkC : R.lightC;
+  const metrics = [
+    { label: '得分', lv: L.stats.avgPoints, rv: R.stats.avgPoints, pct: false },
+    { label: '失分', lv: L.stats.avgPointsAgainst, rv: R.stats.avgPointsAgainst, pct: false },
+    { label: '投篮命中率', lv: L.stats.fieldGoalPct, rv: R.stats.fieldGoalPct, pct: true },
+    { label: '篮板', lv: L.stats.avgRebounds, rv: R.stats.avgRebounds, pct: false },
+    { label: '助攻', lv: L.stats.avgAssists, rv: R.stats.avgAssists, pct: false },
+    { label: '盖帽', lv: L.stats.avgBlocks, rv: R.stats.avgBlocks, pct: false },
+    { label: '抢断', lv: L.stats.avgSteals, rv: R.stats.avgSteals, pct: false },
+  ];
+  const fmt = (v, pct) => pct ? `${Math.round(v)}%` : v.toFixed(1);
+  return `<div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div class="t1" style="font-size:17px;line-height:22px;font-weight:600">球队对比</div>
+      <div class="t3" style="font-size:11px;line-height:16px">赛季场均数据</div>
+    </div>
+    <div class="hair"></div>
+    <div class="row" style="justify-content:space-between;padding:2px 0 6px">
+      <div class="row" style="gap:6px">
+        <img src="${L.logo}" style="width:26px;height:26px;object-fit:contain" />
+        <div class="hatch-box" style="background:${hatchBg(lc, dark)};border:0.5px solid ${lc}55"></div>
+        <div class="t1 med" style="font-size:13px;line-height:18px;font-weight:600">${L.name}</div>
+      </div>
+      <div class="row" style="gap:6px">
+        <div class="t1 med" style="font-size:13px;line-height:18px;font-weight:600">${R.name}</div>
+        <div class="solid-box" style="background:${rc}"></div>
+        <img src="${R.logo}" style="width:26px;height:26px;object-fit:contain" />
+      </div>
+    </div>
+    ${metrics.map(m => {
+      if (m.pct) {
+        const lf = Math.max(0, Math.min(1, (m.lv || 0) / 100));
+        const rf = Math.max(0, Math.min(1, (m.rv || 0) / 100));
+        return `<div class="m-row">
+          <div class="m-vals">
+            <div class="m-val" style="color:${lc}">${fmt(m.lv, true)}</div>
+            <div class="m-lbl t2">${m.label}</div>
+            <div class="m-val" style="color:${rc}">${fmt(m.rv, true)}</div>
+          </div>
+          <div class="row" style="justify-content:space-between;gap:8px">
+            <div class="half-track" style="background:rgba(120,128,145,0.12)"><div style="position:absolute;left:0;top:0;bottom:0;width:${(lf*100).toFixed(1)}%;background:${hatchBg(lc, dark)}"></div></div>
+            <div class="half-track" style="background:rgba(120,128,145,0.12)"><div style="position:absolute;right:0;top:0;bottom:0;width:${(rf*100).toFixed(1)}%;background:${rc}"></div></div>
+          </div>
+        </div>`;
+      }
+      const sum = (m.lv || 0) + (m.rv || 0);
+      const share = sum > 0 ? (m.lv || 0) / sum : 0.5;
+      return `<div class="m-row">
+        <div class="m-vals">
+          <div class="m-val" style="color:${lc}">${fmt(m.lv, false)}</div>
+          <div class="m-lbl t2">${m.label}</div>
+          <div class="m-val" style="color:${rc}">${fmt(m.rv, false)}</div>
+        </div>
+        <div class="track-wrap">
+          <div style="position:absolute;left:0;top:0;bottom:0;width:calc(${(share*100).toFixed(2)}% - 2px);border-radius:4px;background:${hatchBg(lc, dark)}"></div>
+          <div style="position:absolute;right:0;top:0;bottom:0;width:calc(${((1-share)*100).toFixed(2)}% - 2px);border-radius:4px;background:${rc}"></div>
+        </div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function renderAll(T) {
+  const PHI = { name: '76人', logo: 'assets/team_20.png', lightC: '#006BB6', darkC: '#2E95EC', stats: T['20'] };
+  const BOS = { name: '凯尔特人', logo: 'assets/team_2.png', lightC: '#007A33', darkC: '#2EB35B', stats: T['2'] };
+  const SAS = { name: '马刺', logo: 'assets/team_24.png', lightC: '#6B7888', darkC: '#C4CED4', raw: '#C4CED4', stats: T['24'] };
+  const cols = [
+    { title: '① 浅色 · 湖人紫 vs 76人蓝', note: '左 #552583（湖人品牌紫） / 右 #006BB6（76人品牌蓝）', html: cardHTML(LAL, PHI, false), dark: false },
+    { title: '② 浅色 · 凯尔特人绿 vs 马刺银灰', note: '马刺原始 #C4CED4 在白底太浅，自动加深为可读银灰 #6B7888', html: cardHTML(BOS, SAS, false), dark: false },
+    { title: '③ 深色 · 湖人紫 vs 76人蓝', note: '深色底上过暗的品牌色适度提亮（#552583→#8557C9，#006BB6→#2E95EC）', html: cardHTML(LAL, PHI, true), dark: true },
+  ];
+  document.getElementById('grid').innerHTML = cols.map(c => `<div class="col ${c.dark ? 'dark-surface' : ''}" style="${c.dark ? '' : 'background:#F7F9FC;padding:14px;border-radius:30px'}">
+    <div class="cap" style="${c.dark ? 'color:#F2F4F8' : ''}">${c.title}</div>
+    <div class="note" style="${c.dark ? 'color:#A4ABB8' : ''}">${c.note}</div>
+    ${c.html}
+  </div>`).join('');
+}
+</script>
+<script>
+window.__INLINE_TEAMS__ = {
+  "20": {"avgPoints":110.3,"avgRebounds":40.3,"avgAssists":25.4,"fieldGoalPct":45.8,"avgBlocks":4.6,"avgSteals":8.4,"avgPointsAgainst":112.4},
+  "2": {"avgPoints":113.6,"avgRebounds":45.1,"avgAssists":27.2,"fieldGoalPct":45.3,"avgBlocks":4.5,"avgSteals":8.5,"avgPointsAgainst":104.5},
+  "24": {"avgPoints":115.6,"avgRebounds":47.0,"avgAssists":27.6,"fieldGoalPct":46.2,"avgBlocks":6.3,"avgSteals":8.7,"avgPointsAgainst":105.7}
+};
+document.addEventListener('DOMContentLoaded', () => renderAll(window.__INLINE_TEAMS__));
+</script>
+</body>
+</html>

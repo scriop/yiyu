@@ -62,6 +62,7 @@ fun LiquidButton(
     content: @Composable RowScope.() -> Unit
 ) {
     val colors = LiquidTheme.colors
+    val interactiveEnabled = isInteractive && !LocalMotionReduced.current
     val effectiveBackdrop = backdrop ?: LocalChromeBackdrop.current ?: LocalContentBackdrop.current
     val animationScope = rememberCoroutineScope()
     val interactiveHighlight = remember(animationScope) {
@@ -80,7 +81,7 @@ fun LiquidButton(
                 vibrancy(); blur(blurPx)
                 lens(lensH, lensA, chromaticAberration = false)
             },
-            layerBlock = if (isInteractive) {
+            layerBlock = if (interactiveEnabled) {
                 {
                     val w = size.width; val h = size.height
                     val p = interactiveHighlight.pressProgress
@@ -121,11 +122,11 @@ fun LiquidButton(
         modifier = baseModifier
             .clickable(
                 interactionSource = null,
-                indication = if (isInteractive) null else LocalIndication.current,
+                indication = if (interactiveEnabled) null else LocalIndication.current,
                 role = Role.Button, onClick = onClick
             )
             .then(
-                if (isInteractive) {
+                if (interactiveEnabled) {
                     Modifier.then(interactiveHighlight.modifier).then(interactiveHighlight.gestureModifier)
                 } else { Modifier }
             )

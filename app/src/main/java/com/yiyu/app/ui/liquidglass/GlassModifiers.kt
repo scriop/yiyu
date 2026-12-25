@@ -180,10 +180,12 @@ fun Modifier.liquidLensGlass(
     val innerRBase = with(density) { 2.dp.toPx() }
     val innerRStep = with(density) { 6.dp.toPx() }
     val dark = colors.isDark
+    val motionReduced = LocalMotionReduced.current
 
     if (backdrop == null) {
         return this
             .graphicsLayer {
+                if (motionReduced) return@graphicsLayer
                 val vx = (velocity * 0.22f).coerceIn(-0.10f, 0.10f)
                 scaleX = (1f + expandScaleX * pressProgress) / (1f - vx)
                 scaleY = (1f + expandScaleY * pressProgress) * (1f - vx * 0.5f)
@@ -212,9 +214,11 @@ fun Modifier.liquidLensGlass(
             InnerShadow(radius = with(density) { (innerRBase + innerRStep * pc).toDp() }, alpha = (if (dark) 0.18f else 0.06f) + 0.08f * pc)
         },
         layerBlock = {
-            val vx = (velocity * 0.22f).coerceIn(-0.10f, 0.10f)
-            scaleX = (1f + expandScaleX * pressProgress) / (1f - vx)
-            scaleY = (1f + expandScaleY * pressProgress) * (1f - vx * 0.5f)
+            if (!motionReduced) {
+                val vx = (velocity * 0.22f).coerceIn(-0.10f, 0.10f)
+                scaleX = (1f + expandScaleX * pressProgress) / (1f - vx)
+                scaleY = (1f + expandScaleY * pressProgress) * (1f - vx * 0.5f)
+            }
         },
         onDrawSurface = {
             val pc = pressProgress.coerceIn(0f, 1f)
