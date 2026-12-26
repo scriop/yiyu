@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yiyu.app.data.BoardTopic
 import com.yiyu.app.data.TeamDirectory
 import com.yiyu.app.ui.components.AppIcon
+import com.yiyu.app.ui.components.liquidRowPress
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ErrorRetryCard
 import com.yiyu.app.ui.liquidglass.MainTabHeaderBar
@@ -178,18 +180,20 @@ fun ZoneContent(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { vm.toggleGroup(cat.name) }
+                                        .liquidRowPress(shape = RoundedCornerShape(0.dp), onClick = { vm.toggleGroup(cat.name) })
                                         .padding(horizontal = 16.dp, vertical = 14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     BasicText(
                                         text = if (expanded) "收起" else "查看全部 ${cat.topics.size} 个板块",
-                                        style = TextStyle(color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                        style = TextStyle(color = colors.accentText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                                     )
-                                    BasicText(
-                                        text = if (expanded) "▲" else "▼",
-                                        style = TextStyle(color = colors.accent, fontSize = 10.sp, lineHeight = 12.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                    AppIcon(
+                                        pathData = AppIcons.Chevron,
+                                        tint = colors.accent,
+                                        size = 14.dp,
+                                        modifier = Modifier.graphicsLayer { rotationZ = if (expanded) -90f else 90f },
                                     )
                                 }
                             }
@@ -217,7 +221,7 @@ fun ZoneContent(
 
 @Composable
 fun ZoneTopChrome() {
-    MainTabHeaderBar(title = "专区", modifier = Modifier.padding(bottom = 10.dp))
+    MainTabHeaderBar(title = "专区")
 }
 
 
@@ -317,7 +321,7 @@ private fun TopicRow(topic: BoardTopic, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clickable(role = Role.Button, onClick = onClick)
+            .liquidRowPress(shape = RoundedCornerShape(0.dp), role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,

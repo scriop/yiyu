@@ -67,7 +67,7 @@ fun Modifier.pullToRefresh(
     val topBasePx = with(density) { indicatorTopPadding.toPx() }
 
     val colors = LiquidTheme.colors
-    val textColor = colors.accent
+    val textColor = colors.accentText
     val bgSolid = if (colors.isDark) Color(0xFF24272D) else Color(0xFFFFFFFF)
     val ringColor = if (colors.isDark) Color(0xFF3E4550) else Color(0xFFD0DAE8)
 

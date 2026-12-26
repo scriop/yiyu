@@ -1,6 +1,6 @@
 ---
 name: apple-ios-27-design
-description: Use when designing, building, restyling or reviewing an iPhone or iPad app or iOS-style UI so it matches Apple's own components, or when you need an exact iOS value. Holds the values from Apple's iOS and iPadOS 27 UI Kit (Apple Design Resources, Sketch v27.1.3) — every component's sizes, corner radii, insets, colours for each state in light and dark, text styles and Dynamic Type sizes, materials and Liquid Glass — for toolbars and navigation bars, tab bars, sidebars, sheets, popovers, buttons, menus, segmented controls, lists, text fields, keyboards, toggles, sliders, pickers, alerts, the status bar, Home Screen, Lock Screen and Control Center, including iPhone Duo. Also for drawing iPhone screens in images for a website or App Store page. Triggers include "iOS 27 kit", "iPhone tab bar size", "match Apple's toolbar", "exact iOS colour", "Liquid Glass values", «ستايل الآيفون», «مقاسات الآيفون», «ألوان iOS», «مكونات الآيفون».
+description: Use when designing, building, restyling or reviewing an iPhone or iPad app or iOS-style UI so it matches Apple's own components, or when you need an exact iOS value. Holds the values from Apple's iOS and iPadOS 27 UI Kit (Apple Design Resources, Sketch v27.1.3) — every component's sizes, corner radii, insets, colours for each state in light and dark, text styles and Dynamic Type sizes, materials and Liquid Glass — for toolbars and navigation bars, tab bars, sidebars, sheets, popovers, buttons, menus, segmented controls, lists, text fields, keyboards, toggles, sliders, pickers, alerts, the status bar, Home Screen, Lock Screen and Control Center, including iPhone Duo. Also for drawing iPhone screens in images for a website or App Store page, and for iOS-style HIG principles, Liquid Glass rules, contrast floors and Compose review notes (`references/hig-ios-style-review.md`). Triggers include "iOS 27 kit", "iPhone tab bar size", "match Apple's toolbar", "exact iOS colour", "Liquid Glass values", «ستايل الآيفون», «مقاسات الآيفون», «ألوان iOS», «مكونات الآيفون».
 metadata:
   summary: "Exact iOS 27 sizes, colours, type and Liquid Glass values from Apple's UI Kit."
   tags: ios, apple, design, liquid-glass, ui-kit
@@ -40,6 +40,7 @@ to the kits themselves; this skill holds only measured values and written descri
 | The fill a control uses per state | `references/control-styles.md` |
 | Safe areas and margins (the kit has them for iPhone Duo only) | `references/layout-guides.md` |
 | The kit's setup notes and licence, in summary | `references/getting-started.md` |
+| iOS-style HIG principles, Liquid Glass rules, contrast floors and iOS-first Compose review workflow (一域 ONEFIELD) | `references/hig-ios-style-review.md` |
 | One component | `references/<component>.md`, listed below |
 
 ## Components

@@ -54,9 +54,10 @@ fun HomeContent(
     onOpenThread: (String) -> Unit,
     modifier: Modifier = Modifier,
     motionReduced: Boolean = false,
+    favHeader: (@Composable () -> Unit)? = null,
 ) {
     val state by vm.ui.collectAsStateWithLifecycle()
-    val channels = AppRepository.HOME_CHANNELS
+    val channels = state.visibleChannels.ifEmpty { AppRepository.HOME_CHANNELS }
     val channel = channels.getOrElse(state.selectedIndex) { channels[0] }
     val page = state.pages[channel.id]
     val items = page?.items.orEmpty()
@@ -95,11 +96,17 @@ fun HomeContent(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (favHeader != null) {
+                item(key = "home_fav_strip", contentType = "fav_strip") {
+                    favHeader()
+                }
+            }
+
             if (page?.notice != null) {
                 item(key = "section_notice_${channel.id}", contentType = "notice") {
                     BasicText(
                         text = page.notice.orEmpty(),
-                        style = TextStyle(color = LiquidTheme.colors.accent, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        style = TextStyle(color = LiquidTheme.colors.accentText, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(start = 4.dp, end = 4.dp),
@@ -142,7 +149,9 @@ fun HomeTopChrome(
     onOpenSearch: () -> Unit,
     chromeBackdrop: com.kyant.backdrop.Backdrop?,
     reduceMotion: Boolean,
+    channelLabels: List<String> = AppRepository.HOME_CHANNELS.map { it.label },
 ) {
+    val labels = channelLabels.ifEmpty { AppRepository.HOME_CHANNELS.map { it.label } }
     Column(modifier = Modifier.fillMaxWidth()) {
         MainTabHeaderBar(
             title = "首页",
@@ -157,8 +166,8 @@ fun HomeTopChrome(
         )
         Spacer(Modifier.height(4.dp))
         GlassChannelBar(
-            items = AppRepository.HOME_CHANNELS.map { it.label },
-            selectedIndex = selectedIndex,
+            items = labels,
+            selectedIndex = selectedIndex.coerceIn(0, labels.lastIndex),
             onSelected = onChannelSelected,
             modifier = Modifier.padding(horizontal = 16.dp),
             backdrop = chromeBackdrop,

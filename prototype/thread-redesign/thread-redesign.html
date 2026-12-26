@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>一域 ONEFIELD · 虎扑帖子详情页阅读体验改版设计</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+  body { font-family: "MiSans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; background: #EEF1F7; color: #171A20; }
+  .wrap { padding: 26px 28px; }
+  .b-title { font-size: 23px; line-height: 32px; font-weight: 700; color: #14171C; }
+  .b-sub { font-size: 13px; line-height: 20px; color: #5D6472; margin: 4px 0 20px; }
+  .tri { display: flex; gap: 24px; align-items: flex-start; }
+  .cap-col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .cap-t { font-size: 15px; line-height: 22px; font-weight: 700; color: #222732; text-align: center; }
+  .cap-t span { display: block; text-align: center; font-weight: 400; font-size: 12px; color: #68707E; margin-top: 3px; max-width: 380px; line-height: 17px; }
+  .shell { width: 390px; height: 844px; border-radius: 42px; overflow: hidden; position: relative; box-shadow: 0 18px 42px rgba(20,28,48,0.15), 0 0 0 1px rgba(20,28,48,0.1), inset 0 0 0 4px #14171C; flex: none; }
+
+  .phone { --bg: #F2F2F7; --card: rgba(255,255,255,0.96); --t1: #10141F; --t2: #5A6069; --t3: #616975; --inner: rgba(112,122,145,0.08);
+    --sep: rgba(0,0,0,0.08); position: absolute; inset: 0; background: var(--bg); color: var(--t1); overflow: hidden; }
+  .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 32px; z-index: 30; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-size: 14px; font-weight: 600; }
+  .topbar { position: absolute; top: 32px; left: 0; right: 0; height: 56px; z-index: 30; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+  .round-btn { width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.88); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(40,52,85,0.07), inset 0 1px 0 #FFF; display: flex; align-items: center; justify-content: center; }
+  .page-title { position: absolute; left: 0; right: 0; text-align: center; font-size: 17px; line-height: 22px; font-weight: 600; pointer-events: none; }
+  .top-scrim { position: absolute; top: 0; left: 0; right: 0; height: 100px; z-index: 25; pointer-events: none; background: linear-gradient(to bottom, rgba(242,242,247,0.96), rgba(242,242,247,0.88) 72%, rgba(242,242,247,0)); }
+  .scroll { position: absolute; inset: 0; padding: 100px 16px 34px; overflow: hidden; z-index: 5; }
+  .card { background: var(--card); border-radius: 26px; border: 0.5px solid #CFD8E4; overflow: hidden; }
+  .row { display: flex; align-items: center; }
+  .t1 { color: var(--t1); } .t2 { color: var(--t2); } .t3 { color: var(--t3); }
+  .semi { font-weight: 600; }
+  .ell { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .sep { height: 0.5px; background: var(--sep); margin-left: 64px; }
+  .foot { font-size: 12px; line-height: 16px; color: var(--t3); padding: 8px 4px 0; }
+  .home-bar { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); width: 120px; height: 4px; border-radius: 99px; background: rgba(0,0,0,0.25); z-index: 40; }
+
+  .seg-mini { height: 34px; border-radius: 999px; background: rgba(118,118,128,0.12); padding: 2px; display: inline-flex; align-items: center; }
+  .seg-mini span { height: 30px; border-radius: 999px; padding: 0 14px; display: flex; align-items: center; font-size: 13px; font-weight: 500; color: var(--t2); }
+  .seg-mini span.on { background: #FFF; color: var(--t1); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+  .jump-btn { height: 34px; border-radius: 999px; background: #FFF; border: 0.5px solid #C4D0E2; padding: 0 11px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 500; color: var(--t2); }
+  .lz-tag { font-size: 11px; line-height: 14px; font-weight: 600; color: #F04444; background: rgba(240,68,68,0.09); border-radius: 6px; padding: 1px 5px; }
+  .avatar { border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #FFF; flex: none; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const ACC = '#F04444';
+function svg(paths, s = 18, c = 'currentColor', sw = 2) {
+  return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="flex:none">${paths}</svg>`;
+}
+const P_BACK = '<path d="M14.5 5l-7 7 7 7"/>';
+const P_SHARE = '<path d="M12 15V3.5m0 0L8 7.5m4-4 4 4 M7 10H5.8A1.8 1.8 0 0 0 4 11.8v7.4A1.8 1.8 0 0 0 5.8 21h12.4a1.8 1.8 0 0 0 1.8-1.8v-7.4a1.8 1.8 0 0 0-1.8-1.8H17"/>';
+const P_LIGHT = '<path d="M9 18h6m-5 2.5h4 M8.2 14.5a6 6 0 1 1 7.6 0c-.6.5-.8 1.5-.8 2h-6c0-.5-.2-1.5-.8-2Z"/>';
+
+function chrome(title) {
+  return `<div class="top-scrim"></div>
+    <div class="statusbar"><span>22:40</span><span style="font-size:11px">5G ▰ 100</span></div>
+    <div class="topbar"><div class="round-btn">${svg(P_BACK, 19, '#10141F')}</div><div class="page-title t1">${title}</div><div class="round-btn">${svg(P_SHARE, 18, '#10141F')}</div></div>
+    <div class="home-bar"></div>`;
+}
+function filterBar(mode = 'all') {
+  return `<div class="row" style="justify-content:space-between;height:40px;padding:0 2px;margin-bottom:8px">
+    <div class="seg-mini" style="height:36px">
+      <span class="${mode==='all'?'on':''}" style="height:32px">全部回复</span>
+      <span class="${mode==='lz'?'on':''}" style="height:32px">只看楼主</span>
+    </div>
+    <div class="jump-btn" style="height:36px">第 1 / 61 页 <span style="margin-left:4px;color:${ACC}">跳页 ›</span></div>
+  </div>`;
+}
+function avatar(initial, bg, size = 36) {
+  return `<div class="avatar" style="width:${size}px;height:${size}px;background:${bg};font-size:${Math.round(size*0.4)}px">${initial}</div>`;
+}
+
+function mainCard() {
+  return `<div class="card" style="padding:16px">
+    <div class="row" style="gap:10px">
+      ${avatar('不', '#D99B66', 40)}
+      <div style="flex:1;min-width:0">
+        <div class="t1 semi ell" style="font-size:15px;line-height:20px">不减30斤不改名</div>
+        <div class="t3 ell" style="font-size:12px;line-height:16px;margin-top:2px">楼主 · 4小时前 · 上海</div>
+      </div>
+      <span style="height:28px;border-radius:999px;background:rgba(255,255,255,0.9);border:0.5px solid #C4D0E2;padding:0 10px;display:inline-flex;align-items:center;font-size:12px;color:${ACC};font-weight:500">步行街 ›</span>
+    </div>
+    <div class="t1" style="font-size:20px;line-height:26px;font-weight:700;margin-top:12px">迷茫的职场新人们，这些知识没人会告诉你</div>
+    <div class="t1" style="font-size:16px;line-height:24px;margin-top:10px">先说结论：刚毕业头三年，别只顾着埋头干活。把试用期规则、合同条款和社保基数搞清楚，比加班重要得多。前阵子朋友公司的事就是个典型例子，给大家捋一捋经过——</div>
+    <div style="margin-top:12px;height:210px;border-radius:14px;background:linear-gradient(160deg,#DCEAF5,#B9D2E8);position:relative;display:flex;align-items:center;justify-content:center;color:#3E5B78;font-size:14px;font-weight:600;flex-direction:column;gap:6px">
+      <span>正文配图（点击全屏看原图）</span><span style="font-size:11px;font-weight:400;color:#52718E">左右滑动可切换本帖其它图片 · 支持双指缩放</span>
+    </div>
+    <div class="row" style="justify-content:space-between;margin-top:12px;padding-top:10px;border-top:0.5px solid rgba(0,0,0,0.07)">
+      <span class="t2 row" style="font-size:12px;gap:4px"><span style="display:flex;color:#C98A00">${svg(P_LIGHT, 13, '#C98A00', 1.9)}</span>点亮 72</span>
+      <span class="t3" style="font-size:12px">共 132 条回复</span>
+    </div>
+  </div>`;
+}
+
+function replyItem(idx, name, abg, time, lights, body, quote = null, subCount = 0, expanded = false, hasImg = false, isLz = false) {
+  return `<div style="padding:12px 16px;position:relative">
+    <div class="row" style="align-items:flex-start;gap:10px">
+      ${avatar(name.slice(0,1), abg, 36)}
+      <div style="flex:1;min-width:0">
+        <div class="row" style="justify-content:space-between">
+          <div class="row" style="gap:6px;min-width:0"><span class="t1 ell semi" style="font-size:14px;line-height:20px">${name}</span>${isLz ? '<span class="lz-tag">楼主</span>' : ''}</div>
+          <div class="row" style="gap:3px;flex:none"><span style="display:flex">${svg(P_LIGHT, 12, '#C98A00', 1.9)}</span><span class="t3" style="font-size:12px;line-height:16px">${lights}</span></div>
+        </div>
+        <div class="t3" style="font-size:12px;line-height:16px;margin-top:1px">${time} · #${idx}</div>
+        ${quote ? `<div style="margin-top:8px;background:rgba(112,122,145,0.08);border-radius:10px;padding:7px 9px;font-size:12px;line-height:17px;color:#5A6069"><span class="t3" style="font-size:11px">引用 › </span>@${quote}</div>` : ''}
+        <div class="t1" style="font-size:15px;line-height:22px;margin-top:6px">${body}</div>
+        ${hasImg ? `<div style="margin-top:8px;width:132px;height:88px;border-radius:10px;background:linear-gradient(135deg,#6F88A8,#334C6E);display:flex;align-items:center;justify-content:center;font-size:11px;color:#FFF">点击看大图</div>` : ''}
+        ${subCount > 0 || expanded ? `<div class="row" style="margin-top:6px;height:32px"><span style="font-size:13px;line-height:18px;font-weight:500;color:${ACC}">${expanded ? '收起回复 ∧' : `查看 ${subCount} 条回复 ›`}</span></div>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+function pageMainTop() {
+  return `<div class="phone"><div class="scroll">
+    ${mainCard()}
+    <div style="margin-top:14px">${filterBar('all')}</div>
+    <div class="card">
+      ${replyItem(1, '魔都理财老司机', '#5B8DB8', '3小时前 · 江苏', 45, '讲真，试用期被辞退绝大多数都是公司不想赔钱。记住一条：只要你不主动提离职，公司单方解除合同就拿不出法定理由，仲裁基本稳赢。')}
+    </div>
+  </div>` + chrome('步行街主干道') + `<div style="position:absolute;left:0;right:0;bottom:0;height:88px;z-index:24;background:linear-gradient(to bottom, rgba(242,242,247,0), rgba(242,242,247,0.95) 45%, #F2F2F7);pointer-events:none"></div><div class="home-bar"></div>`;
+}
+
+function pageCompactReplies() {
+  return `<div class="phone"><div class="scroll" style="padding-top:98px">
+    ${filterBar('all')}
+    <div class="card">
+      ${replyItem(1, '魔都理财老司机', '#5B8DB8', '3小时前', 45, '讲真，试用期被辞退绝大多数都是公司不想赔钱。记住一条：只要你不主动提离职，公司单方解除合同拿不出法定理由，仲裁基本稳赢。', null, 10)}
+      <div class="sep"></div>
+      ${replyItem(2, '虎扑第一老实人', '#6A9E78', '3小时前', 32, '补充一点：加班记录、考勤截图、工作群聊天记录平时一定要自己备份一份，别等公司把你企业微信踢了才想起来截图。', null, 0, false, true)}
+      <div class="sep"></div>
+      ${replyItem(3, '凯蜜只爱绿军', '#C08C4A', '2小时前', 18, '第二点太真实了，我前公司就是趁下班时间踢人出群。', '虎扑第一老实人：补充一点，加班记录…', 3)}
+      <div class="sep"></div>
+      ${replyItem(4, '魔都理财老司机', '#5B8DB8', '2小时前', 12, '对，还有社保缴费基数，很多小公司按最低基数交，真打起官司来这也是一笔钱。', null, 0, false, false, false)}
+      <div class="sep"></div>
+      ${replyItem(5, '理性看球的JR', '#7A6EB8', '1小时前', 5, '收藏了，虽然用不上但希望有朝一日别用上。', null, 2)}
+    </div>
+  </div>` + chrome('步行街主干道') + `<div style="position:absolute;left:0;right:0;bottom:0;height:60px;z-index:24;background:linear-gradient(to bottom, rgba(242,242,247,0), rgba(242,242,247,0.96) 60%);pointer-events:none"></div><div class="home-bar"></div>`;
+}
+
+function subReply(name, abg, lights, body, isLz = false) {
+  return `<div class="row" style="align-items:flex-start;gap:8px;padding:8px 0">
+    ${avatar(name.slice(0,1), abg, 26)}
+    <div style="flex:1;min-width:0">
+      <div class="row" style="justify-content:space-between"><div class="row" style="gap:5px"><span class="t1 semi" style="font-size:13px;line-height:18px">${name}</span>${isLz ? '<span class="lz-tag" style="font-size:10px;padding:0 4px">楼主</span>' : ''}</div><span class="t3" style="font-size:11px;line-height:14px">亮 ${lights}</span></div>
+      <div class="t1" style="font-size:14px;line-height:20px;margin-top:3px">${body}</div>
+    </div>
+  </div>`;
+}
+function pageSubReplies() {
+  return `<div class="phone"><div class="scroll" style="padding-top:98px">
+    <div class="card">
+      ${replyItem(1, '魔都理财老司机', '#5B8DB8', '3小时前', 45, '讲真，试用期被辞退绝大多数都是公司不想赔钱。记住一条：只要你不主动提离职，公司单方解除合同拿不出法定理由。', null, 10, true)}
+      <!-- 就地展开的楼中楼内嵌块 -->
+      <div style="margin:0 12px 10px 64px;background:rgba(112,122,145,0.08);border-radius:14px;padding:4px 12px 6px">
+        ${subReply('刚毕业的00后', '#7EA0C4', 12, '那如果 HR 口头逼我签「个人原因离职」呢？不签就不让走。')}
+        <div class="sep" style="margin-left:34px"></div>
+        ${subReply('魔都理财老司机', '#5B8DB8', 21, '@刚毕业的00后：一个字都别签！他越是催你越要留书面证据，正常打卡上班就行。', true)}
+        <div class="sep" style="margin-left:34px"></div>
+        ${subReply('劳动法小助手', '#6A9E78', 8, '正解，另外去仲裁不用请律师，准备好劳动合同和辞退通知书自己就能申请，免费的。')}
+        <div style="height:36px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:500;color:${ACC}">还有 7 条回复，点击加载更多</div>
+      </div>
+      <div class="sep"></div>
+      ${replyItem(2, '虎扑第一老实人', '#6A9E78', '3小时前', 32, '补充一点：加班记录、考勤截图、工作群聊天记录平时一定要自己备份。', null, 0)}
+    </div>
+    <div class="card" style="margin-top:14px;padding:12px 16px;text-align:center;font-size:13px;color:#5A616D">继续下滑自动加载第 2 页（共 61 页）</div>
+  </div>` + chrome('步行街主干道') + `<div class="home-bar"></div>`;
+}
+
+function overlayPage(kind) {
+  if (kind === 'img') {
+    return `<div style="position:absolute;inset:0;background:#0C0E12;z-index:50;display:flex;flex-direction:column">
+      <div style="height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;color:#FFF;font-size:15px;font-weight:600;margin-top:8px"><span style="font-size:24px;font-weight:400">×</span><span>2 / 5</span><span style="width:20px"></span></div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:center;padding:16px">
+        <div style="width:100%;height:420px;border-radius:12px;background:linear-gradient(160deg,#2B4366,#121D30);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,0.85);font-size:16px;font-weight:600;border:1px solid rgba(255,255,255,0.1)">全屏原图展示（ContentScale.Fit）</div>
+      </div>
+      <div style="text-align:center;color:rgba(255,255,255,0.55);font-size:12px;padding-bottom:38px">左右滑动切换图片 · 双指放大缩小 · 点击空白关闭</div>
+    </div>`;
+  }
+  if (kind === 'page') {
+    return `<div class="phone">${chrome('步行街主干道')}
+      <div class="scroll">${mainCard()}</div>
+      <div style="position:absolute;inset:0;background:rgba(41,41,58,0.23);z-index:50;display:flex;align-items:center;justify-content:center;padding:0 24px">
+        <div style="width:300px;border-radius:34px;background:#FFF;padding:14px;box-shadow:0 20px 48px rgba(0,0,0,0.22)">
+          <div style="padding:8px 8px 0">
+            <div style="font-size:17px;line-height:22px;font-weight:600;color:#10141F">跳转到指定页</div>
+            <div style="font-size:15px;line-height:22px;color:#5A6069;margin-top:10px">本帖共 61 页，输入 1–61 之间的页码</div>
+            <div style="height:52px;border-radius:999px;background:rgba(118,118,128,0.12);margin-top:14px;display:flex;align-items:center;padding:0 16px;font-size:17px;color:#8A919E">输入页码</div>
+            <div style="display:flex;gap:8px;margin-top:12px">
+              <span style="height:32px;border-radius:16px;background:rgba(118,118,128,0.1);padding:0 12px;display:flex;align-items:center;font-size:13px;color:#171A20">首页</span>
+              <span style="height:32px;border-radius:16px;background:rgba(118,118,128,0.1);padding:0 12px;display:flex;align-items:center;font-size:13px;color:#171A20">上一页</span>
+              <span style="height:32px;border-radius:16px;background:rgba(118,118,128,0.1);padding:0 12px;display:flex;align-items:center;font-size:13px;color:#171A20">末页</span>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;padding:24px 8px 0">
+            <div style="flex:1;height:48px;border-radius:99px;background:rgba(118,118,128,0.12);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:500">取消</div>
+            <div style="flex:1;height:48px;border-radius:99px;background:#F04444;color:#FFF;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600">跳转</div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+  // only starter page
+  return `<div class="phone"><div class="scroll" style="padding-top:98px">
+    ${filterBar('lz')}
+    <div class="card">
+      ${replyItem(1, '不减30斤不改名', '#D99B66', '3小时前', 28, '统一回复一下楼上几位兄弟：试用期合同我签了两年，试用期写的是 6 个月，是不是超期了？', null, 6, false, false, true)}
+      <div class="sep"></div>
+      ${replyItem(2, '不减30斤不改名', '#D99B66', '3小时前', 19, '谢谢大家的建议，我已经把打卡记录和聊天记录都导出来了，周一先去劳动监察大队咨询。', '魔都理财老司机：别主动提离职…', 12, false, false, true)}
+      <div class="sep"></div>
+      ${replyItem(3, '不减30斤不改名', '#D99B66', '2小时前', 33, '更新一下进展：公司人事刚刚找我谈话了，说可以协商赔偿 N+1，我接下来该怎么谈？', null, 48, false, false, true)}
+    </div>
+    <div class="foot" style="text-align:center;padding:14px 0">已加载至第 4 页，正在继续查找楼主回复…</div>
+  </div>` + chrome('步行街主干道') + `<div class="home-bar"></div>`;
+}
+
+function makePhone(html) { const p = document.createElement('div'); p.className = 'phone'; p.innerHTML = html; return p; }
+
+const qs = new URLSearchParams(location.search);
+const b = qs.get('b') || '1';
+const boards = {
+  '1': {
+    title: '虎扑帖子详情页改版（第一板）：主帖阅读 + 紧凑回复流 + 楼中楼就地展开',
+    sub: '去掉常驻底部统计胶囊（点亮/回复数收进主帖底部） · 过滤官方混入的平铺子回复只留真一级楼层 · 楼中楼直接在本楼下方内嵌展开 · 图片可点击全屏看原图',
+    items: [
+      { t: '① 主帖 + 回复筛选栏', s: '标题改 20/25 Bold、元信息去掉重复板块名；右上「步行街 ›」可直达板块；正文 16/24 阅读档', html: pageMainTop() },
+      { t: '② 紧凑回复列表（推荐密度）', s: '全部一级回复放在一张圆角卡里用分割线分隔：一屏看 4~5 条（旧版一屏仅 2~3 条），引用块、点亮、查看回复清晰分层', html: pageCompactReplies() },
+      { t: '③ 楼中楼就地展开 + 自动翻页', s: '点「查看 10 条回复 ›」直接在本楼下方展开子回复（带 @引用、楼主标），子回复多可继续加载', html: pageSubReplies() },
+    ],
+  },
+  '2': {
+    title: '虎扑帖子详情页改版（第二板）：图片查看器 + 页码跳转 + 只看楼主',
+    sub: '不做发帖/点亮等登录交互，纯阅读增强 · 跳页弹窗用 iOS 27 Kit Alert（300dp 圆角 34、48dp 双胶囊按钮） · 只看楼主自动翻页查找',
+    items: [
+      { t: '① 全屏图片查看器（App 内 Overlay）', s: '黑底大图 Fit 展示，左右滑切换本帖图片，双指缩放，点击空白或左上 × 关闭（不弹系统权限保存）', html: overlayPage('img') },
+      { t: '② 跳页选择弹窗', s: '顶部「第 1 / 61 页 · 跳页」点开：输入页码 + 首页/上一页/末页快捷键，直达任意页（1220 条回复不用死滑）', html: overlayPage('page') },
+      { t: '③ 「只看楼主」开启态', s: '只保留楼主本人发布的一级评论，自动连续翻页补拉查找，边拉边显示查找进度', html: overlayPage('lz') },
+    ],
+  },
+};
+const cfg = boards[b] || boards['1'];
+const w = document.createElement('div'); w.className = 'wrap';
+w.innerHTML = `<div class="b-title">${cfg.title}</div><div class="b-sub">${cfg.sub}</div><div class="tri" id="tri"></div>`;
+document.getElementById('app').appendChild(w);
+const tri = document.getElementById('tri');
+cfg.items.forEach(c => {
+  const col = document.createElement('div'); col.className = 'cap-col';
+  col.innerHTML = `<div class="cap-t">${c.t}<span>${c.s}</span></div>`;
+  const sh = document.createElement('div'); sh.className = 'shell';
+  sh.appendChild(makePhone(c.html)); col.appendChild(sh); tri.appendChild(col);
+});
+</script>
+</body>
+</html>

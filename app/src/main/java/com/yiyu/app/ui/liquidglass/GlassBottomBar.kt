@@ -92,7 +92,7 @@ fun GlassBottomBar(
         val lensState = activeLensState
         val tabTints = tabs.mapIndexed { index, _ ->
             animateColorAsState(
-                targetValue = if (index == lensState.localIndex) colors.accent else colors.tabLabel,
+                targetValue = if (index == lensState.localIndex) colors.accentText else colors.tabLabel,
                 animationSpec = tween(150),
                 label = "tabTint_$index",
             )

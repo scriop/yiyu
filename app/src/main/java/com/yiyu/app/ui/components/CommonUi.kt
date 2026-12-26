@@ -148,7 +148,7 @@ fun CompactFeedCard(
                                     .fillMaxSize()
                                     .padding(end = 4.dp, top = 2.dp, bottom = 2.dp)
                                     .background(
-                                        color = if (tag == "精华") Color(0xFFE68A00).copy(alpha = 0.16f) else colors.accentSoft,
+                                        color = if (tag == "精华") colors.gold.copy(alpha = 0.16f) else colors.accentSoft,
                                         shape = RoundedCornerShape(4.dp),
                                     ),
                                 contentAlignment = Alignment.Center,
@@ -156,10 +156,10 @@ fun CompactFeedCard(
                                 BasicText(
                                     text = tag,
                                     style = TextStyle(
-                                        color = if (tag == "精华") Color(0xFFC97700) else colors.accent,
-                                        fontSize = 10.sp,
+                                        color = if (tag == "精华") colors.gold else colors.accentText,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        lineHeight = 12.sp,
+                                        lineHeight = 13.sp,
                                         letterSpacing = 0.sp,
                                         lineHeightStyle = LiquidLineHeightStyle,
                                     ),
@@ -495,7 +495,7 @@ fun MatchHorizontalCard(
                             )
                             BasicText(
                                 text = match.liveStageText ?: match.statusDesc.ifBlank { "直播中" },
-                                style = TextStyle(color = colors.accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                style = TextStyle(color = colors.accentText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),
@@ -615,7 +615,7 @@ private fun WinProbInset(match: MatchItem, espn: MatchEspnOverlay, motionReduced
             ) {
                 BasicText(
                     "${match.home.name} $hp%",
-                    style = TextStyle(color = colors.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum", lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    style = TextStyle(color = colors.accentText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum", lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                 )
                 BasicText(
                     "${match.away.name} $ap%",
@@ -634,7 +634,7 @@ private fun WinProbInset(match: MatchItem, espn: MatchEspnOverlay, motionReduced
             ) {
                 BasicText(
                     "${match.home.name} ${formatProbPct(pre.homePct)}%",
-                    style = TextStyle(color = colors.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum", lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    style = TextStyle(color = colors.accentText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum", lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                 )
                 BasicText(
                     "${match.away.name} ${formatProbPct(pre.awayPct)}%",

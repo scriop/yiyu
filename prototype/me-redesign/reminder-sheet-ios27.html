@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>比赛开赛提醒面板 · iOS 27 呼吸感对比</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+  body { font-family: "MiSans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; background: #EEF1F7; color: #171A20; }
+  body.shot { width: 390px; height: 844px; overflow: hidden; background: #F7F9FC; }
+  .wrap { padding: 28px 34px; }
+  .b-title { font-size: 23px; line-height: 32px; font-weight: 700; color: #14171C; }
+  .b-sub { font-size: 13px; line-height: 20px; color: #5D6472; margin: 4px 0 20px; }
+  .tri { display: flex; gap: 28px; align-items: flex-start; }
+  .cap-col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .cap-t { font-size: 15px; line-height: 22px; font-weight: 700; color: #222732; }
+  .cap-t span { display: block; text-align: center; font-weight: 400; font-size: 12px; color: #68707E; margin-top: 3px; max-width: 380px; line-height: 17px; }
+  .shell { width: 390px; height: 844px; border-radius: 42px; overflow: hidden; position: relative; box-shadow: 0 18px 42px rgba(20,28,48,0.15), 0 0 0 1px rgba(20,28,48,0.1), inset 0 0 0 4px #14171C; }
+  body.shot .shell { border-radius: 0; box-shadow: none; }
+
+  .phone { position: absolute; inset: 0; background: #F7F9FC; color: #171A20; overflow: hidden; }
+  .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 15px; line-height: 20px; font-weight: 600; }
+  .topbar { position: absolute; top: 44px; left: 0; right: 0; height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+  .round-btn { width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.88); border: 0.5px solid #DBDBDB; display: flex; align-items: center; justify-content: center; font-size: 20px; color: #171A20; }
+  .card { background: #FFFFFF; border-radius: 26px; border: 0.5px solid #DDE5F0; margin: 12px 16px 0; padding: 16px; }
+
+  .overlay { position: absolute; inset: 0; background: rgba(41,41,58,0.23); z-index: 10; }
+  .sheet-pos { position: absolute; left: 16px; right: 16px; bottom: 20px; z-index: 20; }
+  .panel { border-radius: 34px; background: rgba(255,255,255,0.97); border: 0.5px solid #DDE5F0; box-shadow: 0 18px 46px rgba(0,0,0,0.16); overflow: hidden; }
+  .title { font-size: 17px; line-height: 22px; font-weight: 600; color: #171A20; letter-spacing: 0; }
+  .seg-wrap { height: 44px; border-radius: 22px; background: rgba(118,118,128,0.12); padding: 3px; display: flex; align-items: center; }
+  .seg-cell { flex: 1; height: 38px; border-radius: 19px; display: flex; align-items: center; justify-content: center; font-size: 14px; line-height: 20px; font-weight: 500; color: #5A616D; }
+  .seg-cell.on { background: #FFFFFF; color: #171A20; font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,0.10); }
+  .btn { height: 48px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 15px; line-height: 20px; font-weight: 500; }
+  .home-bar { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); width: 120px; height: 4px; border-radius: 99px; background: rgba(0,0,0,0.3); z-index: 30; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+function bgPage() {
+  return `
+    <div class="statusbar"><span>17:43</span><span style="display:flex;gap:5px"><svg width="17" height="11" viewBox="0 0 18 12"><rect x="0" y="7" width="3" height="5" rx="1" fill="currentColor"/><rect x="5" y="5" width="3" height="7" rx="1" fill="currentColor"/><rect x="10" y="2" width="3" height="10" rx="1" fill="currentColor"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x="1" y="1" width="20" height="10" rx="3" fill="currentColor"/></svg></span></div>
+    <div class="topbar">
+      <div class="round-btn">‹</div>
+      <div style="font-size:17px;font-weight:600">比赛详情</div>
+      <div class="round-btn" style="color:#F04444"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8 M10 19.5a2.2 2.2 0 0 0 4 0"/></svg></div>
+    </div>
+    <div class="card" style="margin-top:108px;padding:20px 16px">
+      <div style="text-align:center;font-size:12px;color:#5A616D">NBA常规赛 · 12月26日 周六</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:18px">
+        <div style="text-align:center"><div style="width:48px;height:48px;border-radius:50%;background:rgba(240,68,68,0.08);margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#F04444">湖人</div><div style="font-size:13px;margin-top:6px">湖人</div></div>
+        <div style="text-align:center"><div style="font-size:34px;line-height:41px;font-weight:700">06:00</div><div style="font-size:12px;color:#8A919E;margin-top:2px">未开始</div></div>
+        <div style="text-align:center"><div style="width:48px;height:48px;border-radius:50%;background:rgba(0,136,255,0.08);margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#0A84FF">76</div><div style="font-size:13px;margin-top:6px">76人</div></div>
+      </div>
+    </div>
+    <div class="card" style="padding:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:17px;font-weight:600">赛前模型预测</span><span style="font-size:12px;color:#8A919E">仅供参考</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px"><span style="font-size:24px;font-weight:700;color:#F04444">54.2%</span><span style="font-size:12px;color:#5A616D">主客胜率预测</span><span style="font-size:24px;font-weight:700">45.8%</span></div>
+      <div style="height:6px;border-radius:99px;background:rgba(240,68,68,0.15);margin-top:10px;overflow:hidden"><div style="width:54.2%;height:100%;background:#F04444"></div></div>
+    </div>`;
+}
+const seg = `<div class="seg-wrap"><div class="seg-cell on">15 分钟</div><div class="seg-cell">30 分钟</div><div class="seg-cell">1 小时</div></div>`;
+const btns = `<div style="display:flex;flex-direction:column;gap:10px">
+  <div class="btn" style="background:rgba(118,118,128,0.12);color:#F04444">关闭本机提醒</div>
+  <div class="btn" style="background:rgba(118,118,128,0.12);color:#171A20">写入系统日历</div>
+  <div class="btn" style="background:rgba(118,118,128,0.12);color:#171A20">取消</div>
+</div>`;
+
+function vCurrent() {
+  return `<div class="phone">${bgPage()}<div class="overlay"></div>
+    <div class="sheet-pos"><div class="panel"><div style="padding:14px">
+      <div class="title">比赛开赛提醒</div>
+      <div style="height:4px"></div>
+      <div style="font-size:13px;line-height:18px;color:#5A616D">湖人 vs 76人 · 12月26日 06:00 · 已设 05:45 本机通知</div>
+      <div style="height:14px"></div>
+      ${seg}
+      <div style="height:14px"></div>
+      ${btns}
+    </div></div></div><div class="home-bar"></div></div>`;
+}
+function vKit() {
+  return `<div class="phone">${bgPage()}<div class="overlay"></div>
+    <div class="sheet-pos"><div class="panel"><div style="padding:14px">
+      <div style="padding:8px 8px 0 8px">
+        <div class="title">比赛开赛提醒</div>
+        <div style="height:10px"></div>
+        <div style="font-size:15px;line-height:22px;color:#5A616D">湖人 vs 76人 · 12月26日 06:00</div>
+        <div style="height:4px"></div>
+        <div style="font-size:13px;line-height:18px;color:#5A616D">已开启本机提醒 · 05:45 通知</div>
+      </div>
+      <div style="height:24px"></div>
+      ${seg}
+      <div style="height:14px"></div>
+      ${btns}
+    </div></div></div><div class="home-bar"></div></div>`;
+}
+function vCenter() {
+  return `<div class="phone">${bgPage()}<div class="overlay"></div>
+    <div class="sheet-pos"><div class="panel"><div style="padding:14px">
+      <div style="padding:8px 8px 0 8px;text-align:center">
+        <div class="title" style="text-align:center">比赛开赛提醒</div>
+        <div style="height:10px"></div>
+        <div style="font-size:15px;line-height:22px;color:#5A616D">湖人 vs 76人 · 12月26日 06:00</div>
+        <div style="height:6px"></div>
+        <div style="display:inline-flex;align-items:center;height:24px;border-radius:999px;background:rgba(240,68,68,0.08);padding:0 10px;font-size:12px;line-height:16px;color:#F04444;font-weight:500">已开启 · 05:45 通知</div>
+      </div>
+      <div style="height:22px"></div>
+      ${seg}
+      <div style="height:14px"></div>
+      ${btns}
+    </div></div></div><div class="home-bar"></div></div>`;
+}
+
+function makePhone(html) { const p = document.createElement('div'); p.className = 'phone'; p.innerHTML = html; return p; }
+const qs = new URLSearchParams(location.search);
+if (qs.get('shot') === '1') {
+  document.body.classList.add('shot');
+  const map = { cur: vCurrent, kit: vKit, center: vCenter };
+  const sh = document.createElement('div'); sh.className = 'shell';
+  sh.appendChild(makePhone((map[qs.get('p')] || vKit)()));
+  document.getElementById('app').appendChild(sh);
+} else {
+  const w = document.createElement('div'); w.className = 'wrap';
+  w.innerHTML = `<div class="b-title">「比赛开赛提醒」底部面板：iOS 27 是怎么排标题与提示信息的？</div>
+    <div class="b-sub">iOS 27 UI Kit 实测：Action Sheet 文字也是左对齐，靠的是「22dp 呼吸内缩 + 10dp 标题行距 + 15pt 短说明 + 24dp 底部留白」，不是居中，也不是把长句挤在一起</div>
+    <div class="tri" id="tri"></div>`;
+  document.getElementById('app').appendChild(w);
+  const tri = document.getElementById('tri');
+  [
+    { t: '① 现状（代码当前排版）', s: '左边距只有 14dp 顶弧线、间距仅 4dp；长句带状态折成两行，显得挤', fn: vCurrent },
+    { t: '② iOS 27 Kit 左对齐呼吸版（推荐）', s: '左/顶距 22dp、行距 10dp、比赛时间单行 15/22、状态独立一行，留 24dp 到分段控件', fn: vKit },
+    { t: '③ 备选：居中标题区版', s: '如果更喜欢居中视觉，标题与比赛信息居中，状态做小胶囊居中', fn: vCenter },
+  ].forEach(c => {
+    const col = document.createElement('div'); col.className = 'cap-col';
+    col.innerHTML = `<div class="cap-t">${c.t}<span>${c.s}</span></div>`;
+    const sh = document.createElement('div'); sh.className = 'shell';
+    sh.appendChild(makePhone(c.fn())); col.appendChild(sh); tri.appendChild(col);
+  });
+}
+</script>
+</body>
+</html>

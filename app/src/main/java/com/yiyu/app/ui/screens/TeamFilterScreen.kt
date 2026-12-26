@@ -2,9 +2,11 @@ package com.yiyu.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -41,9 +43,9 @@ import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.MatchTeamBadge
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.components.pressScaleFeedback
+import com.yiyu.app.ui.components.liquidButtonPress
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.solidGlassButton
-import com.yiyu.app.ui.liquidglass.tintedGlassButton
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.glassCapsule
 import com.yiyu.app.ui.liquidglass.glassCard
@@ -73,29 +75,6 @@ fun TeamFilterScreen(
     SubPageScaffold(
         title = "筛选球队",
         onBack = onBack,
-        bottomBar = { _ ->
-            Box(
-                modifier = Modifier
-                    .pressScaleFeedback(targetScale = 0.90f, enabled = !settings.motionReduced)
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .glassCapsule(backdrop = null)
-                    .clickable(role = Role.Button, onClick = onBack),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    text = if (selected.isEmpty()) "显示全部赛程" else "完成 · 已选 ${selected.size} 支球队",
-                    style = TextStyle(
-                        color = colors.accent,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        lineHeight = 21.sp,
-                        letterSpacing = 0.sp,
-                        lineHeightStyle = LiquidLineHeightStyle,
-                    ),
-                )
-            }
-        },
     ) { pad ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -141,13 +120,14 @@ fun TeamFilterScreen(
                         Box(
                             modifier = Modifier
                                 .heightIn(min = 44.dp)
-                                .clickable(role = Role.Button) { query = "" }
+                                .widthIn(min = 44.dp)
+                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { query = "" }
                                 .padding(start = 8.dp),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             BasicText(
                                 "清除",
-                                style = TextStyle(color = colors.accent, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                style = TextStyle(color = colors.accentText, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                             )
                         }
                     }
@@ -166,14 +146,21 @@ fun TeamFilterScreen(
                         maxLines = 1,
                     )
                     if (selected.isNotEmpty()) {
-                        BasicText(
-                            "重置",
-                            style = TextStyle(color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable(role = Role.Button) { vm.setSelected(emptySet()) }
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
+                                .heightIn(min = 44.dp)
+                                .widthIn(min = 44.dp)
+                                .liquidButtonPress { vm.setSelected(emptySet()) }
+                                .padding(start = 8.dp),
+                            contentAlignment = Alignment.CenterEnd,
+                        ) {
+                            BasicText(
+                                "重置",
+                                style = TextStyle(color = colors.accentText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
                     }
                 }
             }
@@ -215,16 +202,26 @@ fun TeamFilterScreen(
                                         text = if (chosenInGroup > 0) "已选 $chosenInGroup / ${g.teams.size}" else "共 ${g.teams.size} 支球队",
                                         style = TextStyle(color = colors.text3, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                                     )
-                                    BasicText(
-                                        text = "全选本组",
-                                        style = TextStyle(color = colors.accent, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                    Box(
                                         modifier = Modifier
+                                            .heightIn(min = 44.dp)
+                                            .widthIn(min = 44.dp)
                                             .clip(RoundedCornerShape(8.dp))
-                                            .clickable(role = Role.Button) {
-                                                vm.setSelected(selected + g.teams.map { it.key }.toSet())
-                                            }
-                                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                                    )
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                role = Role.Button,
+                                            ) { vm.setSelected(selected + g.teams.map { it.key }.toSet()) }
+                                            .padding(horizontal = 6.dp),
+                                        contentAlignment = Alignment.CenterEnd,
+                                    ) {
+                                        BasicText(
+                                            text = "全选本组",
+                                            style = TextStyle(color = colors.accentText, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
                                 }
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -255,10 +252,10 @@ private fun TeamFilterChip(opt: TeamFilterOption, selected: Boolean, onClick: ()
         modifier = Modifier
             .pressScaleFeedback(targetScale = 0.90f, enabled = !motionReduced)
             .then(
-                if (selected) Modifier.tintedGlassButton(RoundedCornerShape(17.dp))
+                if (selected) Modifier.solidGlassButton(RoundedCornerShape(17.dp))
                 else Modifier.solidGlassButton(RoundedCornerShape(17.dp), fillColor = colors.innerFill),
             )
-            .clickable(role = Role.Checkbox, onClick = onClick)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Checkbox, onClick = onClick)
             .height(34.dp)
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -268,7 +265,7 @@ private fun TeamFilterChip(opt: TeamFilterOption, selected: Boolean, onClick: ()
         BasicText(
             text = opt.teamName,
             style = TextStyle(
-                color = if (selected) colors.accent else colors.text1,
+                color = if (selected) colors.accentText else colors.text1,
                 fontSize = 13.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 lineHeight = 18.sp,

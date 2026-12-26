@@ -15,12 +15,14 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -39,9 +41,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -49,7 +52,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import com.yiyu.app.ui.liquidglass.tintedGlassButton
 import kotlinx.coroutines.launch
 
 import androidx.compose.ui.Alignment
@@ -57,15 +59,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kyant.shapes.Capsule
 import com.yiyu.app.data.FestivalCalendar
 import com.yiyu.app.data.FestivalTheme
 import com.yiyu.app.data.MatchFilterLogic
@@ -76,6 +81,11 @@ import com.yiyu.app.ui.components.ErrorRetryCard
 import com.yiyu.app.ui.components.MatchHorizontalCard
 import com.yiyu.app.ui.components.MatchSkeletonCard
 import com.yiyu.app.ui.components.formatClockHm
+import com.yiyu.app.ui.components.liquidButtonPress
+import com.yiyu.app.ui.components.liquidRowPress
+import com.yiyu.app.ui.liquidglass.scheme1Thumb
+import com.yiyu.app.ui.liquidglass.scheme1TrackCapsule
+import com.yiyu.app.ui.liquidglass.solidGlassButton
 import com.yiyu.app.ui.components.pressScaleFeedback
 import com.yiyu.app.ui.components.pullToRefresh
 import com.yiyu.app.ui.liquidglass.MainTabHeaderBar
@@ -88,6 +98,7 @@ import com.yiyu.app.ui.state.MatchViewModel
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import kotlinx.coroutines.delay
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 fun MatchContent(
@@ -171,39 +182,87 @@ fun MatchContent(
                 motionReduced = motionReduced,
             )
         }
-        if (ui.filterTeamKeys.isNotEmpty()) {
+        if (ui.filterTeamKeys.isNotEmpty() || (ui.teamFilterPaused && ui.savedTeamFilterCount > 0)) {
             item(key = "match_team_filter_banner", contentType = "filter_banner") {
-                Row(
+                val paused = ui.teamFilterPaused && ui.savedTeamFilterCount > 0
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .glassCard(18.dp)
-                        .clickable(role = Role.Button, onClick = onOpenFilter)
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                        .glassCard(20.dp),
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Box(Modifier.size(6.dp).background(colors.accent, RoundedCornerShape(percent = 50)))
-                        BasicText(
-                            text = "已筛选 ${ui.filterTeamKeys.size} 支球队 · 点此调整",
-                            style = TextStyle(color = colors.text2, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                        )
-                    }
-                    Box(
                         modifier = Modifier
-                            .heightIn(min = 36.dp)
-                            .widthIn(min = 52.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(role = Role.Button) { vm.clearTeamFilter() },
-                        contentAlignment = Alignment.Center,
+                            .fillMaxWidth()
+                            .padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        BasicText(
-                            text = "清除",
-                            style = TextStyle(color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                        )
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .liquidRowPress(shape = RoundedCornerShape(10.dp), role = Role.Button, onClick = onOpenFilter)
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box(Modifier.size(6.dp).background(if (paused) colors.text3 else colors.accent, RoundedCornerShape(percent = 50)))
+                            Column(modifier = Modifier.weight(1f)) {
+                                BasicText(
+                                    text = if (paused) "球队筛选已暂停（保留 ${ui.savedTeamFilterCount} 支）" else "已筛选 ${ui.filterTeamKeys.size} 支球队 · 点此调整",
+                                    style = TextStyle(color = colors.text2, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    softWrap = false,
+                                )
+                                if (paused) {
+                                    Spacer(Modifier.height(2.dp))
+                                    BasicText(
+                                        text = "显示全部赛程",
+                                        style = TextStyle(color = colors.text3, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .widthIn(min = 44.dp)
+                                .liquidButtonPress {
+                                    if (paused) vm.resumeTeamFilter() else vm.pauseTeamFilter()
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .height(30.dp)
+                                    .solidGlassButton(Capsule())
+                                    .padding(horizontal = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                BasicText(
+                                    text = if (paused) "恢复筛选" else "暂停",
+                                    style = TextStyle(color = colors.accentText, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .widthIn(min = 44.dp)
+                                .liquidButtonPress(onClick = { vm.clearTeamFilter() }),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicText(
+                                text = "清除",
+                                style = TextStyle(color = colors.text2, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
                     }
                 }
             }
@@ -248,7 +307,7 @@ fun MatchContent(
                             BasicText(
                                 text = "调整筛选球队",
                                 style = TextStyle(color = colors.text2, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                                modifier = Modifier.clickable(role = Role.Button, onClick = onOpenFilter).padding(8.dp),
+                                modifier = Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).liquidButtonPress(onClick = onOpenFilter).padding(horizontal = 8.dp),
                             )
                         } else if (nearest != null && nearest != ui.selectedDay) {
                             Spacer(Modifier.height(14.dp))
@@ -357,6 +416,7 @@ fun MatchTopChrome(
             onSelectDay = onSelectDay,
             modifier = Modifier.padding(horizontal = 16.dp),
             motionReduced = motionReduced,
+            backdrop = chromeBackdrop,
         )
     }
 }
@@ -367,6 +427,7 @@ private fun MatchDateStrip(
     onSelectDay: (String) -> Unit,
     modifier: Modifier = Modifier,
     motionReduced: Boolean = false,
+    backdrop: com.kyant.backdrop.Backdrop? = null,
 ) {
     val colors = LiquidTheme.colors
     var todayStr by remember { mutableStateOf(MatchFilterLogic.formatBjDay(System.currentTimeMillis())) }
@@ -406,15 +467,45 @@ private fun MatchDateStrip(
         androidx.compose.foundation.layout.BoxWithConstraints(
             modifier = Modifier.weight(1f).height(44.dp),
         ) {
+            val density = LocalDensity.current
             val contentW = maxWidth - 6.dp
             // 常态切换区间内的宽度落在 22..48dp 线性段内，不触发 cap 拐点跳变
             val chipWidth = ((contentW - chipSpacing * (visibleCount - 1)) / visibleCount).coerceIn(22.dp, 48.dp)
             val thresholdPx = 36.dp
+            val rowInnerContentW = chipWidth * visibleCount + chipSpacing * (visibleCount - 1)
+            val centerGap = ((contentW - rowInnerContentW) / 2).coerceAtLeast(0.dp)
+            val baseXPx = with(density) { (3.dp + centerGap).toPx() }
+            val stridePx = with(density) { (chipWidth + chipSpacing).toPx() }
+            val slotIdx = visibleDays.indexOfFirst { it.dateStr == selectedDay }
+            val posAnim = remember { Animatable(slotIdx.coerceAtLeast(0).toFloat(), Float.VectorConverter) }
+            LaunchedEffect(slotIdx, windowStart, motionReduced) {
+                if (slotIdx < 0) return@LaunchedEffect
+                if (motionReduced) posAnim.snapTo(slotIdx.toFloat())
+                else posAnim.animateTo(slotIdx.toFloat(), tween(260, easing = FastOutSlowInEasing))
+            }
+
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .scheme1TrackCapsule(colors.isDark),
+            )
+            if (slotIdx >= 0) {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .offset {
+                            IntOffset((baseXPx + posAnim.value * stridePx).roundToInt(), 0)
+                        }
+                        .width(chipWidth)
+                        .height(38.dp)
+                        .scheme1Thumb(RoundedCornerShape(17.dp), colors.isDark, shadowDp = 2.dp),
+                )
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(44.dp)
-                    .glassCard(20.dp)
                     .padding(horizontal = 3.dp)
                     .pointerInput(days.size, windowStart) {
                         var dragSum = 0f
@@ -441,17 +532,12 @@ private fun MatchDateStrip(
             ) {
                 for (d in visibleDays) {
                     val active = d.dateStr == selectedDay
-                    val cellBg by animateColorAsState(
-                        targetValue = if (active) colors.accentSoft else Color.Transparent,
-                        animationSpec = tween(200),
-                        label = "dayCellBg",
-                    )
                     Column(
                         modifier = Modifier
                             .width(chipWidth)
                             .height(38.dp)
                             .clip(RoundedCornerShape(17.dp))
-                            .background(cellBg)
+                            .background(Color.Transparent)
                             .clickable(
                                 interactionSource = null,
                                 indication = null,
@@ -464,7 +550,7 @@ private fun MatchDateStrip(
                         BasicText(
                             text = d.dowLabel,
                             style = TextStyle(
-                                color = if (active) colors.accent else colors.text2,
+                                color = if (active) colors.accentText else colors.text2,
                                 fontSize = 11.sp,
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                                 lineHeight = 12.sp,
@@ -476,7 +562,7 @@ private fun MatchDateStrip(
                         BasicText(
                             text = d.dayNum.toString(),
                             style = TextStyle(
-                                color = if (active) colors.accent else colors.text1,
+                                color = if (active) colors.accentText else colors.text1,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 fontFeatureSettings = "tnum",
@@ -504,8 +590,8 @@ private fun MatchDateStrip(
                     modifier = Modifier
                         .height(44.dp)
                         .pressScaleFeedback(targetScale = 0.94f, enabled = !motionReduced)
-                        .tintedGlassButton(RoundedCornerShape(20.dp))
-                        .clickable(role = Role.Button, onClick = {
+                        .solidGlassButton(RoundedCornerShape(20.dp))
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = {
                             onSelectDay(todayStr)
                             val idx = days.indexOfFirst { d -> d.dateStr == todayStr }
                             if (idx >= 0) windowStart = (idx - 3).coerceIn(0, maxStart)
@@ -516,7 +602,7 @@ private fun MatchDateStrip(
                     BasicText(
                         text = "回到今日",
                         style = TextStyle(
-                            color = colors.accent,
+                            color = colors.accentText,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             lineHeight = 16.sp,
@@ -551,12 +637,11 @@ private fun MatchSportChips(
             Box(
                 modifier = Modifier
                     .pressScaleFeedback(targetScale = 0.90f, enabled = !motionReduced)
-                    .clip(RoundedCornerShape(percent = 50))
                     .then(
-                        if (active) Modifier.background(colors.accent, RoundedCornerShape(percent = 50))
+                        if (active) Modifier.solidGlassButton(RoundedCornerShape(percent = 50))
                         else Modifier.glassCapsule(backdrop = null, surfaceAlphaBoost = 0.18f)
                     )
-                    .clickable(role = Role.Button, onClick = { onSelectSport(f) })
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = { onSelectSport(f) })
                     .height(34.dp)
                     .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
@@ -564,7 +649,7 @@ private fun MatchSportChips(
                 BasicText(
                     text = f.label,
                     style = TextStyle(
-                        color = if (active) Color.White else colors.text1,
+                        color = if (active) colors.accentText else colors.text1,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         lineHeight = 18.sp,

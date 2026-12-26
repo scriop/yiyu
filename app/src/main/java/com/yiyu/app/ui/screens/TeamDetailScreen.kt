@@ -2,6 +2,7 @@ package com.yiyu.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,13 +45,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.yiyu.app.data.EspnEvent
 import com.yiyu.app.data.EspnMatchMapping
+import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.data.TeamDetailLogic
+import com.yiyu.app.data.decodeRecentEntries
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ErrorRetryCard
+import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.components.MatchTeamBadge
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.components.pressScaleFeedback
@@ -60,7 +65,6 @@ import com.yiyu.app.ui.liquidglass.LocalContentBackdrop
 import com.yiyu.app.ui.liquidglass.TopBarIconButton
 import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.liquidglass.solidGlassButton
-import com.yiyu.app.ui.liquidglass.tintedGlassButton
 import com.yiyu.app.ui.navigation.MatchDetailRoute
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -107,6 +111,7 @@ fun TeamDetailScreen(
     onOpenPlayer: (String) -> Unit = {},
     onOpenMatch: (MatchDetailRoute) -> Unit = {},
     motionReduced: Boolean = false,
+    settingsStore: SettingsStore? = null,
 ) {
     val colors = LiquidTheme.colors
 
@@ -197,6 +202,7 @@ fun TeamDetailScreen(
                         motionReduced = motionReduced,
                         onOpenPlayer = onOpenPlayer,
                         onOpenMatch = onOpenMatch,
+                        settingsStore = settingsStore,
                     )
                     1 -> TeamScheduleTab(
                         vm = vm,
@@ -248,7 +254,7 @@ private fun ScheduleToolsBar(
                         modifier = Modifier
                             .height(44.dp)
                             .clip(RoundedCornerShape(999.dp))
-                            .clickable(role = Role.Tab, onClick = { onVenueChange(idx) }),
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Tab, onClick = { onVenueChange(idx) }),
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
@@ -256,15 +262,14 @@ private fun ScheduleToolsBar(
                                 .height(32.dp)
                                 .pressScaleFeedback(0.90f, enabled = !motionReduced)
                                 .then(
-                                    if (sel) Modifier.tintedGlassButton(RoundedCornerShape(999.dp))
-                                    else Modifier.solidGlassButton(RoundedCornerShape(999.dp)),
+                                    Modifier.solidGlassButton(RoundedCornerShape(999.dp)),
                                 )
                                 .padding(horizontal = 14.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             BasicText(
                                 label,
-                                style = tdStyle(if (sel) colors.accent else colors.text2, 12, 16, FontWeight.Medium),
+                                style = tdStyle(if (sel) colors.accentText else colors.text2, 12, 16, FontWeight.Medium),
                                 maxLines = 1,
                             )
                         }
@@ -276,18 +281,18 @@ private fun ScheduleToolsBar(
                 modifier = Modifier
                     .height(44.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .clickable(role = Role.Button, onClick = onBackToToday),
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button, onClick = onBackToToday),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
                     modifier = Modifier
                         .height(32.dp)
                         .pressScaleFeedback(0.90f, enabled = !motionReduced)
-                        .tintedGlassButton(RoundedCornerShape(999.dp))
+                        .solidGlassButton(RoundedCornerShape(999.dp))
                         .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    BasicText("回到今天", style = tdStyle(colors.accent, 12, 16, FontWeight.Medium), maxLines = 1)
+                    BasicText("回到今天", style = tdStyle(colors.accentText, 12, 16, FontWeight.Medium), maxLines = 1)
                 }
             }
         }
@@ -304,7 +309,7 @@ private fun ScheduleToolsBar(
                         .width(46.dp)
                         .height(44.dp)
                         .clip(RoundedCornerShape(999.dp))
-                        .clickable(role = Role.Tab, onClick = { onMonthClick(idx) }),
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Tab, onClick = { onMonthClick(idx) }),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
@@ -313,14 +318,13 @@ private fun ScheduleToolsBar(
                             .height(28.dp)
                             .pressScaleFeedback(0.90f, enabled = !motionReduced)
                             .then(
-                                if (sel) Modifier.tintedGlassButton(RoundedCornerShape(999.dp))
-                                else Modifier.solidGlassButton(RoundedCornerShape(999.dp)),
+                                Modifier.solidGlassButton(RoundedCornerShape(999.dp)),
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
                         BasicText(
                             m.shortLabel,
-                            style = tdStyle(if (sel) colors.accent else colors.text2, 12, 16, if (sel) FontWeight.SemiBold else FontWeight.Medium),
+                            style = tdStyle(if (sel) colors.accentText else colors.text2, 12, 16, if (sel) FontWeight.SemiBold else FontWeight.Medium),
                             maxLines = 1,
                             softWrap = false,
                         )
@@ -339,8 +343,24 @@ private fun TeamOverviewTab(
     motionReduced: Boolean,
     onOpenPlayer: (String) -> Unit,
     onOpenMatch: (MatchDetailRoute) -> Unit,
+    settingsStore: SettingsStore? = null,
 ) {
     val colors = LiquidTheme.colors
+    val s = settingsStore
+    val appSettings = if (s != null) s.settings.collectAsStateWithLifecycle().value else null
+    val followedTeams = remember(appSettings?.followedTeamsJson) { decodeRecentEntries(appSettings?.followedTeamsJson) }
+    val onToggleTeamFollow = {
+        if (s != null) {
+            val st = s.toggleFollowTeam(vm.espnTeamId, vm.nameCn, vm.logoUrl)
+            val msg = when (st) {
+                "added" -> "已加入我的关注"
+                "removed" -> "已取消关注"
+                "limit" -> "最多关注 50 支球队"
+                else -> null
+            }
+            if (msg != null) LiquidToastBus.show(msg)
+        }
+    }
     val now = System.currentTimeMillis()
     val nextOrLive = remember(vm.schedule, now) {
         val live = vm.schedule.filter { isEspnLive(it.statusName) }.minByOrNull { it.startTimeMs }
@@ -391,17 +411,24 @@ private fun TeamOverviewTab(
                         )
                         Spacer(Modifier.height(3.dp))
                         val sub = if (st != null) "${st.groupLabel}第 ${st.rank} · ${st.wins}胜${st.losses}负" else "NBA 球队"
-                        BasicText(text = sub, style = tdStyle(colors.text2, 13, 18), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    if (vm.divisionLabel.isNotBlank()) {
-                        Spacer(Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .background(colors.innerFill, RoundedCornerShape(999.dp))
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                        ) {
-                            BasicText(vm.divisionLabel, style = tdStyle(colors.text2, 11, 15), maxLines = 1, softWrap = false)
+                        BasicText(text = sub, style = tdStyle(colors.text2, 13, 18), maxLines = 1, softWrap = false)
+                        if (vm.divisionLabel.isNotBlank()) {
+                            Spacer(Modifier.height(5.dp))
+                            Box(
+                                modifier = Modifier
+                                    .background(colors.innerFill, RoundedCornerShape(999.dp))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                BasicText(vm.divisionLabel, style = tdStyle(colors.text2, 11, 15), maxLines = 1, softWrap = false)
+                            }
                         }
+                    }
+                    if (settingsStore != null) {
+                        Spacer(Modifier.width(10.dp))
+                        FollowTogglePill(
+                            followed = followedTeams.any { it.id == vm.espnTeamId },
+                            onClick = onToggleTeamFollow,
+                        )
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -478,14 +505,14 @@ private fun NextGameCard(
             .fillMaxWidth()
             .glassCard(26.dp)
             .clip(RoundedCornerShape(26.dp))
-            .clickable(role = Role.Button, onClick = { onOpenMatch(TeamDetailLogic.espnEventToMatchRoute(e)) })
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button, onClick = { onOpenMatch(TeamDetailLogic.espnEventToMatchRoute(e)) })
             .padding(16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             BasicText("下一场比赛", style = tdStyle(colors.text2, 13, 18, FontWeight.SemiBold))
             BasicText(
                 if (isLive) "正在直播" else "NBA常规赛",
-                style = tdStyle(if (isLive) colors.accent else colors.text3, 11, 16),
+                style = tdStyle(if (isLive) colors.accentText else colors.text3, 11, 16),
             )
         }
         Spacer(Modifier.height(10.dp))
@@ -525,7 +552,7 @@ private fun NextGameCard(
         Spacer(Modifier.height(10.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             BasicText(if (isHome) "本队主场作战" else "本队客场作战", style = tdStyle(colors.text3, 12, 16))
-            BasicText("比赛前瞻", style = tdStyle(colors.accent, 13, 18, FontWeight.Medium), maxLines = 1)
+            BasicText("比赛前瞻", style = tdStyle(colors.accentText, 13, 18, FontWeight.Medium), maxLines = 1)
         }
     }
 }
@@ -554,7 +581,7 @@ private fun SeasonLeadersTripleCard(
                     .weight(1f)
                     .clip(RoundedCornerShape(16.dp))
                     .then(
-                        if (id.isNotBlank()) Modifier.clickable(role = Role.Button, onClick = { onOpenPlayer(id) }) else Modifier,
+                        if (id.isNotBlank()) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button, onClick = { onOpenPlayer(id) }) else Modifier,
                     )
                     .padding(horizontal = 2.dp, vertical = 6.dp)
                 Column(modifier = colMod, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -630,7 +657,7 @@ private fun RecentFiveCard(
                     .fillMaxWidth()
                     .height(44.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable(role = Role.Button, onClick = { onOpenMatch(TeamDetailLogic.espnEventToMatchRoute(e)) }),
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button, onClick = { onOpenMatch(TeamDetailLogic.espnEventToMatchRoute(e)) }),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BasicText(
@@ -654,7 +681,7 @@ private fun RecentFiveCard(
                 BasicText(
                     if (win) "W" else "L",
                     modifier = Modifier.width(26.dp),
-                    style = tdStyle(if (win) WinGreen else colors.accent, 12, 16, FontWeight.Bold, TextAlign.Center),
+                    style = tdStyle(if (win) WinGreen else colors.accentText, 12, 16, FontWeight.Bold, TextAlign.Center),
                     maxLines = 1,
                     softWrap = false,
                 )
@@ -755,7 +782,7 @@ private fun ScheduleMatchRow(
             .fillMaxWidth()
             .height(52.dp)
             .padding(horizontal = 14.dp)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button, onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -793,7 +820,7 @@ private fun ScheduleMatchRow(
             if (hasScore) {
                 BasicText(
                     if (win) "W" else "L",
-                    style = tdStyle(if (win) WinGreen else colors.accent, 12, 16, FontWeight.Bold, TextAlign.Center),
+                    style = tdStyle(if (win) WinGreen else colors.accentText, 12, 16, FontWeight.Bold, TextAlign.Center),
                     maxLines = 1,
                     softWrap = false,
                 )
@@ -852,7 +879,7 @@ private fun TeamStatsTab(
                     }
                     Spacer(Modifier.height(12.dp))
                     val cells = listOf(
-                        TeamMetricCell("场均得分", oneDecimal(profile.avgPoints), ranks.first?.let { "联盟第 $it" }.orEmpty(), if (ranks.first != null) colors.accent else Color.Transparent),
+                        TeamMetricCell("场均得分", oneDecimal(profile.avgPoints), ranks.first?.let { "联盟第 $it" }.orEmpty(), if (ranks.first != null) colors.accentText else Color.Transparent),
                         TeamMetricCell("场均失分", oneDecimal(profile.avgPointsAgainst), ranks.second?.let { "联盟第 $it" }.orEmpty(), colors.text2),
                         TeamMetricCell("投篮命中率", profile.fieldGoalPct?.let { "${it.roundToInt()}%" } ?: "—", "", Color.Transparent),
                         TeamMetricCell("场均篮板", oneDecimal(profile.avgRebounds), "", Color.Transparent),
@@ -988,7 +1015,7 @@ private fun PlayerAveragesTableCard(
                         BasicText(
                             col[0],
                             modifier = Modifier.width(45.dp).padding(end = 6.dp),
-                            style = tdStyle(if (col[1] == "avgPoints") colors.accent else colors.text3, 12, 16, FontWeight.Medium, TextAlign.End),
+                            style = tdStyle(if (col[1] == "avgPoints") colors.accentText else colors.text3, 12, 16, FontWeight.Medium, TextAlign.End),
                             maxLines = 1,
                             softWrap = false,
                         )
@@ -1003,7 +1030,7 @@ private fun PlayerAveragesTableCard(
                             BasicText(
                                 TeamDetailLogic.playerStatCell(av?.stats, col[1], col[2] == "1"),
                                 modifier = Modifier.width(45.dp).padding(end = 6.dp),
-                                style = tdStyle(if (isPts) colors.accent else colors.text1, 12, 16, if (isPts) FontWeight.Bold else FontWeight.Medium, TextAlign.End, tnum = true),
+                                style = tdStyle(if (isPts) colors.accentText else colors.text1, 12, 16, if (isPts) FontWeight.Bold else FontWeight.Medium, TextAlign.End, tnum = true),
                                 maxLines = 1,
                                 softWrap = false,
                             )
@@ -1112,7 +1139,7 @@ private fun RosterPlayerRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(58.dp)
-            .clickable(enabled = p.athleteId.isNotBlank(), role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,enabled = p.athleteId.isNotBlank(), role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1149,7 +1176,7 @@ private fun RosterPlayerRow(
                 else -> colors.innerFill
             }
             val fg = when (statusNorm) {
-                "out" -> if (isDark) Color(0xFFFF8080) else colors.accent
+                "out" -> if (isDark) Color(0xFFFF8080) else colors.accentText
                 "questionable", "doubtful", "day-to-day" -> colors.gold
                 else -> colors.text2
             }

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>一域 ONEFIELD · App 内液态玻璃灵动岛方案</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+  body { font-family: "MiSans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; background: #EEF1F7; color: #171A20; }
+  .wrap { padding: 28px 32px; }
+  .b-title { font-size: 23px; line-height: 32px; font-weight: 700; color: #14171C; }
+  .b-sub { font-size: 13px; line-height: 20px; color: #5D6472; margin: 4px 0 20px; }
+  .tri { display: flex; gap: 28px; align-items: flex-start; }
+  .cap-col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .cap-t { font-size: 15px; line-height: 22px; font-weight: 700; color: #222732; text-align: center; }
+  .cap-t span { display: block; text-align: center; font-weight: 400; font-size: 12px; color: #68707E; margin-top: 3px; max-width: 380px; line-height: 17px; }
+  .shell { width: 390px; height: 844px; border-radius: 42px; overflow: hidden; position: relative; box-shadow: 0 18px 42px rgba(20,28,48,0.15), 0 0 0 1px rgba(20,28,48,0.1), inset 0 0 0 4px #14171C; flex: none; }
+  .bg { position: absolute; inset: 0; background: #F7F9FC; }
+  .sb { position: absolute; top: 0; left: 0; right: 0; height: 32px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; font-size: 14px; font-weight: 600; z-index: 20; }
+  .top { position: absolute; top: 32px; left: 0; right: 0; height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; z-index: 20; }
+  .card { background: rgba(255,255,255,0.94); border-radius: 26px; border: 0.5px solid #D4DDEA; box-shadow: 0 4px 14px rgba(50,60,95,0.08); padding: 16px; margin: 0 16px 12px; }
+
+  /* 自绘灵动岛胶囊 */
+  .island-cap { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); height: 44px; border-radius: 999px; background: rgba(18,20,26,0.94); backdrop-filter: blur(14px); color: #FFF; display: flex; align-items: center; gap: 10px; padding: 0 14px 0 8px; z-index: 35; box-shadow: 0 8px 24px rgba(15,20,35,0.24), inset 0 1px 0 rgba(255,255,255,0.18); border: 0.5px solid rgba(255,255,255,0.16); white-space: nowrap; }
+  .island-cap.live { background: rgba(20,22,30,0.95); }
+
+  /* 自绘展开实况浮层卡 */
+  .expand-wrap { position: absolute; top: 98px; left: 14px; right: 14px; z-index: 34; border-radius: 30px; background: rgba(22,25,33,0.96); backdrop-filter: blur(18px); color: #FFF; padding: 16px; box-shadow: 0 18px 48px rgba(15,20,40,0.30), inset 0 1px 0 rgba(255,255,255,0.18); border: 0.5px solid rgba(255,255,255,0.14); }
+  .dim-under { position: absolute; inset: 0; background: rgba(20,25,40,0.10); backdrop-filter: blur(2px); z-index: 30; }
+  .dark-btn-p { height: 40px; border-radius: 999px; background: #F04444; color: #FFF; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex: 1; }
+  .dark-btn-s { height: 40px; border-radius: 999px; background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.88); font-size: 14px; font-weight: 500; display: flex; align-items: center; justify-content: center; flex: 1; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+function svg(paths, s = 16, c = 'currentColor') {
+  return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none">${paths}</svg>`;
+}
+const ICON_HOME = '<path d="M3.5 10.2 12 3.4l8.5 6.8v9.1a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7Z"/>';
+const ICON_CUP = '<path d="M7 4h10v5.5a5 5 0 0 1-10 0Z M12 14.5V19m-4 1.5h8"/>';
+const ICON_BAR = '<path d="M4 20h16 M7.5 16.5v-5m4.5 5V7m4.5 9.5V4"/>';
+const ICON_GRID = '<rect x="4" y="4" width="5" height="5"/><rect x="15" y="4" width="5" height="5"/><rect x="4" y="15" width="5" height="5"/><rect x="15" y="15" width="5" height="5"/>';
+const ICON_P = '<circle cx="12" cy="8" r="3.8"/><path d="M4.8 20.2c.8-3.6 3.6-5.4 7.2-5.4s6.4 1.8 7.2 5.4"/>';
+const T = '../team-redesign/assets/';
+
+function bottomBar(activeIdx = 1) {
+  const arr = [[ICON_HOME,'首页'],[ICON_CUP,'比赛'],[ICON_BAR,'数据'],[ICON_GRID,'专区'],[ICON_P,'我的']];
+  return `<div style="position:absolute;bottom:20px;left:16px;right:16px;height:62px;border-radius:999px;background:rgba(255,255,255,0.8);backdrop-filter:blur(14px);border:0.5px solid rgba(255,255,255,0.9);box-shadow:0 8px 24px rgba(20,30,50,0.1);z-index:25;display:grid;grid-template-columns:repeat(5,1fr);padding:4px">
+    ${arr.map(([p,l],i) => `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:${i===activeIdx?'#F04444':'#5A616D'};font-weight:${i===activeIdx?600:500}">${svg(p,19)}<span>${l}</span></div>`).join('')}
+  </div>`;
+}
+function matchListCards() {
+  const rows = [
+    ['湖人','76人','06:00','未开始','lal.png','team_20.png'],
+    ['掘金','森林狼','112:108','第4节 05:12','team_7.png','team_11.png'],
+    ['凯尔特人','热火','118:105','完赛','team_2.png','team_19.png'],
+  ];
+  return `<div style="position:absolute;top:196px;left:0;right:0">
+    ${rows.map(([h,a,s,st,l1,l2]) => `<div class="card">
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:#5A616D;margin-bottom:10px"><span>NBA常规赛</span><span style="color:${st==='未开始'?'#8A919E':'#F04444'};font-weight:600">${st}</span></div>
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div style="display:flex;align-items:center;gap:8px"><img src="${T}${l1}" style="width:32px;height:32px;object-fit:contain"/><span style="font-size:16px;font-weight:600">${h}</span></div>
+        <span style="font-size:21px;font-weight:700">${s}</span>
+        <div style="display:flex;align-items:center;gap:8px"><span style="font-size:16px;font-weight:600">${a}</span><img src="${T}${l2}" style="width:32px;height:32px;object-fit:contain"/></div>
+      </div>
+    </div>`).join('')}
+  </div>`;
+}
+function topChrome() {
+  return `<div class="sb"><span>22:32</span><span>5G ▰ 100</span></div>
+    <div class="top"><span style="font-size:24px;font-weight:700">比赛</span><div style="width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,0.7);border:0.5px solid #C4D0E2"></div></div>`;
+}
+
+function pageCollapsed() {
+  return `<div class="bg"></div>${topChrome()}${matchListCards()}
+    <!-- 自绘灵动岛：位于顶栏与筛选条之间或浮在顶栏中央，不挡内容 -->
+    <div class="island-cap">
+      <div style="width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center"><img src="${T}lal.png" style="width:22px;height:22px;object-fit:contain"/></div>
+      <span style="font-size:14px;font-weight:500">湖人 · 76人</span>
+      <span style="font-size:13px;font-weight:700;color:#FF6B6B;background:rgba(240,68,68,0.18);padding:2px 8px;border-radius:99px">15分后</span>
+      <span style="font-size:12px;color:rgba(255,255,255,0.55)">⌄</span>
+    </div>
+    <!-- 切 Tab/下拉时会避开顶栏，放在顶栏下方悬浮示意 -->
+    <div style="position:absolute;top:150px;left:16px;right:16px;z-index:28;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:22px;background:rgba(255,255,255,0.72);backdrop-filter:blur(10px);font-size:11px;color:#5A616D"><span style="width:7px;height:7px;border-radius:50%;background:#F04444"></span>自绘灵动岛（App 内顶部悬浮胶囊），不跟系统挖孔抢位置，宽度随便定</div>
+    ${bottomBar()}`;
+}
+
+function pageExpandedPre() {
+  return `<div class="bg"></div>${topChrome()}${matchListCards()}
+    <div class="dim-under"></div>
+    <div class="expand-wrap" style="top:104px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:12px;color:rgba(255,255,255,0.6)">赛前提醒 · NBA常规赛</span>
+        <span style="width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,0.1);display:flex;align-items:center;justify-content:center;font-size:14px;color:rgba(255,255,255,0.8)">×</span>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px">
+        <div style="text-align:center;flex:1"><img src="${T}lal.png" style="width:44px;height:44px;object-fit:contain"/><div style="font-size:14px;font-weight:600;margin-top:6px">湖人</div></div>
+        <div style="text-align:center;padding:0 8px"><div style="font-size:28px;line-height:34px;font-weight:700">15<span style="font-size:15px;font-weight:500;margin-left:2px">分钟后</span></div><div style="font-size:11px;color:rgba(255,255,255,0.55);margin-top:4px">06:00 开赛（北京时间）</div></div>
+        <div style="text-align:center;flex:1"><img src="${T}team_20.png" style="width:44px;height:44px;object-fit:contain"/><div style="font-size:14px;font-weight:600;margin-top:6px">76人</div></div>
+      </div>
+      <div style="height:4px;border-radius:99px;background:rgba(255,255,255,0.14);margin-top:16px;overflow:hidden"><div style="width:20%;height:100%;background:#F04444;border-radius:99px"></div></div>
+      <div style="display:flex;gap:10px;margin-top:16px"><div class="dark-btn-p">查看比赛前瞻</div><div class="dark-btn-s">稍后提醒</div></div>
+    </div>` + bottomBar();
+}
+
+function pageExpandedLive() {
+  return `<div class="bg"></div>${topChrome()}${matchListCards()}
+    <div class="dim-under"></div>
+    <div class="expand-wrap" style="top:104px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:12px;color:rgba(255,255,255,0.6)">NBA常规赛 · 第4节 05:12</span>
+        <span style="font-size:11px;color:#FF6B6B;font-weight:700;display:flex;align-items:center;gap:4px"><span style="width:6px;height:6px;border-radius:50%;background:#F04444"></span>LIVE</span>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px">
+        <div style="text-align:center;flex:1"><img src="${T}lal.png" style="width:40px;height:40px;object-fit:contain"/><div style="font-size:13px;margin-top:4px;color:rgba(255,255,255,0.85)">湖人</div><div style="font-size:30px;line-height:36px;font-weight:700;margin-top:2px">108</div></div>
+        <div style="font-size:13px;color:rgba(255,255,255,0.45);padding-top:22px">VS</div>
+        <div style="text-align:center;flex:1"><img src="${T}team_20.png" style="width:40px;height:40px;object-fit:contain"/><div style="font-size:13px;margin-top:4px;color:rgba(255,255,255,0.85)">76人</div><div style="font-size:30px;line-height:36px;font-weight:700;margin-top:2px;color:#FF6B6B">105</div></div>
+      </div>
+      <div style="margin-top:10px;font-size:11px;color:rgba(255,255,255,0.6);background:rgba(255,255,255,0.07);border-radius:10px;padding:7px 10px;display:flex;justify-content:space-between"><span>四节得分</span><span>28-25 · 30-31 · 24-26 · 26-23</span></div>
+      <div style="display:flex;gap:10px;margin-top:14px"><div class="dark-btn-p">进入比赛详情</div><div class="dark-btn-s">收起比分卡</div></div>
+    </div>` + bottomBar();
+}
+
+document.getElementById('app').innerHTML = `<div class="wrap">
+  <div class="b-title">替代方案：App 内自绘液态玻璃灵动岛（100% 还原设计图样式）</div>
+  <div class="b-sub">画在 App 最上层、用自己的 Compose 液态玻璃组件渲染——想放什么队徽、比分颜色、进度条、卡片排版都可以，不受系统原生岛模板限制；切出 App 时自动隐藏不占悬浮窗权限</div>
+  <div class="tri" id="tri"></div>
+</div>`;
+const tri = document.getElementById('tri');
+[
+  { t: '① 收起态胶囊（浮在 App 顶栏下方）', s: '迷你队徽 + 双方简称 + 红色倒计时胶囊 + 展开箭头；想看时点一下展开，不用时×掉', fn: pageCollapsed },
+  { t: '② 点开：赛前倒计时展开卡', s: '左右队徽+队名、大号「15分钟后」与开赛时刻、进度条、「查看比赛前瞻」「稍后提醒」按钮', fn: pageExpandedPre },
+  { t: '③ 赛中自动切比分展开卡', s: '同样位置切成 LIVE 比分卡：大号比分、四节得分、直接进比赛详情；完全按我们设计图来', fn: pageExpandedLive },
+].forEach(c => {
+  const col = document.createElement('div'); col.className = 'cap-col';
+  col.innerHTML = `<div class="cap-t">${c.t}<span>${c.s}</span></div><div class="shell">${c.fn()}</div>`;
+  tri.appendChild(col);
+});
+</script>
+</body>
+</html>

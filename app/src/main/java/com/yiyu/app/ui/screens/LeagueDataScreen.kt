@@ -2,6 +2,7 @@ package com.yiyu.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,21 +37,56 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.kyant.backdrop.Backdrop
 import com.yiyu.app.data.EspnMatchMapping
 import com.yiyu.app.data.LeagueStandingRow
+import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ErrorRetryCard
 import com.yiyu.app.ui.components.MatchTeamBadge
+import com.yiyu.app.ui.liquidglass.GlassChannelBar
 import com.yiyu.app.ui.liquidglass.LargeSegmentedControl
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.LocalContentBackdrop
+import com.yiyu.app.ui.liquidglass.LocalMotionReduced
+import com.yiyu.app.ui.liquidglass.MainTabHeaderBar
+import com.yiyu.app.ui.liquidglass.TopBarIconButton
 import com.yiyu.app.ui.liquidglass.glassCard
-import com.yiyu.app.ui.liquidglass.solidGlassButton
-import com.yiyu.app.ui.liquidglass.tintedGlassButton
 import com.yiyu.app.ui.state.AthleteStatCategories
 import com.yiyu.app.ui.state.LeagueDataViewModel
 import com.yiyu.app.ui.state.LeagueTabs
 import java.util.Locale
+
+@Composable
+fun DataTopChrome(
+    selectedLeague: Int,
+    onSelectLeague: (Int) -> Unit,
+    onRefresh: () -> Unit,
+    chromeBackdrop: Backdrop?,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        MainTabHeaderBar(
+            title = "数据",
+            action = {
+                TopBarIconButton(
+                    iconPath = AppIcons.Refresh,
+                    contentDescription = "刷新数据",
+                    onClick = onRefresh,
+                    backdrop = chromeBackdrop,
+                )
+            },
+        )
+        Spacer(Modifier.height(4.dp))
+        GlassChannelBar(
+            items = LeagueTabs.map { it.first },
+            selectedIndex = selectedLeague.coerceIn(0, LeagueTabs.lastIndex),
+            onSelected = onSelectLeague,
+            modifier = Modifier.padding(horizontal = 16.dp),
+            backdrop = chromeBackdrop,
+            reduceMotion = LocalMotionReduced.current,
+        )
+    }
+}
 
 @Composable
 fun LeagueDataContent(
@@ -67,39 +104,6 @@ fun LeagueDataContent(
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item(key = "ld_league_seg", contentType = "seg") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                LeagueTabs.indices.forEach { index ->
-                    val selected = index == vm.selectedLeague
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(34.dp)
-                            .then(if (selected) Modifier.tintedGlassButton() else Modifier.solidGlassButton())
-                            .clickable(role = Role.Tab) { vm.selectLeague(index) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BasicText(
-                            text = LeagueTabs[index].first,
-                            style = TextStyle(
-                                color = if (selected) colors.accent else colors.text2,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                lineHeight = 18.sp,
-                                letterSpacing = 0.sp,
-                                lineHeightStyle = LiquidLineHeightStyle,
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
-
         if (vm.selectedLeague == 0) {
             item(key = "ld_nba_stand_cap", contentType = "cap") {
                 SectionLabel(left = "球队排名", right = "胜场 · 负场 · 胜率 · 胜差")
@@ -303,7 +307,7 @@ private fun NbaStandingDataRow(row: LeagueStandingRow, onOpenTeam: (LeagueStandi
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp)
-            .clickable(enabled = row.espnTeamId.isNotBlank(), role = Role.Button) { onOpenTeam(row) },
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,enabled = row.espnTeamId.isNotBlank(), role = Role.Button) { onOpenTeam(row) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -326,7 +330,7 @@ private fun NbaStandingDataRow(row: LeagueStandingRow, onOpenTeam: (LeagueStandi
                 BasicText(
                     streakText,
                     style = TextStyle(
-                        color = if (streakText.endsWith("连败")) colors.text3 else colors.accent,
+                        color = if (streakText.endsWith("连败")) colors.text3 else colors.accentText,
                         fontSize = 11.sp,
                         lineHeight = 13.sp,
                         letterSpacing = 0.sp,
@@ -384,8 +388,8 @@ private fun AthleteSeasonTable(vm: LeagueDataViewModel, onOpenPlayer: (String) -
                     Spacer(Modifier.height(8.dp))
                     BasicText(
                         "点击重试",
-                        style = TextStyle(color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { vm.refresh() }.padding(horizontal = 12.dp, vertical = 6.dp),
+                        style = TextStyle(color = colors.accentText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button) { vm.refresh() }.padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
             }
@@ -403,10 +407,10 @@ private fun AthleteSeasonTable(vm: LeagueDataViewModel, onOpenPlayer: (String) -
                             .fillMaxWidth()
                             .height(50.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable(enabled = p.athleteId.isNotBlank(), role = Role.Button) { onOpenPlayer(p.athleteId) },
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,enabled = p.athleteId.isNotBlank(), role = Role.Button) { onOpenPlayer(p.athleteId) },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TextCell((idx + 1).toString(), 24.dp, if (idx < 3) colors.accent else colors.text2, bold = idx < 3)
+                        TextCell((idx + 1).toString(), 24.dp, if (idx < 3) colors.accentText else colors.text2, bold = idx < 3)
                         Box(modifier = Modifier.width(44.dp)) {
                             Box(
                                 modifier = Modifier
@@ -440,7 +444,7 @@ private fun AthleteSeasonTable(vm: LeagueDataViewModel, onOpenPlayer: (String) -
                         }
                         Row(modifier = Modifier.weight(1f)) {
                             TextCell(p.stats["gamesPlayed"] ?: "—", 0.dp, colors.text2, modifier = Modifier.weight(1f))
-                            TextCell(p.stats[cat.statKey] ?: "—", 0.dp, colors.accent, bold = true, sizeSp = 15, modifier = Modifier.weight(1f))
+                            TextCell(p.stats[cat.statKey] ?: "—", 0.dp, colors.accentText, bold = true, sizeSp = 15, modifier = Modifier.weight(1f))
                         }
                     }
                 }
@@ -489,7 +493,7 @@ private fun EplStandingsCard(rows: List<LeagueStandingRow>, showZoneBars: Boolea
                         .background(barColor),
                 )
                 Spacer(Modifier.width(6.dp))
-                TextCell(row.rank.toString(), 20.dp, if (showZoneBars && row.rank <= 4) colors.accent else colors.text2, bold = row.rank <= 4)
+                TextCell(row.rank.toString(), 20.dp, if (showZoneBars && row.rank <= 4) colors.accentText else colors.text2, bold = row.rank <= 4)
                 MatchTeamBadge(logoUrl = row.logoUrl, teamName = row.nameCn, size = 24.dp, textOverride = row.abbr.take(3).ifBlank { null })
                 BasicText(
                     row.nameCn,

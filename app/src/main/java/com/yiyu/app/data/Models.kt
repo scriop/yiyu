@@ -50,6 +50,18 @@ data class ReplyItem(
     val replyNum: Int,
     val quoteAuthor: String?,
     val quoteText: String?,
+    val quotePid: String = "",
+)
+
+data class FloorSubReply(
+    val pid: String = "",
+    val authorName: String = "JRs",
+    val avatarUrl: String? = null,
+    val isStarter: Boolean = false,
+    val lights: Int = 0,
+    val content: List<ContentBlock> = emptyList(),
+    val quoteAuthor: String? = null,
+    val createdAtText: String = "",
 )
 
 data class ThreadDetail(
@@ -146,6 +158,7 @@ data class EspnEvent(
     val seriesAwayWins: Int? = null,
     val homeTeamId: String = "",
     val awayTeamId: String = "",
+    val statusState: String = "",
 )
 
 data class EspnTeamStanding(
@@ -249,6 +262,11 @@ data class HupuPlayByPlay(
     val plays: List<HupuLivePlay>,
 )
 
+data class PlayByPlayListItem(
+    val headerQuarter: Int? = null,
+    val play: HupuLivePlay? = null,
+)
+
 data class TeamStatItem(
     val key: String,
     val label: String,
@@ -256,6 +274,12 @@ data class TeamStatItem(
     val awayText: String,
     val homeVal: Double,
     val awayVal: Double,
+    val homeOreb: Double? = null,
+    val awayOreb: Double? = null,
+    val homeDreb: Double? = null,
+    val awayDreb: Double? = null,
+    val homeDetail: String? = null,
+    val awayDetail: String? = null,
 )
 
 data class InjuryItem(
@@ -382,6 +406,7 @@ data class WinProbSummary(
     val awayLeaders: TeamLeaders? = null,
     val homeTeamEspnId: String = "",
     val awayTeamEspnId: String = "",
+    val isCompleted: Boolean = false,
 )
 
 data class NbaPlayerProfile(

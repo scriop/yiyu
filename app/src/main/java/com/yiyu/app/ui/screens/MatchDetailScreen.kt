@@ -2,13 +2,13 @@ package com.yiyu.app.ui.screens
 
 import android.content.Intent
 import android.provider.CalendarContract
-import android.widget.Toast
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.rememberUpdatedState
@@ -37,8 +37,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import com.yiyu.app.ui.components.MatchReminderSheetDialog
+import com.yiyu.app.ui.components.LiquidToastBus
+import com.yiyu.app.remind.MatchReminderManager
+import com.yiyu.app.data.SettingsStore
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -46,13 +53,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -104,7 +115,6 @@ import com.yiyu.app.ui.liquidglass.LocalContentBackdrop
 import com.yiyu.app.ui.liquidglass.TopBarIconButton
 import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.liquidglass.solidGlassButton
-import com.yiyu.app.ui.liquidglass.tintedGlassButton
 import com.yiyu.app.ui.navigation.MatchDetailRoute
 import com.yiyu.app.ui.navigation.TeamDetailRoute
 import com.yiyu.app.ui.state.MatchDetailViewModel
@@ -130,6 +140,7 @@ fun MatchDetailScreen(
     onOpenTeam: (TeamBoxScore) -> Unit = {},
     onOpenTeamDetail: (TeamDetailRoute) -> Unit = {},
     motionReduced: Boolean = false,
+    settingsStore: SettingsStore? = null,
 ) {
     val colors = LiquidTheme.colors
     val match = vm.displayMatch
@@ -142,20 +153,18 @@ fun MatchDetailScreen(
     val tabs = if (isNbaGame) listOf("比赛前瞻", "球员数据", "文字直播") else listOf("比赛数据", "场次信息")
     var selectedTab by rememberSaveable(route.matchId) { mutableIntStateOf(0) }
     val tabIndex = selectedTab.coerceIn(0, tabs.lastIndex)
+    var pbpDescending by rememberSaveable(route.matchId) { mutableStateOf(false) }
 
-    val liveEntries = remember(vm.playByPlay, tabIndex, isNbaGame) {
+    val liveEntries = remember(vm.playByPlay, tabIndex, isNbaGame, pbpDescending) {
         val pbp = vm.playByPlay
         if (isNbaGame && tabIndex == 2 && pbp != null) {
-            val out = ArrayList<LiveListEntry>()
-            var lastQuarter = -1
-            for ((idx, p) in pbp.plays.withIndex()) {
-                if (p.quarter != lastQuarter) {
-                    out.add(LiveListEntry(key = "pbp_q_${p.quarter}_$idx", header = periodTitle(p.quarter)))
-                    lastQuarter = p.quarter
-                }
-                out.add(LiveListEntry(key = "pbp_p_${p.id}", play = p))
+            com.yiyu.app.data.MatchFilterLogic.buildPlayByPlayList(pbp.plays, pbpDescending).mapIndexed { idx, item ->
+                LiveListEntry(
+                    key = if (item.headerQuarter != null) "pbp_q_${item.headerQuarter}_$idx" else "pbp_p_${item.play?.id ?: idx}_$idx",
+                    header = item.headerQuarter?.let { periodTitle(it) },
+                    play = item.play,
+                )
             }
-            out
         } else emptyList()
     }
 
@@ -176,37 +185,67 @@ fun MatchDetailScreen(
         return (if (isHomeSide) s.homeLeaders?.teamEspnId else s.awayLeaders?.teamEspnId).orEmpty()
     }
 
+    val reminderStore = settingsStore ?: remember(context) { SettingsStore(context.applicationContext) }
+    val reminderSettings by reminderStore.settings.collectAsStateWithLifecycle()
+    var showReminderSheet by remember { mutableStateOf(false) }
+    val reminderId = remember(route) { MatchReminderManager.reminderIdOf(route) }
+    LaunchedEffect(reminderId) { MatchReminderManager.dismissDisplayed(context, reminderId) }
+    val isReminded = remember(reminderSettings.matchRemindersJson, reminderId) {
+        MatchReminderManager.activeItems(reminderStore).any { it.id == reminderId }
+    }
+
+    val openSystemCalendar: () -> Unit = {
+        val durationMs = when (match.sport) {
+            SportKind.BASKETBALL -> 9_000_000L
+            else -> 7_200_000L
+        }
+        val venueName = summary?.gameInfo?.venueName.orEmpty()
+        val desc = "${match.leagueName} · 一域赛程提醒" + if (venueName.isNotBlank()) " · $venueName" else ""
+        val intent = Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).apply {
+            putExtra(CalendarContract.Events.TITLE, "${match.home.name} vs ${match.away.name}")
+            putExtra(CalendarContract.Events.DESCRIPTION, desc)
+            putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, match.startTimeMs)
+            putExtra(CalendarContract.EXTRA_EVENT_END_TIME, match.startTimeMs + durationMs)
+        }
+        // shortcut: ACTION_INSERT 协议不保证各厂商日历预设提醒分钟数, 用户可在系统日历确认页自行设置
+        val ok = runCatching { context.startActivity(intent) }.isSuccess
+        LiquidToastBus.show(if (ok) "请在日历中确认保存提醒" else "未找到可用的日历应用")
+    }
+
+    if (showReminderSheet && match.status == MatchStatus.NOT_STARTED) {
+        MatchReminderSheetDialog(
+            route = route,
+            homeName = match.home.name,
+            awayName = match.away.name,
+            startTimeMs = match.startTimeMs,
+            settingsStore = reminderStore,
+            onOpenCalendar = openSystemCalendar,
+            onDismiss = { showReminderSheet = false },
+        )
+    }
+
     SubPageScaffold(
         title = "${match.home.name} vs ${match.away.name}",
         onBack = onBack,
         rightAction = { bd ->
             if (match.status == MatchStatus.NOT_STARTED) {
-                TopBarIconButton(
-                    iconPath = AppIcons.Calendar,
-                    contentDescription = "添加开赛提醒",
-                    onClick = {
-                        val durationMs = when (match.sport) {
-                            SportKind.BASKETBALL -> 9_000_000L
-                            else -> 7_200_000L
-                        }
-                        val venueName = summary?.gameInfo?.venueName.orEmpty()
-                        val desc = "${match.leagueName} · 一域赛程提醒" + if (venueName.isNotBlank()) " · $venueName" else ""
-                        val intent = Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).apply {
-                            putExtra(CalendarContract.Events.TITLE, "${match.home.name} vs ${match.away.name}")
-                            putExtra(CalendarContract.Events.DESCRIPTION, desc)
-                            putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, match.startTimeMs)
-                            putExtra(CalendarContract.EXTRA_EVENT_END_TIME, match.startTimeMs + durationMs)
-                        }
-                        // shortcut: ACTION_INSERT 协议不保证各厂商日历预设提醒分钟数, 用户可在系统日历确认页自行设置
-                        val ok = runCatching { context.startActivity(intent) }.isSuccess
-                        Toast.makeText(
-                            context,
-                            if (ok) "请在日历中确认保存提醒" else "未找到可用的日历应用",
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    },
-                    backdrop = bd,
-                )
+                Box {
+                    TopBarIconButton(
+                        iconPath = AppIcons.Bell,
+                        contentDescription = "开赛提醒",
+                        onClick = { showReminderSheet = true },
+                        backdrop = bd,
+                    )
+                    if (isReminded) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 5.dp, end = 5.dp)
+                                .size(6.dp)
+                                .background(colors.accent, CircleShape),
+                        )
+                    }
+                }
             }
         },
     ) { pad ->
@@ -219,16 +258,17 @@ fun MatchDetailScreen(
             item(key = "scoreboard", contentType = "scoreboard") {
                 val homeEspnId = if (isNbaGame) teamEspnIdOf(true) else ""
                 val awayEspnId = if (isNbaGame) teamEspnIdOf(false) else ""
-                val curIdx = vm.selectedIndex.coerceIn(0, points.lastIndex)
-                val curPoint = if (hasCurve) points[curIdx] else null
+                val curIdx = vm.selectedIndex.coerceIn(0, points.lastIndex.coerceAtLeast(0))
+                val curPoint = if (hasCurve) points.getOrNull(curIdx) else null
                 ScoreboardCard(
                     match = match,
                     summary = summary,
                     point = curPoint,
+                    isLastPoint = curIdx >= points.lastIndex,
                     isPointGameEnd = if (curPoint != null) WinProbMath.isGameEndPoint(
                         curPoint,
                         isLastPoint = curIdx >= points.lastIndex,
-                        matchFinished = match.status == MatchStatus.FINISHED || summary?.finalHomeScore != null,
+                        matchFinished = summary?.isCompleted ?: (match.status == MatchStatus.FINISHED),
                     ) else false,
                     onClickHomeTeam = if (homeEspnId.isNotBlank()) {
                         { onOpenTeamDetail(TeamDetailRoute(homeEspnId, match.home.name, match.home.logoUrl)) }
@@ -459,10 +499,10 @@ fun MatchDetailScreen(
                             )
                             BasicText(
                                 if (vm.summaryLoading) "更新中…" else "刷新",
-                                style = TextStyle(color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                style = TextStyle(color = colors.accentText, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
-                                    .clickable(role = Role.Button) { vm.retrySummary() }
+                                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button) { vm.retrySummary() }
                                     .padding(horizontal = 8.dp, vertical = 4.dp),
                             )
                         }
@@ -508,10 +548,10 @@ fun MatchDetailScreen(
                                     Spacer(Modifier.height(10.dp))
                                     BasicText(
                                         "重新加载",
-                                        style = TextStyle(color = colors.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                        style = TextStyle(color = colors.accentText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(12.dp))
-                                            .clickable(role = Role.Button) { vm.retrySummary() }
+                                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button) { vm.retrySummary() }
                                             .padding(horizontal = 14.dp, vertical = 6.dp),
                                     )
                                 }
@@ -544,6 +584,8 @@ fun MatchDetailScreen(
                                         items = teamStats,
                                         homeName = match.home.name,
                                         awayName = match.away.name,
+                                        homeLogo = match.home.logoUrl,
+                                        awayLogo = match.away.logoUrl,
                                         motionReduced = motionReduced,
                                         homeColor = Color(brandPair.first.removePrefix("#").toLong(16) or 0xFF000000L),
                                         awayColor = Color(brandPair.second.removePrefix("#").toLong(16) or 0xFF000000L),
@@ -564,14 +606,43 @@ fun MatchDetailScreen(
                                 "文字直播",
                                 style = TextStyle(color = colors.text2, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                             )
-                            BasicText(
-                                if (vm.playByPlayLoading) "更新中…" else "刷新",
-                                style = TextStyle(color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable(role = Role.Button) { vm.loadPlayByPlay(forceRefresh = true) }
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .heightIn(min = 44.dp)
+                                        .widthIn(min = 44.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { pbpDescending = !pbpDescending }
+                                        .padding(horizontal = 8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    BasicText(
+                                        text = if (pbpDescending) "排序：倒序" else "排序：正序",
+                                        style = TextStyle(color = colors.accentText, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .heightIn(min = 44.dp)
+                                        .widthIn(min = 44.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { vm.loadPlayByPlay(forceRefresh = true) }
+                                        .padding(horizontal = 10.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    BasicText(
+                                        text = if (vm.playByPlayLoading) "更新中…" else "刷新",
+                                        style = TextStyle(color = colors.accentText, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
                         }
                     }
                     when {
@@ -631,22 +702,27 @@ private fun ScoreboardCard(
     summary: WinProbSummary?,
     point: WinProbPoint?,
     isPointGameEnd: Boolean = false,
+    isLastPoint: Boolean = true,
     onClickHomeTeam: (() -> Unit)? = null,
     onClickAwayTeam: (() -> Unit)? = null,
 ) {
     val colors = LiquidTheme.colors
+    val effectivePoint = if (match.status == MatchStatus.NOT_STARTED) null else point
     val scoreText = when {
-        point != null -> "${point.homeScore} : ${point.awayScore}"
+        effectivePoint != null -> "${effectivePoint.homeScore} : ${effectivePoint.awayScore}"
         match.status == MatchStatus.NOT_STARTED -> "VS"
         match.home.score != null && match.away.score != null -> "${match.home.score} : ${match.away.score}"
-        summary?.finalHomeScore != null && summary.finalAwayScore != null -> "${summary.finalHomeScore} : ${summary.finalAwayScore}"
+        match.status == MatchStatus.LIVE && summary?.finalHomeScore != null && summary.finalAwayScore != null -> "${summary.finalHomeScore} : ${summary.finalAwayScore}"
+        summary?.isCompleted == true && summary.finalHomeScore != null && summary.finalAwayScore != null -> "${summary.finalHomeScore} : ${summary.finalAwayScore}"
         else -> "VS"
     }
     val badgeText = when {
-        point != null && isPointGameEnd -> "比赛结束 · 全场"
-        point != null -> WinProbMath.periodLabel(point)
         match.status == MatchStatus.NOT_STARTED -> "${formatFullDateTime(match.startTimeMs)} 开赛"
+        effectivePoint != null && isPointGameEnd -> "比赛结束 · 全场"
+        match.status == MatchStatus.LIVE && isLastPoint -> match.liveStageText ?: effectivePoint?.let { WinProbMath.periodLabel(it) } ?: match.statusDesc.ifBlank { "直播中" }
+        effectivePoint != null -> WinProbMath.periodLabel(effectivePoint)
         match.status == MatchStatus.LIVE -> match.liveStageText ?: match.statusDesc.ifBlank { "直播中" }
+        match.status == MatchStatus.CANCELED -> match.statusDesc.ifBlank { "已取消" }
         else -> match.statusDesc.ifBlank { "已结束" }
     }
 
@@ -677,7 +753,7 @@ private fun ScoreboardCard(
                     .weight(1f)
                     .then(
                         onClickHomeTeam?.let { cb ->
-                            Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = cb)
+                            Modifier.clip(RoundedCornerShape(16.dp)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button, onClick = cb)
                         } ?: Modifier,
                     ),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -713,7 +789,7 @@ private fun ScoreboardCard(
                 ) {
                     BasicText(
                         text = badgeText,
-                        style = TextStyle(color = colors.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        style = TextStyle(color = colors.accentText, fontSize = 11.sp, fontWeight = FontWeight.Bold, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -725,7 +801,7 @@ private fun ScoreboardCard(
                     .weight(1f)
                     .then(
                         onClickAwayTeam?.let { cb ->
-                            Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = cb)
+                            Modifier.clip(RoundedCornerShape(16.dp)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button, onClick = cb)
                         } ?: Modifier,
                     ),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -738,11 +814,11 @@ private fun ScoreboardCard(
 
         val hLines = summary?.homeLinescores.orEmpty().ifEmpty { match.homeLinescores }
         val aLines = summary?.awayLinescores.orEmpty().ifEmpty { match.awayLinescores }
-        if (point != null) {
-            val colCount = maxOf(4, hLines.size, aLines.size, point.period.coerceAtLeast(1))
+        if (effectivePoint != null) {
+            val colCount = maxOf(4, hLines.size, aLines.size, effectivePoint.period.coerceAtLeast(1))
             val hCells = hLines.take(colCount).map { it.toString() } + List((colCount - hLines.size).coerceAtLeast(0)) { "—" }
             val aCells = aLines.take(colCount).map { it.toString() } + List((colCount - aLines.size).coerceAtLeast(0)) { "—" }
-            val running = if (isPointGameEnd) hCells.zip(aCells) else WinProbMath.runningQuarterCells(hLines, aLines, point, isEnd = false)
+            val running = if (isPointGameEnd) hCells.zip(aCells) else WinProbMath.runningQuarterCells(hLines, aLines, effectivePoint, isEnd = false)
             val rHome = running.map { it.first }
             val rAway = running.map { it.second }
             QuarterTable(
@@ -750,10 +826,10 @@ private fun ScoreboardCard(
                 awayName = match.away.name,
                 homeCells = rHome.ifEmpty { hCells },
                 awayCells = rAway.ifEmpty { aCells },
-                homeTotal = point.homeScore.toString(),
-                awayTotal = point.awayScore.toString(),
+                homeTotal = effectivePoint.homeScore.toString(),
+                awayTotal = effectivePoint.awayScore.toString(),
             )
-        } else if (hLines.isNotEmpty() || aLines.isNotEmpty()) {
+        } else if (match.status != MatchStatus.NOT_STARTED && (hLines.isNotEmpty() || aLines.isNotEmpty())) {
             QuarterTable(
                 homeName = match.home.name,
                 awayName = match.away.name,
@@ -830,7 +906,7 @@ private fun WinProbReplayCard(
             verticalAlignment = Alignment.Top,
         ) {
             Column {
-                BasicText(f1(homePct) + "%", style = TextStyle(color = colors.accent, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum", lineHeight = 36.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
+                BasicText(f1(homePct) + "%", style = TextStyle(color = colors.accentText, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum", lineHeight = 36.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
                 Spacer(Modifier.height(3.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Dot(colors.accent)
@@ -888,13 +964,13 @@ private fun WinProbReplayCard(
                 Box(
                     modifier = Modifier
                         .heightIn(min = 44.dp)
-                        .clickable(role = Role.Button, onClick = { onSelectIndex(0) })
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button, onClick = { onSelectIndex(0) })
                         .padding(end = 8.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     BasicText(
                         "跳至开场",
-                        style = TextStyle(color = colors.accent, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        style = TextStyle(color = colors.accentText, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                         maxLines = 1,
                     )
                 }
@@ -906,13 +982,13 @@ private fun WinProbReplayCard(
                 modifier = Modifier
                     .heightIn(min = 44.dp)
                     .widthIn(min = 72.dp)
-                    .clickable(role = Role.Button, onClick = onJumpEnd)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button, onClick = onJumpEnd)
                     .padding(start = 8.dp),
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 BasicText(
                     "跳至终场",
-                    style = TextStyle(color = colors.accent, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    style = TextStyle(color = colors.accentText, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                     maxLines = 1,
                 )
             }
@@ -934,17 +1010,17 @@ private fun WinProbReplayCard(
                         .height(36.dp)
                         .pressScaleFeedback(targetScale = 0.96f, enabled = !motionReduced)
                         .then(
-                            if (isActive) Modifier.tintedGlassButton(RoundedCornerShape(14.dp))
+                            if (isActive) Modifier.solidGlassButton(RoundedCornerShape(14.dp))
                             else Modifier.solidGlassButton(RoundedCornerShape(14.dp), fillColor = colors.innerFill),
                         )
-                        .clickable(role = Role.Button, onClick = { onSeekMinute(minute) })
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button, onClick = { onSeekMinute(minute) })
                         .padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     BasicText(
                         text = label,
                         style = TextStyle(
-                            color = if (isActive) colors.accent else colors.text2,
+                            color = if (isActive) colors.accentText else colors.text2,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             lineHeight = 16.sp,
@@ -967,7 +1043,7 @@ private fun WinProbReplayCard(
         ) {
             BasicText(
                 "${match.away.name} ${pt.awayScore} - ${pt.homeScore} ${match.home.name} · 主胜 ${f1(pt.homePct)}%",
-                style = TextStyle(color = colors.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum", lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                style = TextStyle(color = colors.accentText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum", lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
             )
             Spacer(Modifier.height(3.dp))
             BasicText(
@@ -1191,7 +1267,7 @@ private fun PregameProbCard(match: MatchItem, pregame: PregameProb?) {
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
-                BasicText(formatProbPct(pregame.homePct) + "%", style = TextStyle(color = colors.accent, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum", lineHeight = 36.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
+                BasicText(formatProbPct(pregame.homePct) + "%", style = TextStyle(color = colors.accentText, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum", lineHeight = 36.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
                 Spacer(Modifier.height(3.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Dot(colors.accent)
@@ -1320,7 +1396,7 @@ private fun HupuLivePlayRow(p: HupuLivePlay) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .glassCard(18.dp)
+            .glassCard(20.dp)
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top,
@@ -1331,7 +1407,7 @@ private fun HupuLivePlayRow(p: HupuLivePlay) {
         ) {
             BasicText(
                 p.clock.ifBlank { "—" },
-                style = TextStyle(color = colors.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum", lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                style = TextStyle(color = colors.accentText, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum", lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                 maxLines = 1,
             )
             if (p.team.isNotBlank()) {
@@ -1409,7 +1485,7 @@ private fun MatchScoreDataCard(match: MatchItem) {
             ) {
                 BasicText(
                     "${match.home.name} 得分占比 ${formatProbPct(homeShare)}%",
-                    style = TextStyle(color = colors.accent, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    style = TextStyle(color = colors.accentText, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                     maxLines = 1,
                     modifier = Modifier.weight(1f),
                 )
@@ -1532,7 +1608,7 @@ private fun PlayerAvatar(
             .size(sizeDp)
             .clip(CircleShape)
             .background(colors.innerFill)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button, onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         if (!url.isNullOrBlank()) {
@@ -1588,7 +1664,7 @@ private fun LeaderSlotNameColumn(
     val fullLine = slot.nameText + if (slot.jersey.isNotBlank()) " #${slot.jersey}" else ""
     Row(
         modifier = Modifier.fillMaxWidth().then(
-            if (slot.athleteId.isNotBlank()) Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onOpenPlayer(slot.athleteId) } else Modifier
+            if (slot.athleteId.isNotBlank()) Modifier.clip(RoundedCornerShape(8.dp)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button) { onOpenPlayer(slot.athleteId) } else Modifier
         ),
         horizontalArrangement = if (alignEnd) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically,
@@ -1603,7 +1679,7 @@ private fun LeaderSlotNameColumn(
         val tag = slot.statusTag
         if (!tag.isNullOrBlank()) {
             val tagColor = when {
-                tag == "缺阵" -> colors.accent
+                tag == "缺阵" -> colors.accentText
                 tag.contains("成疑") || tag.contains("大概率缺阵") -> colors.gold
                 else -> colors.text2
             }
@@ -2014,10 +2090,10 @@ private fun LastFiveGamesCard(
                         .weight(1f)
                         .height(38.dp)
                         .then(
-                            if (isSel) Modifier.tintedGlassButton(RoundedCornerShape(percent = 50))
+                            if (isSel) Modifier.solidGlassButton(RoundedCornerShape(percent = 50))
                             else Modifier.solidGlassButton(RoundedCornerShape(percent = 50), fillColor = colors.innerFill)
                         )
-                        .clickable(role = Role.Tab) { selectedSide = idx }
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Tab) { selectedSide = idx }
                         .padding(horizontal = 8.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
@@ -2027,7 +2103,7 @@ private fun LastFiveGamesCard(
                     BasicText(
                         pair.first,
                         style = TextStyle(
-                            color = if (isSel) colors.accent else colors.text2,
+                            color = if (isSel) colors.accentText else colors.text2,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                             lineHeight = 18.sp,
@@ -2089,7 +2165,7 @@ private fun LastFiveGamesCard(
                     BasicText(
                         g.resultPrefix,
                         modifier = Modifier.width(26.dp),
-                        style = TextStyle(color = if (g.isWin) WinGreen else colors.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        style = TextStyle(color = if (g.isWin) WinGreen else colors.accentText, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                         maxLines = 1,
                     )
                     BasicText(
@@ -2106,13 +2182,13 @@ private fun LastFiveGamesCard(
                 .align(Alignment.CenterHorizontally)
                 .height(44.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .clickable(role = Role.Button) { onOpenFullSchedule(side) }
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button) { onOpenFullSchedule(side) }
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
             BasicText(
                 "查看完整赛程",
-                style = TextStyle(color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                style = TextStyle(color = colors.accentText, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                 maxLines = 1,
             )
         }
@@ -2298,7 +2374,7 @@ private fun InjuriesInsightCard(
                             if (item.positionAbbr.isNotBlank()) {
                                 BasicText(
                                     item.positionAbbr,
-                                    style = TextStyle(color = colors.text3, fontSize = 10.sp, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                    style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                                     maxLines = 1,
                                 )
                             }
@@ -2322,7 +2398,7 @@ private fun InjuriesInsightCard(
                         }
                         if (item.detailText.isNotBlank()) {
                             BasicText(
-                                item.detailText,
+                                EspnMatchMapping.injuryDetailTextCn(item.detailText),
                                 style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 15.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                                 modifier = Modifier.padding(top = 1.dp),
                                 maxLines = 2,
@@ -2435,7 +2511,6 @@ private fun TeamBoxScoreCard(
     val colors = LiquidTheme.colors
     val hScroll = rememberScrollState()
     val activePlayers = box.players.filter { !it.didNotPlay }
-    val dnpPlayers = box.players.filter { it.didNotPlay }
 
     Column(
         modifier = Modifier
@@ -2456,7 +2531,7 @@ private fun TeamBoxScoreCard(
                     .then(
                         if (onOpenTeam != null) Modifier
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable(role = Role.Button, onClick = onOpenTeam)
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button, onClick = onOpenTeam)
                         else Modifier
                     ),
                 verticalAlignment = Alignment.CenterVertically,
@@ -2478,89 +2553,96 @@ private fun TeamBoxScoreCard(
             )
         }
 
+        val rightColsWidth = box.columns.fold(0.dp) { acc, col -> acc + boxColWidth(col) }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(colors.innerFill, RoundedCornerShape(14.dp))
                 .padding(horizontal = 8.dp, vertical = 8.dp),
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                BoxScorePlayerCell(jersey = "", name = "球员", color = colors.text3, bold = true)
-                Row(
-                    modifier = Modifier.weight(1f).horizontalScroll(hScroll),
-                ) {
-                    box.columns.forEach { col ->
-                        BasicText(
-                            text = EspnMatchMapping.boxColumnLabelCn(col),
-                            modifier = Modifier.width(boxColWidth(col)),
-                            style = TextStyle(color = colors.text3, fontSize = 11.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                            maxLines = 1,
-                        )
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Column(modifier = Modifier.width(118.dp)) {
+                    Box(Modifier.width(118.dp).height(34.dp), contentAlignment = Alignment.CenterStart) {
+                        BoxScorePlayerCell(jersey = "", name = "球员", color = colors.text3, bold = true)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+                    Spacer(Modifier.height(4.dp))
+                    box.players.forEach { p ->
+                        Box(Modifier.width(118.dp).height(34.dp), contentAlignment = Alignment.CenterStart) {
+                            BoxScorePlayerCell(
+                                jersey = p.jersey,
+                                name = EspnMatchMapping.playerDisplayName(p.nameCn ?: p.name, maxLen = 8),
+                                color = if (p.starter) colors.text1 else colors.text2,
+                                bold = p.starter,
+                                onClick = if (p.athleteId.isNotBlank()) ({ onOpenPlayer(p.athleteId) }) else null,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+                    Spacer(Modifier.height(4.dp))
+                    Box(Modifier.width(118.dp).height(32.dp), contentAlignment = Alignment.CenterStart) {
+                        BoxScorePlayerCell(jersey = "", name = "总计", color = colors.text1, bold = true)
                     }
                 }
-            }
-
-            Spacer(Modifier.height(4.dp))
-            Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
-            Spacer(Modifier.height(4.dp))
-
-            activePlayers.forEach { p ->
-                Row(modifier = Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
-                    BoxScorePlayerCell(
-                        jersey = p.jersey,
-                        name = EspnMatchMapping.playerDisplayName(p.nameCn ?: p.name, maxLen = 8),
-                        color = if (p.starter) colors.text1 else colors.text2,
-                        bold = p.starter,
-                        onClick = if (p.athleteId.isNotBlank()) ({ onOpenPlayer(p.athleteId) }) else null,
-                    )
-                    Row(
-                        modifier = Modifier.weight(1f).horizontalScroll(hScroll),
-                    ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(hScroll),
+                ) {
+                    Row(modifier = Modifier.width(rightColsWidth).height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+                        box.columns.forEach { col ->
+                            BasicText(
+                                text = EspnMatchMapping.boxColumnLabelCn(col),
+                                modifier = Modifier.width(boxColWidth(col)),
+                                style = TextStyle(color = colors.text3, fontSize = 11.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Box(Modifier.width(rightColsWidth).height(0.5.dp).background(colors.hairline))
+                    Spacer(Modifier.height(4.dp))
+                    box.players.forEach { p ->
+                        Row(modifier = Modifier.width(rightColsWidth).height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+                            box.columns.forEachIndexed { idx, col ->
+                                BasicText(
+                                    text = if (col == "MIN" && p.didNotPlay) "DNP" else p.stats.getOrElse(idx) { "—" },
+                                    modifier = Modifier.width(boxColWidth(col)),
+                                    style = TextStyle(
+                                        color = if (col == "PTS") colors.accentText else if (p.starter) colors.text1 else colors.text2,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (col == "PTS" || p.starter) FontWeight.SemiBold else FontWeight.Normal,
+                                        textAlign = TextAlign.Center,
+                                        fontFeatureSettings = "tnum",
+                                        lineHeight = 16.sp,
+                                        letterSpacing = 0.sp,
+                                        lineHeightStyle = LiquidLineHeightStyle,
+                                    ),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Box(Modifier.width(rightColsWidth).height(0.5.dp).background(colors.hairline))
+                    Spacer(Modifier.height(4.dp))
+                    Row(modifier = Modifier.width(rightColsWidth).height(32.dp), verticalAlignment = Alignment.CenterVertically) {
                         box.columns.forEachIndexed { idx, col ->
                             BasicText(
-                                text = p.stats.getOrElse(idx) { "—" },
+                                text = box.totals.getOrElse(idx) { "—" },
                                 modifier = Modifier.width(boxColWidth(col)),
-                                style = TextStyle(
-                                    color = if (col == "PTS") colors.accent else if (p.starter) colors.text1 else colors.text2,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (col == "PTS" || p.starter) FontWeight.SemiBold else FontWeight.Normal,
-                                    textAlign = TextAlign.Center,
-                                    fontFeatureSettings = "tnum",
-                                    lineHeight = 16.sp,
-                                    letterSpacing = 0.sp,
-                                    lineHeightStyle = LiquidLineHeightStyle,
-                                ),
+                                style = TextStyle(color = colors.text1, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, fontFeatureSettings = "tnum", lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                                 maxLines = 1,
+                                softWrap = false,
                             )
                         }
                     }
                 }
             }
-
-            Spacer(Modifier.height(2.dp))
-            Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
-            Spacer(Modifier.height(4.dp))
-            Row(modifier = Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
-                BoxScorePlayerCell(jersey = "", name = "总计", color = colors.text1, bold = true)
-                Row(modifier = Modifier.weight(1f).horizontalScroll(hScroll)) {
-                    box.columns.forEachIndexed { idx, col ->
-                        BasicText(
-                            text = box.totals.getOrElse(idx) { "—" },
-                            modifier = Modifier.width(boxColWidth(col)),
-                            style = TextStyle(color = colors.text1, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, fontFeatureSettings = "tnum", lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-        }
-
-        if (dnpPlayers.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            BasicText(
-                "未上场：" + dnpPlayers.joinToString("、") { p -> val dn = EspnMatchMapping.playerDisplayName(p.nameCn ?: p.name, maxLen = 8); if (p.jersey.isNotBlank()) "$dn (#${p.jersey})" else dn },
-                style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-            )
         }
     }
 }
@@ -2573,7 +2655,7 @@ private fun BoxScorePlayerCell(jersey: String, name: String, color: Color, bold:
             .then(
                 if (onClick != null) Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable(role = Role.Button, onClick = onClick)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button, onClick = onClick)
                 else Modifier
             ),
         verticalAlignment = Alignment.CenterVertically,
@@ -2602,10 +2684,16 @@ private fun TeamStatsCompareCard(
     motionReduced: Boolean = false,
     homeColor: Color? = null,
     awayColor: Color? = null,
+    homeLogo: String? = null,
+    awayLogo: String? = null,
 ) {
     val colors = LiquidTheme.colors
-    val homeTint = homeColor ?: colors.accent
-    val awayTint = awayColor ?: colors.awayBlue
+    val hatchColor = homeColor ?: colors.text2
+    val solidColor = awayColor ?: colors.accent
+    val homeTextColor = homeColor ?: colors.text1
+    val awayTextColor = awayColor ?: colors.text1
+    val clipPathState = remember { Path() }
+
     Column(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(horizontal = 12.dp, vertical = 12.dp),
@@ -2617,81 +2705,183 @@ private fun TeamStatsCompareCard(
                 maxLines = 1,
             )
 
-            Spacer(Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                BasicText(
-                    homeName,
-                    modifier = Modifier.weight(1f),
-                    style = TextStyle(color = homeTint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                BasicText(
-                    "指标",
-                    style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                    maxLines = 1,
-                )
-                BasicText(
-                    awayName,
-                    modifier = Modifier.weight(1f),
-                    style = TextStyle(color = awayTint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, textAlign = TextAlign.End, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp).height(26.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    MatchTeamBadge(logoUrl = homeLogo, teamName = homeName, size = 22.dp)
+                    Spacer(Modifier.width(6.dp))
+                    HatchSwatch(12.dp, 12.dp, color = hatchColor)
+                    Spacer(Modifier.width(6.dp))
+                    BasicText(
+                        homeName,
+                        style = TextStyle(color = colors.text2, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(96.dp))
+                Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(
+                        awayName,
+                        style = TextStyle(color = colors.text2, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Box(Modifier.size(12.dp).background(solidColor, RoundedCornerShape(3.dp)))
+                    Spacer(Modifier.width(6.dp))
+                    MatchTeamBadge(logoUrl = awayLogo, teamName = awayName, size = 22.dp)
+                }
             }
+            Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
 
-            Spacer(Modifier.height(6.dp))
             items.forEachIndexed { idx, item ->
-                val total = item.homeVal + item.awayVal
-                val targetFrac = if (total > 0.0) (item.homeVal / total).toFloat().coerceIn(0f, 1f) else 0.5f
-                val animFrac = animateFloatAsState(
-                    targetValue = targetFrac,
-                    animationSpec = tween(500, easing = FastOutSlowInEasing),
-                    label = "teamStatBarFrac",
+                val isPct = EspnMatchMapping.isTeamPctStatKey(item.key)
+                val targetL = if (isPct) EspnMatchMapping.seasonPctHalfFill(item.homeVal) else EspnMatchMapping.seasonCompareShare(item.homeVal, item.awayVal)
+                val targetR = if (isPct) EspnMatchMapping.seasonPctHalfFill(item.awayVal) else (1f - targetL).coerceIn(0f, 1f)
+                val animL by animateFloatAsState(
+                    targetValue = targetL,
+                    animationSpec = if (motionReduced) tween(0) else tween(500, easing = FastOutSlowInEasing),
+                    label = "teamStatBarLeft",
                 )
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(modifier = Modifier.fillMaxWidth().height(22.dp), verticalAlignment = Alignment.CenterVertically) {
-                        BasicText(
-                            item.homeText,
-                            modifier = Modifier.width(44.dp),
-                            style = TextStyle(color = homeTint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum", lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                            maxLines = 1,
-                        )
-                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            BasicText(
-                                item.label,
-                                style = TextStyle(color = colors.text2, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                                maxLines = 1,
-                            )
+                val animR by animateFloatAsState(
+                    targetValue = targetR,
+                    animationSpec = if (motionReduced) tween(0) else tween(500, easing = FastOutSlowInEasing),
+                    label = "teamStatBarRight",
+                )
+                Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = if (idx < items.lastIndex) 2.dp else 0.dp)) {
+                    TeamStatValueRow(
+                        label = item.label,
+                        homeText = item.homeText,
+                        awayText = item.awayText,
+                        homeValueColor = homeTextColor,
+                        awayValueColor = awayTextColor,
+                        homeDetail = item.homeDetail,
+                        awayDetail = item.awayDetail,
+                    )
+                    Spacer(Modifier.height(5.dp))
+                    val trackColor = colors.innerFillStrong
+                    Canvas(modifier = Modifier.fillMaxWidth().height(8.dp)) {
+                        val w = size.width
+                        val h = size.height
+                        val r = h / 2f
+                        val gapPx = 8.dp.toPx()
+                        fun roundPath(x0: Float, x1: Float): Path {
+                            clipPathState.rewind()
+                            clipPathState.addRoundRect(RoundRect(x0, 0f, x1, h, CornerRadius(r, r), CornerRadius(r, r), CornerRadius(r, r), CornerRadius(r, r)))
+                            return clipPathState
                         }
-                        BasicText(
-                            item.awayText,
-                            modifier = Modifier.width(44.dp),
-                            style = TextStyle(color = awayTint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum", lineHeight = 18.sp, textAlign = TextAlign.End, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                            maxLines = 1,
-                        )
+                        fun drawHatchRange(x0: Float, x1: Float) {
+                            if (x1 <= x0) return
+                            clipRect(x0, 0f, x1, h) {
+                                val step = 5.dp.toPx()
+                                val sw = 1.5.dp.toPx()
+                                var x = x0 - h
+                                while (x < x1 + h) {
+                                    drawLine(hatchColor, Offset(x, h), Offset(x + h, 0f), strokeWidth = sw)
+                                    x += step
+                                }
+                            }
+                        }
+                        if (isPct) {
+                            val halfW = ((w - gapPx).coerceAtLeast(0f)) / 2f
+                            val lw = halfW * (if (motionReduced) targetL else animL).coerceIn(0f, 1f)
+                            val rw = halfW * (if (motionReduced) targetR else animR).coerceIn(0f, 1f)
+                            clipPath(roundPath(0f, halfW)) {
+                                drawRect(trackColor, topLeft = Offset.Zero, size = Size(halfW, h))
+                                drawHatchRange(0f, lw)
+                            }
+                            clipPath(roundPath(halfW + gapPx, w)) {
+                                drawRect(trackColor, topLeft = Offset(halfW + gapPx, 0f), size = Size(halfW, h))
+                                if (rw > 0f) drawRect(solidColor, topLeft = Offset(size.width - rw, 0f), size = Size(rw, h))
+                            }
+                        } else {
+                            val f = (if (motionReduced) targetL else animL).coerceIn(0f, 1f)
+                            val segs = EspnMatchMapping.splitBarSegments(w, gapPx, f)
+                            val leftEnd = segs.first
+                            val rightStart = segs.second
+                            if (leftEnd > 0f) {
+                                clipPath(roundPath(0f, leftEnd)) {
+                                    drawHatchRange(0f, leftEnd)
+                                }
+                            }
+                            if (rightStart < w) {
+                                clipPath(roundPath(rightStart, w)) {
+                                    drawRect(solidColor, topLeft = Offset(rightStart, 0f), size = Size((w - rightStart).coerceAtLeast(0f), h))
+                                }
+                            }
+                        }
                     }
-                    Spacer(Modifier.height(3.dp))
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(5.dp)
-                            .clip(RoundedCornerShape(3.dp)),
-                    ) {
-                        val f = if (motionReduced) targetFrac else animFrac.value
-                        val hw = (size.width * f).coerceIn(0f, size.width)
-                        drawRect(color = awayTint, topLeft = Offset.Zero, size = Size(size.width, size.height))
-                        if (hw > 0f) drawRect(color = homeTint, topLeft = Offset.Zero, size = Size(hw, size.height))
-                    }
-                    if (idx < items.lastIndex) Spacer(Modifier.height(6.dp))
                 }
             }
         }
         BasicText(
-            "左右分别对应主队与客队，对比条按两者数值比例绘制",
+            "命中率按 100% 刻度显示，其余指标按两者数值比例绘制",
             style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 15.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
         )
+    }
+}
+
+@Composable
+private fun TeamStatValueRow(
+    label: String,
+    homeText: String,
+    awayText: String,
+    homeValueColor: Color,
+    awayValueColor: Color,
+    homeDetail: String? = null,
+    awayDetail: String? = null,
+) {
+    val colors = LiquidTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 28.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            BasicText(
+                homeText,
+                style = TextStyle(color = homeValueColor, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum", lineHeight = 24.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                maxLines = 1,
+                softWrap = false,
+            )
+            if (!homeDetail.isNullOrBlank()) {
+                Spacer(Modifier.width(4.dp))
+                BasicText(
+                    "($homeDetail)",
+                    style = TextStyle(color = colors.text3, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Box(modifier = Modifier.width(96.dp), contentAlignment = Alignment.Center) {
+            BasicText(
+                label,
+                style = TextStyle(color = colors.text2, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+        Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            if (!awayDetail.isNullOrBlank()) {
+                BasicText(
+                    "($awayDetail)",
+                    style = TextStyle(color = colors.text3, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+            BasicText(
+                awayText,
+                style = TextStyle(color = awayValueColor, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, fontFeatureSettings = "tnum", lineHeight = 24.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
     }
 }
 

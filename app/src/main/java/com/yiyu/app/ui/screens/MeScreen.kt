@@ -2,7 +2,6 @@ package com.yiyu.app.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,6 +24,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,16 +34,35 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yiyu.app.BuildConfig
 import com.yiyu.app.R
+import com.yiyu.app.data.SettingsStore
+import com.yiyu.app.data.decodeRecentEntries
+import com.yiyu.app.data.decodeRecentThreads
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
+import com.yiyu.app.ui.components.liquidRowPress
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.MainTabHeaderBar
 import com.yiyu.app.ui.liquidglass.glassCard
+import com.yiyu.app.ui.navigation.TeamDetailRoute
+
+private fun meText(color: Color, sp: Int, lh: Int, weight: FontWeight = FontWeight.Normal, align: TextAlign = TextAlign.Start): TextStyle =
+    TextStyle(
+        color = color,
+        fontSize = sp.sp,
+        lineHeight = lh.sp,
+        fontWeight = weight,
+        textAlign = align,
+        letterSpacing = 0.sp,
+        lineHeightStyle = LiquidLineHeightStyle,
+    )
 
 @Composable
 fun MeContent(
@@ -51,9 +70,39 @@ fun MeContent(
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    onOpenUsagePrefs: () -> Unit = {},
+    onOpenTeamRoute: (TeamDetailRoute) -> Unit = {},
+    onOpenPlayerId: (String) -> Unit = {},
+    settingsStore: SettingsStore? = null,
+    onOpenMatchFilter: () -> Unit = {},
+    onOpenFollowHub: () -> Unit = {},
+    onOpenRecentHistory: () -> Unit = {},
 ) {
+    val colors = LiquidTheme.colors
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val settings = if (settingsStore != null) settingsStore.settings.collectAsStateWithLifecycle().value else null
+
+    val followedTeams = remember(settings?.followedTeamsJson) { decodeRecentEntries(settings?.followedTeamsJson) }
+    val followedPlayers = remember(settings?.followedPlayersJson) { decodeRecentEntries(settings?.followedPlayersJson) }
+    val recentTeams = remember(settings?.recentTeamsJson) { decodeRecentEntries(settings?.recentTeamsJson) }
+    val recentPlayers = remember(settings?.recentPlayersJson) { decodeRecentEntries(settings?.recentPlayersJson) }
+    val recentThreads = remember(settings?.recentThreadsJson) { decodeRecentThreads(settings?.recentThreadsJson) }
+
+    val totalRecentCount = recentTeams.size + recentPlayers.size + recentThreads.size
+    val t = followedTeams.size
+    val p = followedPlayers.size
+    val followSummary = when {
+        t > 0 && p > 0 -> "$t 队 · $p 人"
+        t > 0 -> "$t 队"
+        p > 0 -> "$p 人"
+        else -> "未添加"
+    }
+    val themeLabel = when (settings?.themeMode) {
+        "light" -> "浅色玻璃"
+        "dark" -> "深色玻璃"
+        else -> "跟随系统"
+    }
 
     LazyColumn(
         state = listState,
@@ -64,14 +113,14 @@ fun MeContent(
             top = statusTop + 76.dp,
             bottom = navBottom + 96.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item(key = "brand_header", contentType = "brand_header") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .glassCard(26.dp)
-                    .padding(16.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Image(
@@ -82,122 +131,117 @@ fun MeContent(
                         .clip(RoundedCornerShape(11.dp)),
                 )
                 Spacer(Modifier.width(12.dp))
-                Column {
-                    BasicText(
-                        text = "一域 ONEFIELD",
-                        style = TextStyle(color = LiquidTheme.colors.text1, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    BasicText(
-                        text = "不止于比赛",
-                        style = TextStyle(color = LiquidTheme.colors.text2, fontSize = 13.sp, fontWeight = FontWeight.Normal, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                BasicText(
+                    text = "一域",
+                    style = meText(colors.text1, 17, 22, FontWeight.SemiBold),
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                BasicText(
+                    text = "v${BuildConfig.VERSION_NAME}",
+                    style = meText(colors.text2, 15, 20),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+
+        if (totalRecentCount > 0) {
+            item(key = "recent_entry", contentType = "nav") {
+                Box(modifier = Modifier.fillMaxWidth().glassCard(26.dp)) {
+                    MeNavRow(title = "最近浏览", detail = "$totalRecentCount 项", showDivider = false, onClick = onOpenRecentHistory)
                 }
             }
         }
 
-        item(key = "cap_pref", contentType = "caption") {
-            GroupCaption("偏好设置")
-        }
-
-        item(key = "settings_card", contentType = "settings_card") {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .glassCard(26.dp),
-            ) {
-                MeRow(
-                    iconPath = AppIcons.Sparkles,
-                    title = "外观与液态玻璃",
-                    subtitle = "深浅色、主题色与玻璃效果",
-                    onClick = onOpenAppearance,
-                    showDivider = true,
-                )
-                MeRow(
-                    iconPath = AppIcons.Info,
-                    title = "关于与免责声明",
-                    subtitle = "非官方声明、隐私政策与 GPL-3.0",
-                    onClick = onOpenAbout,
-                    showDivider = false,
-                )
+        item(key = "group_match", contentType = "group") {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                GroupCaption("比赛与赛程")
+                Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp)) {
+                    MeNavRow("我的关注", followSummary, true, onOpenFollowHub)
+                    MeNavRow("使用偏好", null, false, onOpenUsagePrefs)
+                }
             }
         }
 
-        item(key = "foot_note", contentType = "foot") {
-            SectionFooter("一域 ONEFIELD v1.0.0 · 不止于比赛 · GPL-3.0 开源")
+        item(key = "group_appearance", contentType = "group") {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                GroupCaption("外观")
+                Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp)) {
+                    MeNavRow("外观与液态玻璃", themeLabel, false, onOpenAppearance)
+                }
+            }
+        }
+
+        item(key = "group_about", contentType = "group") {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                GroupCaption("关于")
+                Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp)) {
+                    MeNavRow("关于", null, false, onOpenAbout)
+                }
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        text = "一域 · 不止于比赛",
+                        style = meText(colors.text3, 13, 18, FontWeight.Normal, TextAlign.Center),
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
 fun MeTopChrome() {
-    MainTabHeaderBar(
-        title = "我的",
-        modifier = Modifier.padding(bottom = 10.dp),
-    )
+    MainTabHeaderBar(title = "我的")
 }
 
 @Composable
-private fun MeRow(
-    iconPath: String,
+private fun MeNavRow(
     title: String,
-    subtitle: String,
-    onClick: () -> Unit,
+    detail: String? = null,
     showDivider: Boolean,
+    onClick: () -> Unit,
 ) {
     val colors = LiquidTheme.colors
-    Column {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .height(52.dp)
+                .liquidRowPress(shape = RoundedCornerShape(0.dp), role = Role.Button, onClick = onClick)
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(colors.accentSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                AppIcon(pathData = iconPath, tint = colors.accent, size = 17.dp, strokeWidth = 1.9f)
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                BasicText(
-                    text = title,
-                    style = TextStyle(color = colors.text1, fontSize = 17.sp, fontWeight = FontWeight.Normal, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(3.dp))
-                BasicText(
-                    text = subtitle,
-                    style = TextStyle(color = colors.text2, fontSize = 13.sp, fontWeight = FontWeight.Normal, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            AppIcon(
-                pathData = AppIcons.Chevron,
-                tint = if (colors.isDark) Color.White.copy(alpha = 0.30f) else Color(0xFF3C3C43).copy(alpha = 0.30f),
-                size = 16.dp,
-                strokeWidth = 2f,
+            BasicText(
+                text = title,
+                style = meText(colors.text1, 17, 22),
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+            if (!detail.isNullOrBlank()) {
+                Spacer(Modifier.width(8.dp))
+                BasicText(
+                    text = detail,
+                    style = meText(colors.text2, 17, 22),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+            Spacer(Modifier.width(6.dp))
+            AppIcon(pathData = AppIcons.Chevron, tint = colors.text3, size = 16.dp, strokeWidth = 2f)
         }
         if (showDivider) {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 56.dp)
+                    .padding(start = 16.dp)
                     .height(0.5.dp)
-                    .background(if (colors.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.10f)),
+                    .background(colors.hairline),
             )
         }
     }

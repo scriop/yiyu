@@ -1,6 +1,7 @@
 package com.yiyu.app.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -89,7 +90,7 @@ fun BoardFeedScreen(
                 else -> {
                     if (ui.notice != null) {
                         item(key = "bnotice", contentType = "notice") {
-                            BasicText(ui.notice!!, style = TextStyle(color = colors.accent, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle), modifier = Modifier.padding(start = 4.dp))
+                            BasicText(ui.notice!!, style = TextStyle(color = colors.accentText, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle), modifier = Modifier.padding(start = 4.dp))
                         }
                     }
                     items(items = ui.items, key = { it.tid }, contentType = { "feed" }) { item ->
@@ -155,13 +156,13 @@ fun SearchScreen(
             Box(
                 modifier = Modifier
                     .heightIn(min = 44.dp)
-                    .clickable(role = Role.Button, onClick = { keyboard?.hide(); vm.submitSearch() })
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button, onClick = { keyboard?.hide(); vm.submitSearch() })
                     .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 BasicText(
                     "搜索",
-                    style = TextStyle(color = colors.accent, fontSize = 16.sp, fontWeight = FontWeight.Medium, lineHeight = 21.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    style = TextStyle(color = colors.accentText, fontSize = 16.sp, fontWeight = FontWeight.Medium, lineHeight = 21.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                     maxLines = 1,
                 )
             }
@@ -196,7 +197,7 @@ fun SearchScreen(
                                         modifier = Modifier
                                             .pressScaleFeedback(targetScale = 0.90f)
                                             .solidGlassButton(RoundedCornerShape(16.dp), fillColor = colors.innerFillStrong)
-                                            .clickable(role = Role.Button) { vm.onQueryChange(w, immediate = true) }
+                                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button) { vm.onQueryChange(w, immediate = true) }
                                             .padding(horizontal = 13.dp, vertical = 10.dp),
                                     ) {
                                         BasicText(w, style = TextStyle(color = colors.text2, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))

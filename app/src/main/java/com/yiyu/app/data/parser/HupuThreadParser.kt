@@ -1,6 +1,7 @@
 package com.yiyu.app.data.parser
 
 import com.yiyu.app.data.ContentBlock
+import com.yiyu.app.data.FloorSubReply
 import com.yiyu.app.data.ReplyItem
 import com.yiyu.app.data.ThreadDetail
 import org.json.JSONArray
@@ -48,6 +49,8 @@ object HupuThreadParser {
                 normalIdx++
                 val q = o.optObj("quote")
                 val qAuthor = q?.optObj("author")?.let { it.optText("puname").ifEmpty { it.optText("username") } }
+                val qPidRaw = q?.opt("pid")?.toString()?.trim().orEmpty()
+                val qPid = if (qPidRaw == "null") "" else qPidRaw
                 replies.add(
                     ReplyItem(
                         pid = o.optText("pid"),
@@ -61,6 +64,7 @@ object HupuThreadParser {
                         replyNum = o.optInt2("replyNum"),
                         quoteAuthor = qAuthor?.ifEmpty { null },
                         quoteText = HupuHtml.plainQuoteSnippet(q?.optText("content")),
+                        quotePid = qPid,
                     )
                 )
             }
@@ -82,6 +86,55 @@ object HupuThreadParser {
             replyPage = page,
             replyTotalPages = totalPages,
         )
+    }
+
+    fun parseFloorReplies(json: String): Pair<List<FloorSubReply>, String?> {
+        return runCatching {
+            val root = JSONObject(json)
+            val data = root.optObj("data") ?: return@runCatching (emptyList<FloorSubReply>() to null)
+            val arr = data.optArr("replies") ?: return@runCatching (emptyList<FloorSubReply>() to null)
+            val nextLong = data.optString("nextPage", "0").trim().toLongOrNull() ?: 0L
+            var lastSeenPid: String? = null
+            val out = ArrayList<FloorSubReply>()
+            for (i in 0 until arr.length()) {
+                val o = arr.objAt(i) ?: continue
+                val pidRaw = o.opt("pid")?.toString()?.trim().orEmpty()
+                val pid = if (pidRaw == "null") "" else pidRaw
+                if (pid.isEmpty()) continue
+                lastSeenPid = pid
+                val u = o.optObj("user")
+                val name = u?.optText("username")?.ifBlank { "JRs" } ?: "JRs"
+                val av = u?.optTextOrNull("header")?.let { HupuHtml.toHttps(it) }
+                val starter = o.optBool2("lz", false)
+                val lights = if (!o.has("lights") || o.isNull("lights")) {
+                    o.optInt2("allLightCount", 0)
+                } else {
+                    o.optInt2("lights", 0)
+                }
+                val html = o.optText("content").ifBlank { o.optText("dealContent") }
+                val blocks = HupuHtml.htmlToBlocks(html)
+                val q = o.optObj("quote")
+                val qAuthor = q?.let { qo ->
+                    qo.optText("username").ifBlank { qo.optText("puname") }.ifBlank { null }
+                        ?: qo.optObj("author")?.let { ao -> ao.optText("username").ifBlank { ao.optText("puname") }.ifBlank { null } }
+                        ?: qo.optObj("user")?.let { uo -> uo.optText("username").ifBlank { uo.optText("puname") }.ifBlank { null } }
+                }
+                val created = u?.optText("createDt").orEmpty()
+                out.add(
+                    FloorSubReply(
+                        pid = pid,
+                        authorName = name,
+                        avatarUrl = av,
+                        isStarter = starter,
+                        lights = lights,
+                        content = blocks,
+                        quoteAuthor = qAuthor,
+                        createdAtText = created,
+                    )
+                )
+            }
+            out to (if (nextLong > 0L) lastSeenPid else null)
+        }.getOrDefault(emptyList<FloorSubReply>() to null)
     }
 
     private fun parseMainContent(th: JSONObject): List<ContentBlock> {

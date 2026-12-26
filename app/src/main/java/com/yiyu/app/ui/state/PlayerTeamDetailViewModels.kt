@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
 
 class PlayerDetailViewModel(
     private val repo: AppRepository,
-    private val athleteId: String,
+    val athleteId: String,
 ) : ViewModel() {
     var detail by mutableStateOf<NbaPlayerDetail?>(null)
         private set
@@ -132,6 +132,9 @@ class PlayerDetailViewModel(
             if (d != null) {
                 detail = d
                 error = null
+                d.profile?.let { p ->
+                    repo.settingsStore.recordRecentPlayer(athleteId, displayName(p.nameEn).ifBlank { p.nameEn }, p.headshotUrl.orEmpty().ifBlank { "https://a.espncdn.com/i/headshots/nba/players/full/$athleteId.png" })
+                }
                 ensureShotsLoaded(if (force) lastShotRange else 10, force = force)
             } else if (detail == null) {
                 error = "球员数据加载失败，请稍后重试"
@@ -187,6 +190,9 @@ class TeamDetailViewModel(
     private var rosterNameSyncStarted = false
 
     init {
+        if (nameCn.isNotBlank()) {
+            repo.settingsStore.recordRecentTeam(espnTeamId, nameCn, logoUrl)
+        }
         load(force = false)
     }
 

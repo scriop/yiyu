@@ -1,8 +1,10 @@
 package com.yiyu.app
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.os.Build
+import android.os.Bundle
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.Uri
@@ -21,6 +23,19 @@ class HuJrsApp : Application(), SingletonImageLoader.Factory {
 
     val cookieStore: CookieStore by lazy { LocalCookieStore(this) }
     val repository: AppRepository by lazy { AppRepository(this, cookieStore) }
+
+    override fun onCreate() {
+        super.onCreate()
+        registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityStarted(activity: Activity) = AppForegroundTracker.onActivityStarted()
+            override fun onActivityStopped(activity: Activity) = AppForegroundTracker.onActivityStopped()
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        })
+    }
 
     override fun newImageLoader(context: Context): ImageLoader {
         val httpCache = okhttp3.Cache(File(context.cacheDir, "image_http_cache"), 64L * 1024L * 1024L)

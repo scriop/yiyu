@@ -1,0 +1,98 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing:border-box; margin:0; padding:0; -webkit-font-smoothing:antialiased; }
+body { font-family:"MiSans","HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",sans-serif; background:#EEF1F7; color:#171A20; padding:28px 32px; }
+.b-title { font-size:23px; font-weight:700; } .b-sub { font-size:13px; color:#5A6069; margin:5px 0 20px; }
+.tri { display:flex; gap:26px; }
+.cap-col { display:flex; flex-direction:column; align-items:center; gap:8px; }
+.cap-t { font-size:15px; font-weight:700; text-align:center; } .cap-t span { display:block; font-weight:400; font-size:12px; color:#68707E; margin-top:3px; max-width:380px; line-height:17px; }
+.shell { width:390px; height:844px; border-radius:42px; overflow:hidden; position:relative; box-shadow:0 18px 42px rgba(20,28,48,0.15), 0 0 0 1px rgba(20,28,48,0.1), inset 0 0 0 4px #14171C; }
+.phone { position:absolute; inset:0; background:#F2F2F7; color:#171A20; overflow:hidden; }
+.sb { position:absolute; top:0; left:0; right:0; height:32px; display:flex; align-items:center; justify-content:space-between; padding:0 24px; font-size:14px; font-weight:600; z-index:20; }
+.tb { position:absolute; top:32px; left:0; right:0; height:56px; display:flex; align-items:center; justify-content:space-between; padding:0 16px; z-index:20; }
+.rb { width:44px; height:44px; border-radius:50%; background:rgba(255,255,255,0.88); border:0.5px solid #C4D0E2; box-shadow:0 2px 6px rgba(40,52,85,0.08); display:flex; align-items:center; justify-content:center; font-size:20px; color:#171A20; }
+.pt { position:absolute; left:0; right:0; text-align:center; font-size:17px; font-weight:600; }
+.scrim { position:absolute; top:0; left:0; right:0; height:96px; z-index:15; background:linear-gradient(to bottom, rgba(242,242,247,0.96), rgba(242,242,247,0.85) 70%, rgba(242,242,247,0)); pointer-events:none; }
+.scroll { position:absolute; inset:0; padding:98px 16px 34px; overflow:hidden; z-index:5; }
+.group { margin-top:16px; } .group.first { margin-top:0; }
+.cap { font-size:13px; line-height:18px; font-weight:600; color:#5A6069; padding:0 4px; height:25px; display:flex; align-items:center; }
+.card { background:rgba(255,255,255,0.96); border-radius:26px; border:0.5px solid #CFD8E4; overflow:hidden; }
+.nrow { height:52px; display:flex; align-items:center; padding:0 16px; position:relative; }
+.hair { position:absolute; left:16px; right:0; bottom:0; height:0.5px; background:rgba(0,0,0,0.09); }
+.foot { font-size:12px; line-height:17px; color:#616975; padding:7px 4px 0; }
+.sw { width:50px; height:30px; border-radius:999px; padding:2px; display:flex; align-items:center; }
+.sw i { width:26px; height:26px; border-radius:50%; background:#FFF; box-shadow:0 1px 4px rgba(0,0,0,0.18); }
+.pv-bar { background:rgba(118,118,128,0.14); border-radius:999px; padding:5px; display:flex; align-items:center; gap:4px; border:1px solid rgba(160,168,182,0.55); box-shadow:0 4px 14px rgba(30,40,70,0.10), inset 0 1px 0 rgba(255,255,255,0.7); }
+.pv-pill { flex:1; height:34px; border-radius:999px; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:500; color:#5A6069; }
+.pv-pill.on { background:#F9FAFD; border:0.5px solid #C4D0E2; color:#F04444; font-weight:600; box-shadow:0 2px 6px rgba(20,30,60,0.10), inset 0 1px 0 #FFF; }
+.chk { width:22px; height:22px; border-radius:50%; flex:none; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; }
+.mv { width:32px; height:44px; display:inline-flex; align-items:center; justify-content:center; font-size:15px; color:#5A6069; border-radius:8px; }
+.mv.off { color:#C5CBD5; }
+.home-bar { position:absolute; bottom:6px; left:50%; transform:translateX(-50%); width:120px; height:4px; border-radius:99px; background:rgba(0,0,0,0.25); z-index:40; }
+.toast { position:absolute; bottom:86px; left:50%; transform:translateX(-50%); z-index:35; background:rgba(20,24,32,0.92); color:#FFF; font-size:13px; padding:10px 18px; border-radius:999px; white-space:nowrap; box-shadow:0 6px 18px rgba(0,0,0,0.2); }
+</style></head><body>
+<div class="b-title">「使用偏好」新增「首页顶栏内容项」选择（纯设计预览）</div>
+<div class="b-sub">勾选显示哪些频道 + 右侧上下箭头调顺序 · 至少保留 1 个频道 · 顶部实时预览按方案 1 浅灰轨道底座画的频道条效果</div>
+<div class="tri" id="tri"></div>
+<script>
+function chrome(title, right = '', subPage = true) {
+  return `<div class="scrim"></div><div class="sb"><span>00:15</span><span>5G ▰ 100</span></div>
+    <div class="tb">${subPage ? '<div class="rb">‹</div>' : '<span style="width:44px"></span>'}<div class="pt">${title}</div>${right ? `<div style="position:relative;z-index:2;color:#F04444;font-size:14px;font-weight:500;padding:10px 4px">${right}</div>` : (subPage ? '<div style="width:44px"></div>' : '')}</div>
+    <div class="home-bar"></div>`;
+}
+function navRow(t, val, last = true) {
+  return `<div class="nrow">${last ? '' : '<div class="hair"></div>'}<div style="flex:1;font-size:17px;line-height:22px;overflow:hidden;white-space:nowrap">${t}</div>${val !== null ? `<span style="color:#5A6069;font-size:17px;white-space:nowrap">${val}</span><span style="color:#8A919E;margin-left:6px">›</span>` : ''}</div>`;
+}
+function switchRow(t, on, last = false) {
+  return `<div class="nrow" style="position:relative">${last ? '' : '<div class="hair"></div>'}<div style="flex:1;padding-right:10px;font-size:17px;line-height:22px">${t}</div><div class="sw" style="background:${on?'#F04444':'rgba(120,120,120,0.22)'};justify-content:${on?'flex-end':'flex-start'}"><i></i></div></div>`;
+}
+function usagePrefsPage() {
+  return `<div class="phone"><div class="scroll">
+    <div class="group first"><div class="cap">启动与比赛</div><div class="card">
+      ${navRow('启动时打开', '首页', false)}${navRow('比赛页默认赛事', '全部赛事', true)}
+    </div></div>
+    <div class="group">
+      <div class="cap">首页内容</div>
+      <div class="card">${navRow('首页顶栏频道', '已选 4 项', true)}</div>
+      <div class="foot">自定义首页顶栏显示哪些频道及其左右顺序，至少保留 1 个</div>
+    </div>
+    <div class="group"><div class="cap">比赛筛选</div><div class="card">
+      ${switchRow('启动时自动应用球队筛选', true, false)}${switchRow('当天无赛程跳到最近比赛日', false, true)}
+    </div></div>
+    <div class="group"><div class="cap">默认提前提醒时间</div><div class="card" style="padding:10px 12px">
+      <div style="height:36px;border-radius:18px;background:rgba(118,118,128,0.12);display:flex"><div style="flex:1;background:#FFF;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600">15 分钟</div><div style="flex:1;display:flex;align-items:center;justify-content:center;font-size:13px;color:#5A6069">30 分钟</div><div style="flex:1;display:flex;align-items:center;justify-content:center;font-size:13px;color:#5A6069">1 小时</div></div>
+    </div></div>
+  </div>${chrome('使用偏好', '', false)}</div>`;
+}
+function channelRow(name, desc, checked, upEn, downEn, last) {
+  return `<div class="nrow" style="height:60px;opacity:${checked ? 1 : 0.62}">
+    ${last ? '' : '<div class="hair" style="left:50px"></div>'}
+    <div class="chk" style="${checked ? 'background:#F04444;color:#FFF' : 'border:1.5px solid #B8C0CC;background:transparent;color:transparent'}">✓</div>
+    <div style="margin-left:12px;flex:1;min-width:0"><div style="font-size:17px;line-height:22px;color:${checked?'#171A20':'#616975'}">${name}</div><div style="font-size:12px;line-height:16px;color:#616975;margin-top:1px">${desc}</div></div>
+    <div style="display:flex;flex:none"><div class="mv ${upEn ? '' : 'off'}">↑</div><div class="mv ${downEn ? '' : 'off'}">↓</div></div>
+  </div>`;
+}
+function pickerPage(blocked) {
+  const previewPills = blocked ? ['推荐'] : ['推荐', '步行街', '篮球', '热帖'];
+  return `<div class="phone"><div class="scroll">
+    <div class="group first">
+      <div class="cap">顶栏实时预览</div>
+      <div class="card" style="padding:14px 14px 12px">
+        <div class="pv-bar">${previewPills.map((t, i) => `<div class="pv-pill ${i === 0 ? 'on' : ''}">${t}</div>`).join('')}</div>
+        <div style="font-size:12px;color:#616975;margin-top:10px;padding:0 2px">预览为方案 1 浅灰底座+白胶囊滑块样式；勾选与排序立即生效无需保存</div>
+      </div>
+    </div>
+    <div class="group"><div class="cap">频道列表（勾选显示，箭头调序）</div><div class="card">
+      ${blocked
+        ? `${channelRow('推荐', '个性化推荐流（当前唯一显示项）', true, false, false, false)}${channelRow('热帖', '全站热门讨论', false, false, true, false)}${channelRow('步行街', '步行街主干道', false, true, true, false)}${channelRow('篮球', '篮球话题讨论', false, true, true, false)}`
+        : `${channelRow('推荐', '个性化推荐流', true, false, true, false)}${channelRow('步行街', '步行街主干道', true, true, true, false)}${channelRow('篮球', '篮球话题讨论', true, true, true, false)}${channelRow('热帖', '全站热门讨论', true, true, true, false)}${channelRow('电竞', '电竞赛事与话题（已隐藏）', false, true, true, false)}${channelRow('数码', '数码产品讨论（已隐藏）', false, true, false, true)}`}
+    </div>
+    <div class="foot">点圆圈或文字行切换是否显示；已隐藏频道自动沉底并淡化显示（其顺序不影响顶栏）。点右上角「恢复默认」还原全部 6 个原始频道。</div>
+    </div>
+  </div>${chrome('首页顶栏频道', '恢复默认')}${blocked ? '<div class="toast">至少保留 1 个首页频道</div>' : ''}</div>`;
+}
+document.getElementById('tri').innerHTML = [
+  { t: '① 「使用偏好」新增位置', s: '在「启动与比赛」下方新增「首页内容」组：一行导航进入频道设置', html: usagePrefsPage() },
+  { t: '② 频道选择与管理页（正常态）', s: '上方实时预览（方案 1 浅灰底座白胶囊）；列表勾选显示+上下箭头调序，隐藏项沉底淡化', html: pickerPage(false) },
+  { t: '③ 边界保护：只剩 1 项时拦截清空', s: '仅剩「推荐」勾选时，再点取消弹出轻提示「至少保留 1 个首页频道」，不变化', html: pickerPage(true) },
+].map(c => `<div class="cap-col"><div class="cap-t">${c.t}<span>${c.s}</span></div><div class="shell">${c.html}</div></div>`).join('');
+</script></body></html>

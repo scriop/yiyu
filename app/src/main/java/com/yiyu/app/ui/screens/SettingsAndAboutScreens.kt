@@ -2,7 +2,8 @@ package com.yiyu.app.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,13 +29,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,19 +50,112 @@ import com.yiyu.app.R
 import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.ui.components.AccentTextButton
 import com.yiyu.app.ui.components.AppIcon
+import com.yiyu.app.ui.components.liquidRowPress
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.legal.LegalCopy
 import com.yiyu.app.ui.liquidglass.AccentPresets
 import com.yiyu.app.ui.liquidglass.GlassLookLevels
 import com.yiyu.app.ui.liquidglass.GlassSwitch
-import com.yiyu.app.ui.liquidglass.LargeSegmentedControl
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidSlider
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.LocalContentBackdrop
 import com.yiyu.app.ui.liquidglass.glassCard
 import kotlin.math.roundToInt
+
+private fun sAppearanceText(color: Color, sp: Int, lh: Int, weight: FontWeight = FontWeight.Normal): TextStyle = TextStyle(
+    color = color,
+    fontSize = sp.sp,
+    lineHeight = lh.sp,
+    fontWeight = weight,
+    letterSpacing = 0.sp,
+    lineHeightStyle = LiquidLineHeightStyle,
+)
+
+@Composable
+private fun ThemePreviewItem(
+    label: String,
+    isSelected: Boolean,
+    dimmed: Boolean,
+    isLightPreview: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LiquidTheme.colors
+    val bgFixed = if (isLightPreview) Color(0xFFEDF0F6) else Color(0xFF0F1217)
+    val cardFixed = if (isLightPreview) Color(0xFFFFFFFF) else Color(0xFF22262E)
+    val lineFixed = if (isLightPreview) Color(0xFFD7DCE6) else Color(0xFF3B414E)
+
+    Column(
+        modifier = modifier
+            .alpha(if (dimmed) 0.55f else 1f)
+            .heightIn(min = 44.dp)
+            .liquidRowPress(shape = RoundedCornerShape(16.dp), role = Role.Button, onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(2.dp)
+                .then(if (isSelected) Modifier.border(2.dp, colors.accent, RoundedCornerShape(16.dp)) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier
+                    .width(88.dp)
+                    .height(112.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(bgFixed)
+                    .border(1.dp, lineFixed, RoundedCornerShape(14.dp))
+                    .padding(10.dp),
+            ) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(30.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(lineFixed))
+                    Spacer(Modifier.weight(1f))
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(cardFixed).border(1.dp, lineFixed, CircleShape))
+                }
+                Spacer(Modifier.height(9.dp))
+                Box(Modifier.fillMaxWidth().height(24.dp).clip(RoundedCornerShape(6.dp)).background(cardFixed))
+                Spacer(Modifier.height(6.dp))
+                Box(Modifier.fillMaxWidth().height(24.dp).clip(RoundedCornerShape(6.dp)).background(cardFixed))
+                Spacer(Modifier.weight(1f))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    repeat(4) {
+                        Box(Modifier.size(7.dp).clip(RoundedCornerShape(2.dp)).background(lineFixed))
+                    }
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFF04444)))
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        BasicText(
+            text = label,
+            style = sAppearanceText(colors.text1, 14, 20, if (isSelected) FontWeight.SemiBold else FontWeight.Normal),
+            maxLines = 1,
+            softWrap = false,
+        )
+        Spacer(Modifier.height(6.dp))
+        if (isSelected) {
+            Box(
+                modifier = Modifier.size(20.dp).clip(CircleShape).background(colors.accent),
+                contentAlignment = Alignment.Center,
+            ) {
+                AppIcon(pathData = AppIcons.Check, tint = Color.White, size = 13.dp, strokeWidth = 2.6f)
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .border(1.5.dp, colors.text3.copy(alpha = 0.5f), CircleShape),
+            )
+        }
+    }
+}
 
 @Composable
 fun AppearanceScreen(
@@ -68,226 +164,209 @@ fun AppearanceScreen(
 ) {
     val settings by settingsStore.settings.collectAsStateWithLifecycle()
     val colors = LiquidTheme.colors
+    val isSystemDark = isSystemInDarkTheme()
+    val onSystemSwitchChange: (Boolean) -> Unit = { on ->
+        settingsStore.setThemeMode(if (on) "system" else if (isSystemDark) "dark" else "light")
+    }
 
-    SubPageScaffold(title = "外观与玻璃", onBack = onBack) { pad ->
+    SubPageScaffold(title = "外观与液态玻璃", onBack = onBack) { pad ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = pad,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            item(key = "cap_theme", contentType = "caption") {
-                GroupCaption("外观模式")
-            }
-            item(key = "theme_mode_card", contentType = "card") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .glassCard(26.dp)
-                        .padding(16.dp),
-                ) {
-                    val modes = listOf("system", "light", "dark")
-                    LargeSegmentedControl(
-                        options = listOf("跟随系统", "浅色玻璃", "深色玻璃"),
-                        selectedIndex = when (settings.themeMode) {
-                            "light" -> 1
-                            "dark" -> 2
-                            else -> 0
-                        },
-                        onSelected = { i -> settingsStore.setThemeMode(modes[i]) },
-                        modifier = Modifier.fillMaxWidth(),
-                        backdrop = LocalContentBackdrop.current,
-                        reduceMotion = settings.motionReduced,
-                    )
+            item(key = "theme_mode_card", contentType = "group") {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    GroupCaption("外观模式")
+                    Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            ThemePreviewItem(
+                                label = "浅色玻璃",
+                                isSelected = settings.themeMode == "light",
+                                dimmed = settings.themeMode == "system",
+                                isLightPreview = true,
+                                onClick = { settingsStore.setThemeMode("light") },
+                                modifier = Modifier.weight(1f),
+                            )
+                            ThemePreviewItem(
+                                label = "深色玻璃",
+                                isSelected = settings.themeMode == "dark",
+                                dimmed = settings.themeMode == "system",
+                                isLightPreview = false,
+                                onClick = { settingsStore.setThemeMode("dark") },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp)
+                                .height(0.5.dp)
+                                .background(colors.hairline),
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .toggleable(
+                                    value = settings.themeMode == "system",
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Switch,
+                                    onValueChange = onSystemSwitchChange,
+                                )
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            BasicText(
+                                "跟随系统",
+                                style = sAppearanceText(colors.text1, 17, 22),
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            GlassSwitch(
+                                checked = settings.themeMode == "system",
+                                onCheckedChange = onSystemSwitchChange,
+                                reduceMotion = settings.motionReduced,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    SectionFooter("开启「跟随系统」时随系统深浅色自动切换；关闭后可固定选择上方浅色或深色外观。")
                 }
             }
-            item(key = "foot_theme", contentType = "footer") {
-                SectionFooter("默认「跟随系统」，随系统深浅色自动切换；手动选择浅色或深色则固定应用内外观，不更改系统全局设置。")
-            }
 
-            item(key = "cap_accent", contentType = "caption") {
-                GroupCaption("主题强调色")
-            }
-            item(key = "accent_card", contentType = "card") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .glassCard(26.dp)
-                        .clip(RoundedCornerShape(26.dp)),
-                ) {
-                    AccentPresets.forEachIndexed { i, preset ->
-                        val active = settings.accentIndex == i
-                        Column {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 52.dp)
-                                    .clickable(role = Role.Button, onClick = { settingsStore.setAccentIndex(i) })
-                                    .padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            ) {
+            item(key = "accent_card", contentType = "group") {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    GroupCaption("主题强调色")
+                    Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(60.dp)
+                                .padding(horizontal = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AccentPresets.forEachIndexed { i, preset ->
+                                val active = settings.accentIndex == i
                                 Box(
                                     modifier = Modifier
-                                        .size(28.dp)
-                                        .background(preset.color, CircleShape),
+                                        .size(52.dp)
+                                        .clip(CircleShape)
+                                        .liquidRowPress(shape = CircleShape, role = Role.Button, onClick = { settingsStore.setAccentIndex(i) })
+                                        .semantics(mergeDescendants = true) { contentDescription = preset.label },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     if (active) {
-                                        AppIcon(AppIcons.Check, Color.White, size = 16.dp, strokeWidth = 2.6f)
+                                        Box(
+                                            modifier = Modifier.size(38.dp).border(2.dp, preset.color, CircleShape),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.size(32.dp).clip(CircleShape).background(preset.color),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                AppIcon(pathData = AppIcons.Check, tint = Color.White, size = 16.dp, strokeWidth = 2.6f)
+                                            }
+                                        }
+                                    } else {
+                                        Box(modifier = Modifier.size(32.dp).clip(CircleShape).background(preset.color))
                                     }
                                 }
-                                BasicText(
-                                    text = preset.label,
-                                    style = TextStyle(
-                                        color = colors.text1,
-                                        fontSize = 17.sp,
-                                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                                        lineHeight = 22.sp,
-                                        letterSpacing = 0.sp,
-                                        lineHeightStyle = LiquidLineHeightStyle,
-                                    ),
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                )
-                            }
-                            if (i < AccentPresets.lastIndex) {
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 60.dp)
-                                        .height(0.5.dp)
-                                        .background(colors.hairline),
-                                )
                             }
                         }
                     }
                 }
             }
 
-            item(key = "cap_glass", contentType = "caption") {
-                GroupCaption("液态玻璃与动效")
-            }
-            item(key = "glass_level_card", contentType = "card") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .glassCard(26.dp)
-                        .clip(RoundedCornerShape(26.dp)),
-                ) {
-                    Row(
+            item(key = "glass_level_card", contentType = "group") {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    GroupCaption("液态玻璃与动效")
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                            .glassCard(26.dp)
+                            .clip(RoundedCornerShape(26.dp)),
                     ) {
-                        BasicText(
-                            "玻璃通透度",
-                            style = TextStyle(color = colors.text1, fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                        )
-                        BasicText(
-                            GlassLookLevels[settings.glassLevel.coerceIn(0, 4)],
-                            style = TextStyle(color = colors.accent, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .padding(bottom = 14.dp),
-                    ) {
-                        LiquidSlider(
-                            value = { settings.glassLevel.toFloat() },
-                            onValueChange = { v -> settingsStore.setGlassLevel(v.roundToInt()) },
-                            valueRange = 0f..4f,
-                            visibilityThreshold = 0.01f,
-                            backdrop = LocalContentBackdrop.current,
-                            modifier = Modifier.fillMaxWidth(),
-                            snapIntervals = 4,
-                        )
-                    }
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .height(0.5.dp)
-                            .background(colors.hairline),
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 64.dp)
-                            .toggleable(
-                                value = settings.motionReduced,
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Switch,
-                                onValueChange = { settingsStore.setMotionReduced(it) },
-                            )
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        BasicText(
-                            "减少动态效果",
-                            style = TextStyle(color = colors.text1, fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        GlassSwitch(
-                            checked = settings.motionReduced,
-                            onCheckedChange = { settingsStore.setMotionReduced(it) },
-                            reduceMotion = settings.motionReduced,
-                        )
-                    }
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .height(0.5.dp)
-                            .background(colors.hairline),
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 64.dp)
-                            .toggleable(
-                                value = settings.festivalCards,
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Switch,
-                                onValueChange = { settingsStore.setFestivalCards(it) },
-                            )
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             BasicText(
-                                "节日卡片装饰",
-                                style = TextStyle(color = colors.text1, fontSize = 17.sp, fontWeight = FontWeight.Normal, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                                maxLines = 1,
+                                "玻璃通透度",
+                                style = sAppearanceText(colors.text1, 17, 22),
                             )
-                            Spacer(Modifier.height(2.dp))
                             BasicText(
-                                "圣诞、春节等节日期间自动装扮比赛卡片",
-                                style = TextStyle(color = colors.text2, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                                maxLines = 1,
+                                GlassLookLevels[settings.glassLevel.coerceIn(0, 4)],
+                                style = sAppearanceText(colors.text2, 17, 22, FontWeight.Normal),
                             )
                         }
-                        Spacer(Modifier.width(12.dp))
-                        GlassSwitch(
-                            checked = settings.festivalCards,
-                            onCheckedChange = { settingsStore.setFestivalCards(it) },
-                            reduceMotion = settings.motionReduced,
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 14.dp),
+                        ) {
+                            LiquidSlider(
+                                value = { settings.glassLevel.toFloat() },
+                                onValueChange = { v -> settingsStore.setGlassLevel(v.roundToInt()) },
+                                valueRange = 0f..4f,
+                                visibilityThreshold = 0.01f,
+                                backdrop = LocalContentBackdrop.current,
+                                modifier = Modifier.fillMaxWidth(),
+                                snapIntervals = 4,
+                            )
+                        }
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp)
+                                .height(0.5.dp)
+                                .background(colors.hairline),
                         )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .toggleable(
+                                    value = settings.motionReduced,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Switch,
+                                    onValueChange = { settingsStore.setMotionReduced(it) },
+                                )
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            BasicText(
+                                "减少动态效果",
+                                style = sAppearanceText(colors.text1, 17, 22),
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            GlassSwitch(
+                                checked = settings.motionReduced,
+                                onCheckedChange = { settingsStore.setMotionReduced(it) },
+                                reduceMotion = settings.motionReduced,
+                            )
+                        }
                     }
+                    Spacer(Modifier.height(2.dp))
+                    SectionFooter("通透度分为超清、清透、默认、柔润、全着色五档，档位越高越柔润；减少动态效果会关闭页面推入返回滑动与滑块过冲。")
                 }
-            }
-            item(key = "foot_glass", contentType = "footer") {
-                SectionFooter("通透度分为超清、清透、默认、柔润、全着色五档，档位越高越柔润；减少动态效果会关闭页面推入返回滑动与滑块过冲。")
             }
         }
     }
@@ -299,6 +378,33 @@ private fun SettingLabel(text: String) {
         text,
         style = TextStyle(color = LiquidTheme.colors.text1, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
     )
+}
+
+@Composable
+private fun AboutNavRow(title: String, showDivider: Boolean, onClick: () -> Unit) {
+    val colors = LiquidTheme.colors
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .liquidRowPress(shape = RoundedCornerShape(0.dp), role = Role.Button, onClick = onClick)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                text = title,
+                style = TextStyle(color = colors.text1, fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            AppIcon(pathData = AppIcons.Chevron, tint = colors.text3, size = 16.dp, strokeWidth = 2f)
+        }
+        if (showDivider) {
+            Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(0.5.dp).background(colors.hairline))
+        }
+    }
 }
 
 @Composable
@@ -318,69 +424,74 @@ fun AboutScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = pad,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             item(key = "brand", contentType = "brand") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .glassCard(26.dp)
-                        .padding(18.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Image(
                         painter = painterResource(R.drawable.ic_brand_logo),
                         contentDescription = "一域品牌图标",
-                        modifier = Modifier.size(64.dp),
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(13.dp)),
                         contentScale = ContentScale.Fit,
                     )
-                    Column {
-                        BasicText("一域", style = TextStyle(color = colors.text1, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        BasicText(
+                            "一域",
+                            style = TextStyle(color = colors.text1, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 25.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                         Spacer(Modifier.height(3.dp))
-                        BasicText("ONEFIELD · 不止于比赛", style = TextStyle(color = colors.text2, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
-                        Spacer(Modifier.height(6.dp))
-                        BasicText("v${BuildConfig.VERSION_NAME} · GPL-3.0 开源", style = TextStyle(color = colors.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
+                        BasicText(
+                            "ONEFIELD · 不止于比赛",
+                            style = TextStyle(color = colors.text2, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
+                    BasicText(
+                        "v${BuildConfig.VERSION_NAME}",
+                        style = TextStyle(color = colors.text2, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
                 }
             }
 
-            item(key = "update_card", contentType = "update") {
+            item(key = "update_card", contentType = "group") {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .glassCard(26.dp),
-                    ) {
+                    GroupCaption("版本与更新")
+                    Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp)) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 64.dp)
-                                .clickable(enabled = !checkingUpdate, role = Role.Button, onClick = onCheckUpdate)
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                                .height(52.dp)
+                                .liquidRowPress(shape = RoundedCornerShape(0.dp), enabled = !checkingUpdate, role = Role.Button, onClick = onCheckUpdate)
+                                .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                BasicText(
-                                    text = "检查更新",
-                                    style = TextStyle(color = colors.text1, fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Spacer(Modifier.height(3.dp))
-                                BasicText(
-                                    text = "当前版本 v${BuildConfig.VERSION_NAME}",
-                                    style = TextStyle(color = colors.text2, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                            BasicText(
+                                text = "检查更新",
+                                style = TextStyle(color = colors.text1, fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                             if (checkingUpdate) {
                                 BasicText(
                                     text = "检查中…",
-                                    style = TextStyle(color = colors.accent, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                    style = TextStyle(color = colors.accentText, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                                     maxLines = 1,
+                                    softWrap = false,
                                 )
                             } else {
                                 AppIcon(pathData = AppIcons.Chevron, tint = colors.text3, size = 16.dp, strokeWidth = 2f)
@@ -396,7 +507,7 @@ fun AboutScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 64.dp)
+                                .height(52.dp)
                                 .toggleable(
                                     value = autoCheckUpdate,
                                     interactionSource = remember { MutableInteractionSource() },
@@ -404,25 +515,16 @@ fun AboutScreen(
                                     role = Role.Switch,
                                     onValueChange = { onToggleAutoCheck(it) },
                                 )
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                                .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                BasicText(
-                                    text = "自动检查更新",
-                                    style = TextStyle(color = colors.text1, fontSize = 16.sp, lineHeight = 21.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Spacer(Modifier.height(3.dp))
-                                BasicText(
-                                    text = "每次打开应用时自动检测新版本",
-                                    style = TextStyle(color = colors.text2, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                            BasicText(
+                                text = "自动检查更新",
+                                style = TextStyle(color = colors.text1, fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                             GlassSwitch(
                                 checked = autoCheckUpdate,
                                 onCheckedChange = onToggleAutoCheck,
@@ -430,95 +532,26 @@ fun AboutScreen(
                             )
                         }
                     }
-                    BasicText(
-                        text = "安装包下载自 Gitee 发布仓库；检测与下载不读取账号 Cookie。",
-                        modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
-                        style = TextStyle(color = colors.text3, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                    )
+                    Spacer(Modifier.height(2.dp))
+                    SectionFooter("安装包下载自 Gitee 发布仓库；检测与下载不读取账号 Cookie。")
                 }
             }
 
-            item(key = "disclaimer_card", contentType = "disclaimer") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .glassCard(26.dp)
-                        .padding(18.dp),
-                ) {
-                    SettingLabel("非官方免责声明")
-                    Spacer(Modifier.height(10.dp))
-                    BasicText(
-                        "一域为个人独立开发的第三方客户端，与虎扑官方无任何隶属、合作或背书关系。应用内帖子、图片与文字来自虎扑公开网页与接口，内容版权归虎扑平台与原用户作者所有；比赛赛程来自虎扑公开赛程接口，胜率与模型预测概率来自 ESPN 公开赛况模型，仅供观赛参考。应用不含广告或第三方统计埋点 SDK，Cookie 仅保存在本机。",
-                        style = TextStyle(color = colors.text1, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                    )
-                }
-            }
-
-            item(key = "legal_entries", contentType = "entries") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .glassCard(26.dp),
-                ) {
-                    LegalCopy.LEGAL_ENTRY_TITLES.forEachIndexed { i, title ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 52.dp)
-                                .clickable(role = Role.Button, onClick = { onOpenLegal(title) })
-                                .padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            BasicText(title, style = TextStyle(color = colors.text1, fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
-                            AppIcon(AppIcons.Chevron, colors.text3, size = 16.dp, strokeWidth = 2f)
-                        }
-                        if (i < LegalCopy.LEGAL_ENTRY_TITLES.lastIndex) {
-                            Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(0.5.dp).background(colors.hairline))
-                        }
-                    }
-                }
-            }
-
-            item(key = "data_sources_entry", contentType = "entry") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .glassCard(26.dp),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 56.dp)
-                            .clickable(role = Role.Button, onClick = onOpenDataSources)
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .background(colors.accentSoft, RoundedCornerShape(8.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            AppIcon(AppIcons.Data, colors.accent, size = 17.dp)
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            BasicText(
-                                "数据来源",
-                                style = TextStyle(color = colors.text1, fontSize = 17.sp, fontWeight = FontWeight.Normal, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                                maxLines = 1,
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            BasicText(
-                                "社区内容、赛程比分与胜率模型说明",
-                                style = TextStyle(color = colors.text2, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+            item(key = "legal_entries", contentType = "group") {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    GroupCaption("信息与条款")
+                    Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp)) {
+                        AboutNavRow(title = "数据来源", showDivider = true, onClick = onOpenDataSources)
+                        LegalCopy.LEGAL_ENTRY_TITLES.forEachIndexed { i, title ->
+                            AboutNavRow(
+                                title = title,
+                                showDivider = i < LegalCopy.LEGAL_ENTRY_TITLES.lastIndex,
+                                onClick = { onOpenLegal(title) },
                             )
                         }
-                        AppIcon(AppIcons.Chevron, colors.text3, size = 16.dp)
                     }
+                    Spacer(Modifier.height(2.dp))
+                    SectionFooter("一域为非官方第三方客户端，与虎扑、ESPN 均无隶属、合作或背书关系。")
                 }
             }
         }
@@ -546,7 +579,7 @@ fun DataSourcesScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(10.dp))
                     BasicText(
                         "社区帖子、回帖、板块与搜索内容来自虎扑公开网页与公开接口；比赛赛程与比分主要来自虎扑公开赛程接口，NBA 比赛结合 ESPN 公开比分数据补全状态与队徽；文字直播实录与部分球员中文名参考虎扑公开比赛资料。内容版权归虎扑平台与原用户作者所有。",
-                        style = TextStyle(color = colors.text1, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        style = TextStyle(color = colors.text1, fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                     )
                 }
             }
@@ -562,7 +595,7 @@ fun DataSourcesScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(10.dp))
                     BasicText(
                         "比赛胜率走势与赛前模型预测概率来自 ESPN 公开赛况模型（winprobability 与 predictor）。概率数值仅作观赛参考，不代表任何结果承诺；部分场次未提供赛前模型预测时，应用内不展示该概率。",
-                        style = TextStyle(color = colors.text1, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        style = TextStyle(color = colors.text1, fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                     )
                 }
             }
@@ -578,7 +611,7 @@ fun DataSourcesScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(10.dp))
                     BasicText(
                         "积分榜、球队战绩、球员技术统计与赛季场均、伤停报告、数据王、交锋与场馆信息来自 ESPN 公开赛况与统计接口；队徽、赛事名称与相关商标权利归 ESPN、虎扑或各自原始权利人所有。",
-                        style = TextStyle(color = colors.text1, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        style = TextStyle(color = colors.text1, fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                     )
                 }
             }
@@ -614,7 +647,7 @@ fun LegalDetailScreen(title: String, onBack: () -> Unit) {
                     ) {
                         BasicText(
                             text = text,
-                            style = TextStyle(color = colors.text1, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                            style = TextStyle(color = colors.text1, fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                         )
                     }
                 }

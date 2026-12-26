@@ -6,7 +6,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -145,7 +143,7 @@ private fun UpdateDialogOverlay(
         } else {
             pop.animateTo(
                 1f,
-                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                spring(dampingRatio = 1f, stiffness = 460f, visibilityThreshold = 0.001f),
             )
         }
     }
@@ -204,7 +202,7 @@ private fun UpdateDialogOverlay(
                 .align(Alignment.Center)
                 .graphicsLayer {
                     val t = pop.value
-                    val s = 0.9f + 0.1f * t
+                    val s = 0.96f + 0.04f * t
                     scaleX = s
                     scaleY = s
                     alpha = t.coerceIn(0f, 1f)
@@ -222,32 +220,32 @@ fun UpdateDialogCardContent(
     modifier: Modifier = Modifier,
 ) {
     val colors = LiquidTheme.colors
-    val cardShape = RoundedCornerShape(28.dp)
-    val bg = if (colors.isDark) Color(0xFF1C1F24) else Color(0xFFFFFFFF)
-
-    Column(
+    LiquidDialogPanel(
         modifier = modifier
-            .padding(horizontal = 32.dp)
+            .padding(horizontal = 24.dp)
+            .widthIn(max = 300.dp)
+            .fillMaxWidth(),
+    ) {
+    Column(
+        modifier = Modifier
+            .padding(14.dp)
             .fillMaxWidth()
-            .widthIn(max = 400.dp)
-            .shadow(16.dp, cardShape, clip = false)
-            .background(bg, cardShape)
-            .border(0.5.dp, colors.edgeRing, cardShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
             ) { },
     ) {
+        Column(modifier = Modifier.padding(horizontal = 8.dp)) {
         BasicText(
             text = "发现新版本 v${versionLabelOfTag(release.tag)}",
             modifier = Modifier
-                .padding(start = 22.dp, end = 22.dp, top = 22.dp)
+                .padding(top = 8.dp)
                 .fillMaxWidth(),
             style = TextStyle(
                 color = colors.text1,
-                fontSize = 20.sp,
+                fontSize = 17.sp,
                 fontWeight = FontWeight.SemiBold,
-                lineHeight = 25.sp,
+                lineHeight = 22.sp,
                 letterSpacing = 0.sp,
                 lineHeightStyle = LiquidLineHeightStyle,
             ),
@@ -256,7 +254,7 @@ fun UpdateDialogCardContent(
         )
         BasicText(
             text = "当前版本 v${BuildConfig.VERSION_NAME}",
-            modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 4.dp),
+            modifier = Modifier.padding(top = 4.dp),
             style = TextStyle(
                 color = colors.text2,
                 fontSize = 13.sp,
@@ -268,7 +266,7 @@ fun UpdateDialogCardContent(
         val notesScroll = rememberScrollState()
         Box(
             modifier = Modifier
-                .padding(start = 22.dp, end = 22.dp, top = 12.dp)
+                .padding(top = 12.dp)
                 .heightIn(max = 280.dp)
                 .updateNotesFade(
                     canScrollUp = { notesScroll.canScrollBackward },
@@ -293,9 +291,9 @@ fun UpdateDialogCardContent(
             null -> {
                 Row(
                     modifier = Modifier
-                        .padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 22.dp)
+                        .padding(top = 20.dp, bottom = 22.dp)
                         .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CapsuleTextButton(
@@ -320,7 +318,7 @@ fun UpdateDialogCardContent(
                 val progress = (download?.progress ?: 0).coerceIn(0, 100)
                 Box(
                     modifier = Modifier
-                        .padding(start = 22.dp, end = 22.dp, top = 16.dp)
+                        .padding(top = 16.dp)
                         .fillMaxWidth()
                         .height(6.dp)
                         .clip(RoundedCornerShape(3.dp))
@@ -335,7 +333,7 @@ fun UpdateDialogCardContent(
                 }
                 BasicText(
                     text = "下载中… $progress%",
-                    modifier = Modifier.padding(start = 22.dp, top = 8.dp),
+                    modifier = Modifier.padding(top = 8.dp),
                     style = TextStyle(
                         color = colors.text2,
                         fontSize = 13.sp,
@@ -346,9 +344,9 @@ fun UpdateDialogCardContent(
                 )
                 Row(
                     modifier = Modifier
-                        .padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 22.dp)
+                        .padding(top = 16.dp, bottom = 22.dp)
                         .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CapsuleTextButton(
@@ -372,7 +370,7 @@ fun UpdateDialogCardContent(
             UpdateDownloadStatus.COMPLETED -> {
                 BasicText(
                     text = "下载完成",
-                    modifier = Modifier.padding(start = 22.dp, top = 14.dp),
+                    modifier = Modifier.padding(top = 14.dp),
                     style = TextStyle(
                         color = colors.text2,
                         fontSize = 13.sp,
@@ -383,9 +381,9 @@ fun UpdateDialogCardContent(
                 )
                 Row(
                     modifier = Modifier
-                        .padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 22.dp)
+                        .padding(top = 16.dp, bottom = 22.dp)
                         .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CapsuleTextButton(
@@ -409,9 +407,9 @@ fun UpdateDialogCardContent(
             UpdateDownloadStatus.FAILED -> {
                 BasicText(
                     text = download?.errorMessage ?: "下载失败，请检查网络后重试",
-                    modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 14.dp),
+                    modifier = Modifier.padding(top = 14.dp),
                     style = TextStyle(
-                        color = colors.accent,
+                        color = colors.accentText,
                         fontSize = 13.sp,
                         lineHeight = 18.sp,
                         letterSpacing = 0.sp,
@@ -420,9 +418,9 @@ fun UpdateDialogCardContent(
                 )
                 Row(
                     modifier = Modifier
-                        .padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 22.dp)
+                        .padding(top = 16.dp, bottom = 22.dp)
                         .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CapsuleTextButton(
@@ -444,6 +442,8 @@ fun UpdateDialogCardContent(
                 }
             }
         }
+        }
+    }
     }
 }
 
@@ -456,33 +456,13 @@ private fun CapsuleTextButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val colors = LiquidTheme.colors
-    val shape = RoundedCornerShape(percent = 50)
-    Box(
-        modifier = modifier
-            .height(48.dp)
-            .clip(shape)
-            .background(backgroundColor, shape)
-            .border(0.5.dp, if (backgroundColor == colors.accent) Color.Transparent else colors.edgeRing, shape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        BasicText(
-            text = text,
-            style = TextStyle(
-                color = textColor,
-                fontSize = 15.sp,
-                fontWeight = fontWeight,
-                lineHeight = 20.sp,
-                letterSpacing = 0.sp,
-                lineHeightStyle = LiquidLineHeightStyle,
-                textAlign = TextAlign.Center,
-            ),
-            maxLines = 1,
-            softWrap = false,
-        )
-    }
+    val primary = backgroundColor == LiquidTheme.colors.accent && textColor == Color.White
+    LiquidDialogButton(
+        text = text,
+        primary = primary,
+        onClick = onClick,
+        modifier = modifier,
+    )
 }
 
 @Preview(name = "UpdateDialog Available", widthDp = 400, heightDp = 720)

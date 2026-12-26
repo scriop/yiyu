@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>一域 · 安卓普通通知内容样式对比</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1840px;
+    background: #F3F5F9;
+    color: #171A21;
+    font-family: "PingFang SC", "MiSans", "Microsoft YaHei", sans-serif;
+    padding: 36px 44px 40px;
+  }
+  h1 { font-size: 34px; font-weight: 800; letter-spacing: 0; }
+  .sub { margin-top: 10px; font-size: 19px; color: #555F70; line-height: 1.5; }
+  .rules {
+    margin-top: 18px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px;
+  }
+  .rule {
+    background: #FFFFFF; border: 1px solid #DCE2EC; border-radius: 16px; padding: 14px 18px;
+    font-size: 17px; line-height: 1.45; color: #28303D;
+  }
+  .rule b { color: #F04444; }
+
+  .chip-section {
+    margin-top: 22px; background: #FFFFFF; border: 1px solid #DCE2EC; border-radius: 22px; padding: 20px 24px 24px;
+  }
+  .chip-title { font-size: 21px; font-weight: 700; margin-bottom: 6px; }
+  .chip-note { font-size: 16px; color: #626C7C; margin-bottom: 16px; }
+  .chip-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+  .chip-cell { border-radius: 16px; padding: 14px 16px; background: #F6F7FB; border: 1px solid #E5E8F0; }
+  .chip-cell .lbl { font-size: 17px; font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; }
+  .chip-cell .tag { font-size: 14px; font-weight: 500; color: #E03E3E; }
+  .chip-bars { display: flex; flex-direction: column; gap: 10px; }
+  .sbar {
+    height: 42px; border-radius: 21px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px;
+  }
+  .sbar.dark { background: #15171C; color: #fff; }
+  .sbar.light { background: #FFFFFF; color: #171A21; border: 1px solid #DFE3EB; }
+  .sbar .left { font-size: 15px; font-weight: 600; opacity: .9; }
+  .sbar .right { font-size: 14px; opacity: .85; display: flex; align-items: center; gap: 8px; }
+  .status-chip {
+    display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px 4px 8px; border-radius: 999px;
+    font-size: 15px; font-weight: 600; white-space: nowrap;
+  }
+  .status-chip.d { background: rgba(255,255,255,.18); color: #fff; }
+  .status-chip.l { background: rgba(20,25,35,.09); color: #171A21; }
+
+  .grid { margin-top: 24px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .col { background: #FFFFFF; border: 1px solid #DCE2EC; border-radius: 24px; padding: 22px 22px 24px; }
+  .col.reco { border: 2.5px solid #F04444; padding: 20.5px 20.5px 22.5px; }
+  .col-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .col-name { font-size: 24px; font-weight: 800; }
+  .badge { background: #F04444; color: #fff; font-size: 14px; font-weight: 700; padding: 4px 10px; border-radius: 99px; }
+  .badge2 { background: #EDF0F6; color: #4B5565; font-size: 14px; font-weight: 600; padding: 4px 10px; border-radius: 99px; }
+  .col-desc { font-size: 16px; color: #5A6474; line-height: 1.45; margin-bottom: 16px; min-height: 46px; }
+
+  .state-lbl { font-size: 15px; font-weight: 700; color: #667080; margin: 14px 0 8px 2px; }
+  .shade { border-radius: 26px; padding: 18px 14px; }
+  .shade.l { background: #E8EBF2; }
+  .shade.d { background: #101216; }
+
+  .notif { border-radius: 28px; padding: 16px 18px 14px; }
+  .shade.l .notif { background: #FFFFFF; box-shadow: 0 6px 18px rgba(30,40,60,.06); }
+  .shade.d .notif { background: #292B31; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+
+  .topline { display: flex; align-items: center; font-size: 14px; line-height: 1.2; }
+  .shade.l .topline { color: #68707D; }
+  .shade.d .topline { color: #A7AEBB; }
+  .bell { width: 16px; height: 16px; margin-right: 6px; flex: none; }
+  .appname { font-weight: 600; color: inherit; }
+  .sep { margin: 0 6px; opacity: .6; }
+  .subtxt { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 235px; }
+  .chev { margin-left: auto; font-size: 16px; opacity: .8; padding-left: 8px; }
+
+  .bodyrow { display: flex; align-items: center; margin-top: 12px; }
+  .texts { flex: 1; min-width: 0; }
+  .ntitle { font-size: 20px; font-weight: 700; line-height: 1.28; }
+  .shade.l .ntitle { color: #14171C; }
+  .shade.d .ntitle { color: #F5F7FA; }
+  .ntext { margin-top: 5px; font-size: 16px; line-height: 1.38; }
+  .shade.l .ntext { color: #4D5562; }
+  .shade.d .ntext { color: #C4CAD4; }
+
+  .bigicon { width: 76px; height: 76px; margin-left: 12px; flex: none; display: flex; align-items: center; justify-content: center; }
+  .dualbox { width: 76px; height: 76px; position: relative; }
+  .dualbox .badgec { position: absolute; width: 35px; height: 35px; border-radius: 50%; background: #FFFFFF; border: 1px solid #DDE3EC; display: flex; align-items: center; justify-content: center; }
+  .shade.d .dualbox .badgec { border-color: #FFFFFF; }
+  .dualbox .badgec img { width: 29px; height: 29px; object-fit: contain; }
+  .dualbox .bh { left: 6px; top: 6px; }
+  .dualbox .ba { left: 35px; top: 35px; }
+  .singlelogo { width: 62px; height: 62px; border-radius: 50%; background: #F4F6FA; object-fit: contain; padding: 6px; }
+  .shade.d .singlelogo { background: #FFFFFF; }
+
+  .bigtext { margin-top: 10px; font-size: 16px; line-height: 1.48; white-space: pre-line; }
+  .shade.l .bigtext { color: #3E4653; }
+  .shade.d .bigtext { color: #C8CED8; }
+  .sumline { margin-top: 8px; font-size: 13px; }
+  .shade.l .sumline { color: #7A8290; }
+  .shade.d .sumline { color: #8F97A5; }
+
+  .actions { display: flex; gap: 10px; margin-top: 14px; }
+  .abtn {
+    height: 40px; padding: 0 18px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 600;
+  }
+  .shade.l .abtn { background: #F1F3F8; color: #252B36; }
+  .shade.d .abtn { background: #383B44; color: #EEF1F6; }
+
+  .foot { margin-top: 8px; font-size: 15px; color: #687282; line-height: 1.45; }
+</style>
+</head>
+<body>
+  <h1>一域 ONEFIELD · 安卓普通通知内容与样式优化对比</h1>
+  <div class="sub">适用场景：通知栏下拉列表、锁屏通知卡、以及 API ≥ 36 未被系统晋升成实时岛时回落展示的通知卡。卡片底色/按钮配色最终由系统 ROM 渲染，下图按 Android 16/17 标准模板比例示意。</div>
+
+  <div class="rules">
+    <div class="rule"><b>① 去掉冻结进度条</b><br>普通通知样式由 ProgressStyle 改为标准 / BigTextStyle（官方确认 BigTextStyle 同样具备实时岛晋升资格，不强制进度条）。</div>
+    <div class="rule"><b>② 不再两个时间打架</b><br>统一 setShowWhen(false)，去掉右上角「05:45 通知到达时间」；开赛时间只写一次，不重复。</div>
+    <div class="rule"><b>③ 队标用系统大图位</b><br>通过 Coil 读已缓存队标合成 Bitmap（缓存 miss 或超时回退品牌图/无图），无需自定义 RemoteViews。</div>
+    <div class="rule"><b>④ 保留原生岛入口</b><br>API ≥ 36 保留 requestPromotedOngoing(true) 与 shortCriticalText；customContentView 不用（官方规定用了就失去晋升资格）。</div>
+  </div>
+
+  <div class="chip-section">
+    <div class="chip-title">顶部状态栏 chip（原生岛胶囊）文案三选一</div>
+    <div class="chip-note">官方规则：少于 7 个字符全显；可显示宽度不足一半时只显示图标。所以当前 10 字符的「湖人·76人 06:00」在窄状态栏有缩成铃铛图标的风险。</div>
+    <div class="chip-row">
+      <div class="chip-cell">
+        <div class="lbl"><span>现状：队名 + 时刻</span><span class="tag">有截断风险</span></div>
+        <div class="chip-bars">
+          <div class="sbar dark"><span class="left">05:45</span><span class="status-chip d">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="#F04444"><path d="M12 2.6c-.56 0-1 .44-1 1v.56C8.36 4.8 6.7 6.86 6.7 9.4v4.1l-1.9 2.42c-.34.44-.06 1.08.5 1.08h13.4c.56 0 .84-.64.5-1.08l-1.9-2.42V9.4c0-2.54-1.66-4.6-4.3-5.24V3.6c0-.56-.44-1-1-1zM10.1 18.3h3.8c0 1.05-.85 1.9-1.9 1.9s-1.9-.85-1.9-1.9z"/></svg>
+            湖人·76人 06:00</span><span class="right">5G ▰</span></div>
+          <div class="sbar light"><span class="left">05:45</span><span class="status-chip l">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="#F04444"><path d="M12 2.6c-.56 0-1 .44-1 1v.56C8.36 4.8 6.7 6.86 6.7 9.4v4.1l-1.9 2.42c-.34.44-.06 1.08.5 1.08h13.4c.56 0 .84-.64.5-1.08l-1.9-2.42V9.4c0-2.54-1.66-4.6-4.3-5.24V3.6c0-.56-.44-1-1-1zM10.1 18.3h3.8c0 1.05-.85 1.9-1.9 1.9s-1.9-.85-1.9-1.9z"/></svg>
+            湖人·76人 06:00</span><span class="right">5G ▰</span></div>
+        </div>
+      </div>
+      <div class="chip-cell">
+        <div class="lbl"><span>Chip A：纯开赛时刻</span><span class="tag">最稳 · 5 字符必全显</span></div>
+        <div class="chip-bars">
+          <div class="sbar dark"><span class="left">05:45</span><span class="status-chip d">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="#F04444"><path d="M12 2.6c-.56 0-1 .44-1 1v.56C8.36 4.8 6.7 6.86 6.7 9.4v4.1l-1.9 2.42c-.34.44-.06 1.08.5 1.08h13.4c.56 0 .84-.64.5-1.08l-1.9-2.42V9.4c0-2.54-1.66-4.6-4.3-5.24V3.6c0-.56-.44-1-1-1zM10.1 18.3h3.8c0 1.05-.85 1.9-1.9 1.9s-1.9-.85-1.9-1.9z"/></svg>
+            06:00</span><span class="right">5G ▰</span></div>
+          <div class="sbar light"><span class="left">05:45</span><span class="status-chip l">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="#F04444"><path d="M12 2.6c-.56 0-1 .44-1 1v.56C8.36 4.8 6.7 6.86 6.7 9.4v4.1l-1.9 2.42c-.34.44-.06 1.08.5 1.08h13.4c.56 0 .84-.64.5-1.08l-1.9-2.42V9.4c0-2.54-1.66-4.6-4.3-5.24V3.6c0-.56-.44-1-1-1zM10.1 18.3h3.8c0 1.05-.85 1.9-1.9 1.9s-1.9-.85-1.9-1.9z"/></svg>
+            06:00</span><span class="right">5G ▰</span></div>
+        </div>
+      </div>
+      <div class="chip-cell">
+        <div class="lbl"><span>Chip B：时刻 + 开赛二字</span><span class="tag">语义完整 · 8 字符</span></div>
+        <div class="chip-bars">
+          <div class="sbar dark"><span class="left">05:45</span><span class="status-chip d">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="#F04444"><path d="M12 2.6c-.56 0-1 .44-1 1v.56C8.36 4.8 6.7 6.86 6.7 9.4v4.1l-1.9 2.42c-.34.44-.06 1.08.5 1.08h13.4c.56 0 .84-.64.5-1.08l-1.9-2.42V9.4c0-2.54-1.66-4.6-4.3-5.24V3.6c0-.56-.44-1-1-1zM10.1 18.3h3.8c0 1.05-.85 1.9-1.9 1.9s-1.9-.85-1.9-1.9z"/></svg>
+            06:00 开赛</span><span class="right">5G ▰</span></div>
+          <div class="sbar light"><span class="left">05:45</span><span class="status-chip l">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="#F04444"><path d="M12 2.6c-.56 0-1 .44-1 1v.56C8.36 4.8 6.7 6.86 6.7 9.4v4.1l-1.9 2.42c-.34.44-.06 1.08.5 1.08h13.4c.56 0 .84-.64.5-1.08l-1.9-2.42V9.4c0-2.54-1.66-4.6-4.3-5.24V3.6c0-.56-.44-1-1-1zM10.1 18.3h3.8c0 1.05-.85 1.9-1.9 1.9s-1.9-.85-1.9-1.9z"/></svg>
+            06:00 开赛</span><span class="right">5G ▰</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- 方案 1 -->
+    <div class="col reco">
+      <div class="col-head"><span class="col-name">方案 1 · 双队标合成徽章</span><span class="badge">推荐</span></div>
+      <div class="col-desc">标准模板 + BigTextStyle + 右侧双队标 1:1 合成图（左右错落叠放、圆安全区，系统圆裁/圆角方裁都不切队标）+ 双按钮。</div>
+
+      <div class="state-lbl">浅色 · 折叠态（未点展开）</div>
+      <div class="shade l">
+        <div class="notif">
+          <div class="topline">
+            <svg class="bell" viewBox="0 0 24 24" fill="#F04444"><path d="M12 2.6c-.56 0-1 .44-1 1v.56C8.36 4.8 6.7 6.86 6.7 9.4v4.1l-1.9 2.42c-.34.44-.06 1.08.5 1.08h13.4c.56 0 .84-.64.5-1.08l-1.9-2.42V9.4c0-2.54-1.66-4.6-4.3-5.24V3.6c0-.56-.44-1-1-1zM10.1 18.3h3.8c0 1.05-.85 1.9-1.9 1.9s-1.9-.85-1.9-1.9z"/></svg>
+            <span class="appname">一域</span><span class="sep">·</span><span class="subtxt">NBA常规赛</span><span class="chev">∨</span>
+          </div>
+          <div class="bodyrow">
+            <div class="texts"><div class="ntitle">湖人 vs 76人</div><div class="ntext">今天 06:00 开赛 · 点击查看详情</div></div>
+            <div class="bigicon"><div class="dualbox"><div class="badgec bh"><img src="lal.png"></div><div class="badgec ba"><img src="phi.png"></div></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="state-lbl">浅色 · 展开态（BigTextStyle + 双操作）</div>
+      <div class="shade l">
+        <div class="notif">
+          <div class="topline">
+            <svg class="bell" viewBox="0 0 24 24" fill="#F04444"><path d="M12 2.6c-.56 0-1 .44-1 1v.56C8.36 4.8 6.7 6.86 6.7 9.4v4.1l-1.9 2.42c-.34.44-.06 1.08.5 1.08h13.4c.56 0 .84-.64.5-1.08l-1.9-2.42V9.4c0-2.54-1.66-4.6-4.3-5.24V3.6c0-.56-.44-1-1-1zM10.1 18.3h3.8c0 1.05-.85 1.9-1.9 1.9s-1.9-.85-1.9-1.9z"/></svg>
+            <span class="appname">一域</span><span class="sep">·</span><span class="subtxt">NBA常规赛</span><span class="chev">∧</span>
+          </div>
+          <div class="bodyrow">
+            <div class="texts"><div class="ntitle">湖人 vs 76人</div></div>
+            <div class="bigicon"><div class="dualbox"><div class="badgec bh"><img src="lal.png"></div><div class="badgec ba"><img src="phi.png"></div></div></div>
+          </div>
+          <div class="bigtext">开赛时间：今天（12月26日）06:00
+点击查看阵容伤停、赛前预测与文字直播</div>
+          <div class="sumline">本机定时提醒 · 到点自动触发</div>
+          <div class="actions"><span class="abtn">进入比赛</span><span class="abtn">关闭提醒</span></div>
+        </div>
+      </div>
+
+      <div class="state-lbl">深色 · 展开态</div>
+      <div class="shade d">
+        <div class="notif">
+          <div class="topline">
+            <svg class="bell" viewBox="0 0 24 24" fill="#F04444"><path d="M12 2.6c-.56 0-1 .44-1 1v.56C8.36 4.8 6.7 6.86 6.7 9.4v4.1l-1.9 2.42c-.34.44-.06 1.08.5 1.08h13.4c.56 0 .84-.64.5-1.08l-1.9-2.42V9.4c0-2.54-1.66-4.6-4.3-5.24V3.6c0-.56-.44-1-1-1zM10.1 18.3h3.8c0 1.05-.85 1.9-1.9 1.9s-1.9-.85-1.9-1.9z"/></svg>
+            <span class="appname">一域</span><span class="sep">·</span><span class="subtxt">NBA常规赛</span><span class="chev">∧</span>
+          </div>
+          <div class="bodyrow">
+            <div class="texts"><div class="ntitle">湖人 vs 76人</div></div>
+            <div class="bigicon"><div class="dualbox"><div class="badgec bh"><img src="lal.png"></div><div class="badgec ba"><img src="phi.png"></div></div></div>
+          </div>
+          <div class="bigtext">开赛时间：今天（12月26日）06:00
+点击查看阵容伤停、赛前预测与文字直播</div>
+          <div class="sumline">本机定时提醒 · 到点自动触发</div>
+          <div class="actions"><span class="abtn">进入比赛</span><span class="abtn">关闭提醒</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 方案 2 -->
+    <div class="col">
+      <div class="col-head"><span class="col-name">方案 2 · 极简无大图</span><span class="badge2">最克制 · 接近 iOS</span></div>
+      <div class="col-desc">不放大图标（文字满宽、最清爽），折叠一行读完赛事+时间；只保留「关闭提醒」单按钮，点卡片本身进比赛详情。</div>
+
+      <div class="state-lbl">浅色 · 折叠态（无 largeIcon）</div>
+      <div class="shade l">
+        <div class="notif">
+          <div class="topline">
+            <svg class="bell" viewBox="0 0 24 24" fill="#F04444"><path d="M12 2.6c-.56 0-1 .44-1 1v.56C8.36 4.8 6.7 6.86 6.7 9.4v4.1l-1.9 2.42c-.34.44-.06 1.08.5 1.08h13.4c.56 0 .84-.64.5-1.08l-1.9-2.42V9.4c0-2.54-1.66-4.6-4.3-5.24V3.6c0-.56-.44-1-1-1zM10.1 18.3h3.8c0 1.05-.85 1.9-1.9 1.9s-1.9-.85-1.9-1.9z"/></svg>
+            <span class="appname">一域</span><span class="sep">·</span><span class="subtxt">赛前提醒</span><span class="chev">∨</span>
+          </div>
+          <div class="bodyrow">
+            <div class="texts"><div class="ntitle">湖人 vs 76人</div><div class="ntext">NBA常规赛 · 今天 06:00 开赛</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="state-lbl">浅色 · 展开态（单按钮，点卡进详情）</div>
+      <div class="shade l">
+        <div class="notif">
+          <div class="topline">
+            <svg class="bell" viewBox="0 0 24 24" fill="#F04444"><path d="M12 2.6c-.56 0-1 .44-1 1v.56C8.36 4.8 6.7 6.86 6.7 9.4v4.1l-1.9 2.42c-.34.44-.06 1.08.5 1.08h13.4c.56 0 .84-.64.5-1.08l-1.9-2.42V9.4c0-2.54-1.66-4.6-4.3-5.24V3.6c0-.56-.44-1-1-1zM10.1 18.3h3.8c0 1.05-.85 1.9-1.9 1.9s-1.9-.85-1.9-1.9z"/></svg>
+            <span class="appname">一域</span><span class="sep">·</span><span class="subtxt">赛前提醒</span><span class="chev">∧</span>
+          </div>
+          <div class="bodyrow">
+            <div class="texts"><div class="ntitle">湖人 vs 76人</div></div>
+          </div>
+          <div class="bigtext">开赛时间：今天（12月26日）06:00（北京时间）
+NBA常规赛 · 轻点卡片查看首发、阵容与文字直播</div>
+          <div class="sumline">本机定时触发，不收集或上传任何信息</div>
+          <div class="actions"><span class="abtn">关闭提醒</span></div>
+        </div>
+      </div>
+
+      <div class="state-lbl">深色 · 展开态</div>
+      <div class="shade d">
+        <div class="notif">
+          <div class="topline">
+            <svg class="bell" viewBox="0 0 24 24" fill="#F04444"><path d="M12 2.6c-.56 0-1 .44-1 1v.56C8.36 4.8 6.7 6.86 6.7 9.4v4.1l-1.9 2.42c-.34.44-.06 1.08.5 1.08h13.4c.56 0 .84-.64.5-1.08l-1.9-2.42V9.4c0-2.54-1.66-4.6-4.3-5.24V3.6c0-.56-.44-1-1-1zM10.1 18.3h3.8c0 1.05-.85 1.9-1.9 1.9s-1.9-.85-1.9-1.9z"/></svg>
+            <span class="appname">一域</span><span class="sep">·</span><span class="subtxt">赛前提醒</span><span class="chev">∧</span>
+          </div>
+          <div class="bodyrow">
+            <div class="texts"><div class="ntitle">湖人 vs 76人</div></div>
+          </div>
+          <div class="bigtext">开赛时间：今天（12月26日）06:00（北京时间）
+NBA常规赛 · 轻点卡片查看首发、阵容与文字直播</div>
+          <div class="sumline">本机定时触发，不收集或上传任何信息</div>
+          <div class="actions"><span class="abtn">关闭提醒</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 方案 3 -->
+    <div class="col">
+      <div class="col-head"><span class="col-name">方案 3 · 主队徽 + 胜率</span><span class="badge2">体育信息感</span></div>
+      <div class="col-desc">右侧放主队队标圆徽，展开多一行「赛前模型预测」（仅当设置提醒时 route 已带 preModelHomePct 才显示，无数据自动省略该行）。</div>
+
+      <div class="state-lbl">浅色 · 折叠态（主队队标大图）</div>
+      <div class="shade l">
+        <div class="notif">
+          <div class="topline">
+            <svg class="bell" viewBox="0 0 24 24" fill="#F04444"><path d="M12 2.6c-.56 0-1 .44-1 1v.56C8.36 4.8 6.7 6.86 6.7 9.4v4.1l-1.9 2.42c-.34.44-.06 1.08.5 1.08h13.4c.56 0 .84-.64.5-1.08l-1.9-2.42V9.4c0-2.54-1.66-4.6-4.3-5.24V3.6c0-.56-.44-1-1-1zM10.1 18.3h3.8c0 1.05-.85 1.9-1.9 1.9s-1.9-.85-1.9-1.9z"/></svg>
+            <span class="appname">一域</span><span class="sep">·</span><span class="subtxt">NBA常规赛</span><span class="chev">∨</span>
+          </div>
+          <div class="bodyrow">
+            <div class="texts"><div class="ntitle">湖人 vs 76人</div><div class="ntext">今天 06:00 开赛</div></div>
+            <div class="bigicon"><img class="singlelogo" src="lal.png"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="state-lbl">浅色 · 展开态（含赛前模型预测行）</div>
+      <div class="shade l">
+        <div class="notif">
+          <div class="topline">
+            <svg class="bell" viewBox="0 0 24 24" fill="#F04444"><path d="M12 2.6c-.56 0-1 .44-1 1v.56C8.36 4.8 6.7 6.86 6.7 9.4v4.1l-1.9 2.42c-.34.44-.06 1.08.5 1.08h13.4c.56 0 .84-.64.5-1.08l-1.9-2.42V9.4c0-2.54-1.66-4.6-4.3-5.24V3.6c0-.56-.44-1-1-1zM10.1 18.3h3.8c0 1.05-.85 1.9-1.9 1.9s-1.9-.85-1.9-1.9z"/></svg>
+            <span class="appname">一域</span><span class="sep">·</span><span class="subtxt">NBA常规赛</span><span class="chev">∧</span>
+          </div>
+          <div class="bodyrow">
+            <div class="texts"><div class="ntitle">湖人 vs 76人</div></div>
+            <div class="bigicon"><img class="singlelogo" src="lal.png"></div>
+          </div>
+          <div class="bigtext">开赛时间：今天（12月26日）06:00
+赛前模型预测：湖人 54.2% / 76人 45.8%</div>
+          <div class="sumline">模型预测仅供参考 · 本机定时提醒</div>
+          <div class="actions"><span class="abtn">进入比赛</span><span class="abtn">关闭提醒</span></div>
+        </div>
+      </div>
+
+      <div class="state-lbl">深色 · 展开态（无胜率数据时只显示时间行）</div>
+      <div class="shade d">
+        <div class="notif">
+          <div class="topline">
+            <svg class="bell" viewBox="0 0 24 24" fill="#F04444"><path d="M12 2.6c-.56 0-1 .44-1 1v.56C8.36 4.8 6.7 6.86 6.7 9.4v4.1l-1.9 2.42c-.34.44-.06 1.08.5 1.08h13.4c.56 0 .84-.64.5-1.08l-1.9-2.42V9.4c0-2.54-1.66-4.6-4.3-5.24V3.6c0-.56-.44-1-1-1zM10.1 18.3h3.8c0 1.05-.85 1.9-1.9 1.9s-1.9-.85-1.9-1.9z"/></svg>
+            <span class="appname">一域</span><span class="sep">·</span><span class="subtxt">NBA常规赛</span><span class="chev">∧</span>
+          </div>
+          <div class="bodyrow">
+            <div class="texts"><div class="ntitle">湖人 vs 76人</div></div>
+            <div class="bigicon"><img class="singlelogo" src="lal.png"></div>
+          </div>
+          <div class="bigtext">开赛时间：今天（12月26日）06:00
+点击查看阵容伤停与文字直播</div>
+          <div class="sumline">本机定时提醒 · 到点自动触发</div>
+          <div class="actions"><span class="abtn">进入比赛</span><span class="abtn">关闭提醒</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

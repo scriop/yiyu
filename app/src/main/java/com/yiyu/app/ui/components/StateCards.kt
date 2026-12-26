@@ -40,19 +40,14 @@ fun AccentTextButton(
         modifier = modifier
             .clip(RoundedCornerShape(percent = 50))
             .background(colors.accent, RoundedCornerShape(percent = 50))
-            .clickable(
-                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                indication = null,
-                role = Role.Button,
-                onClick = onClick,
-            )
+            .liquidButtonPress(onClick = onClick)
             .padding(horizontal = 20.dp)
             .heightIn(min = 44.dp),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
             text = text,
-            style = TextStyle(color = androidx.compose.ui.graphics.Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+            style = TextStyle(color = androidx.compose.ui.graphics.Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
         )
     }
 }
@@ -87,7 +82,7 @@ fun FeedSkeletonCard() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .glassCard(18.dp)
+            .glassCard(16.dp)
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

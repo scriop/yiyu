@@ -465,7 +465,21 @@ object EspnParser {
             val av = avRaw.removeSuffix("%").trim().toDoubleOrNull() ?: continue
             val homeText = if (isPct) "${hvRaw.removeSuffix("%").trim()}%" else hvRaw
             val awayText = if (isPct) "${avRaw.removeSuffix("%").trim()}%" else avRaw
-            out.add(TeamStatItem(key, label, homeText, awayText, hv, av))
+            val isReb = key == "totalRebounds"
+            val detailKey = if (isPct) EspnMatchMapping.teamPctDetailKey(key) else null
+            val hDetail = detailKey?.let { dk -> hm[dk]?.trim()?.takeIf { Regex("^\\d+-\\d+$").matches(it) } }
+            val aDetail = detailKey?.let { dk -> am[dk]?.trim()?.takeIf { Regex("^\\d+-\\d+$").matches(it) } }
+            out.add(
+                TeamStatItem(
+                    key, label, homeText, awayText, hv, av,
+                    homeOreb = if (isReb) hm["offensiveRebounds"]?.toDoubleOrNull() else null,
+                    awayOreb = if (isReb) am["offensiveRebounds"]?.toDoubleOrNull() else null,
+                    homeDreb = if (isReb) hm["defensiveRebounds"]?.toDoubleOrNull() else null,
+                    awayDreb = if (isReb) am["defensiveRebounds"]?.toDoubleOrNull() else null,
+                    homeDetail = hDetail,
+                    awayDetail = aDetail,
+                ),
+            )
         }
         return out
     }
@@ -520,7 +534,9 @@ object EspnParser {
                     val ao = a.optObj("athlete") ?: continue
                     val dnp = a.optBool2("didNotPlay", false) || a.optArr("stats") == null
                     val statsArr = a.optArr("stats")
-                    val stats = indices.map { idx -> statsArr?.optString(idx, "")?.ifBlank { "—" } ?: "—" }
+                    val stats = indices.map { idx ->
+                        if (dnp && labels.getOrNull(idx) == "MIN") "DNP" else statsArr?.optString(idx, "")?.ifBlank { "—" } ?: "—"
+                    }
                     players.add(
                         TeamBoxPlayer(
                             athleteId = ao.optText("id"),
@@ -1291,6 +1307,7 @@ object EspnParser {
                     seriesAwayWins = intFieldLoose(away, "seriesScore"),
                     homeTeamId = home.optObj("team")?.optText("id").orEmpty(),
                     awayTeamId = away.optObj("team")?.optText("id").orEmpty(),
+                    statusState = statusObj?.optTextOrNull("state").orEmpty(),
                 )
             )
         }
@@ -1338,6 +1355,7 @@ object EspnParser {
                     awayRecordSummary = overallRecordSummary(away),
                     homeTeamId = homeTeam?.optTextOrNull("id") ?: home.optTextOrNull("id").orEmpty(),
                     awayTeamId = awayTeam?.optTextOrNull("id") ?: away.optTextOrNull("id").orEmpty(),
+                    statusState = statusObj?.optTextOrNull("state").orEmpty(),
                 )
             )
         }
@@ -1369,8 +1387,12 @@ object EspnParser {
 
         val statusType = comp0?.optObj("status")?.optObj("type")
         val statusName = statusType?.optText("name").orEmpty()
-        val isCompleted = matchCompleted || statusType?.optBool2("completed", false) == true ||
-            statusName.startsWith("STATUS_FINAL") || statusName == "STATUS_FULL_TIME"
+        val statusState = statusType?.optTextOrNull("state").orEmpty()
+        val headerHasStatus = statusType != null && (statusName.isNotBlank() || statusState.isNotBlank())
+        val headerCompleted = !statusName.contains("CANCEL") && !statusName.contains("POSTPONED") &&
+            (statusType?.optBool2("completed", false) == true || statusState == "post" ||
+                statusName.startsWith("STATUS_FINAL") || statusName == "STATUS_FULL_TIME")
+        val isCompleted = if (headerHasStatus) headerCompleted else matchCompleted
 
         val playsArr = root.optArr("plays")
         val playsById = HashMap<String, JSONObject>()
@@ -1509,6 +1531,7 @@ object EspnParser {
             awayLeaders = awayLeaders,
             homeTeamEspnId = homeTeamId,
             awayTeamEspnId = awayTeamId,
+            isCompleted = isCompleted,
         )
     }
 
@@ -1543,12 +1566,12 @@ object EspnParser {
                 val rawStatus = inj.optText("status")
                 val statusCn = EspnMatchMapping.injuryStatusCn(rawStatus)
                 val det = inj.optObj("details")
-                val parts = listOf(
-                    det?.optText("side").orEmpty(),
-                    det?.optText("location").orEmpty(),
-                    det?.optText("detail").orEmpty(),
-                ).filter { it.isNotBlank() }
-                val detailText = if (parts.isNotEmpty()) parts.joinToString(" ") else det?.optText("type").orEmpty()
+                val detailText = EspnMatchMapping.injuryDetailCn(
+                    side = det?.optText("side").orEmpty(),
+                    location = det?.optText("location").orEmpty(),
+                    detail = det?.optText("detail").orEmpty(),
+                    typeName = det?.optText("type").orEmpty(),
+                )
                 val retRaw = det?.optText("returnDate").orEmpty()
                 val candidate = if (retRaw.length >= 10) retRaw.substring(0, 10) else ""
                 val returnDateLabel = if (isValidIsoDateLabel(candidate) && candidate >= todayBj) candidate else ""

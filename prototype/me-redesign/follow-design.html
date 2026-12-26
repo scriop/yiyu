@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>一域 ONEFIELD · 独立关注功能与「我的」联动设计图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+  body { font-family: "MiSans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; background: #EEF1F7; color: #171A20; }
+  body.shot { width: 390px; height: 844px; overflow: hidden; background: #F7F9FC; }
+  .wrap { padding: 24px 26px; }
+  .b-title { font-size: 23px; line-height: 32px; font-weight: 700; color: #14171C; }
+  .b-sub { font-size: 13px; line-height: 20px; color: #5D6472; margin: 4px 0 20px; }
+  .tri { display: flex; gap: 22px; align-items: flex-start; }
+  .cap-col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .cap-t { font-size: 15px; line-height: 22px; font-weight: 700; color: #222732; text-align: center; }
+  .cap-t span { display: block; text-align: center; font-weight: 400; font-size: 12px; color: #68707E; margin-top: 3px; max-width: 370px; line-height: 17px; }
+  .shell { width: 390px; height: 844px; border-radius: 42px; overflow: hidden; position: relative; box-shadow: 0 18px 42px rgba(20,28,48,0.15), 0 0 0 1px rgba(20,28,48,0.1), inset 0 0 0 4px #14171C; flex: none; }
+  body.shot .shell { border-radius: 0; box-shadow: none; }
+
+  .phone { --bg: #F7F9FC; --card: #FFFFFF; --t1: #171A20; --t2: #5A616D; --t3: #8A919E; --inner: rgba(112,122,145,0.08);
+    --ring: #DDE5F0; --sep: rgba(0,0,0,0.10); --btn-ring: #C4D0E2; --chev: #8A919E; --glass-bg: rgba(255,255,255,0.82);
+    position: absolute; inset: 0; background: var(--bg); color: var(--t1); }
+  .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 32px; z-index: 22; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; font-size: 14px; line-height: 20px; font-weight: 600; }
+  .topbar { position: absolute; top: 32px; left: 0; right: 0; height: 56px; z-index: 22; display: flex; align-items: center; padding: 0 16px; }
+  .topbar-main { position: absolute; top: 44px; left: 16px; font-size: 24px; line-height: 30px; font-weight: 700; }
+  .back-btn { width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.88); border: 0.5px solid #DBDBDB; box-shadow: 0 2px 6px rgba(115,132,163,0.08); display: flex; align-items: center; justify-content: center; flex: none; position: relative; z-index: 2; }
+  .page-title { position: absolute; left: 0; right: 0; text-align: center; font-size: 17px; line-height: 22px; font-weight: 600; pointer-events: none; }
+  .top-scrim { position: absolute; top: 0; left: 0; right: 0; height: 112px; z-index: 20; pointer-events: none; background: linear-gradient(to bottom, rgba(247,249,252,0.96) 0%, rgba(247,249,252,0.85) 62%, rgba(247,249,252,0) 100%); }
+
+  .scroll { position: absolute; top: 0; left: 0; right: 0; bottom: 0; padding: 108px 16px 112px; overflow: hidden; z-index: 5; }
+  .card { background: var(--card); border-radius: 26px; border: 0.5px solid var(--ring); box-shadow: 0 2px 8px rgba(115,132,163,0.04); overflow: hidden; }
+  .group { margin-top: 18px; }
+  .empty-scroll .group { margin-top: 14px; }
+  .row { display: flex; align-items: center; }
+  .t1 { color: var(--t1); } .t2 { color: var(--t2); } .t3 { color: var(--t3); }
+  .semi { font-weight: 600; }
+  .ell { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .cap { min-height: 26px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2); }
+  .foot { font-size: 13px; line-height: 18px; text-align: center; color: var(--t3); margin-top: 14px; }
+  .sub-foot { font-size: 12px; line-height: 16px; color: var(--t3); padding: 6px 4px 0; }
+  .nav-row { height: 52px; padding: 0 16px; display: flex; align-items: center; position: relative; }
+  .sep { position: absolute; bottom: 0; left: 16px; right: 0; height: 0.5px; background: var(--sep); }
+
+  .fav-btn { height: 34px; border-radius: 999px; padding: 0 12px; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; flex: none; }
+  .fav-btn.off { background: #F9FAFD; border: 1px solid #C4D0E2; color: #F04444; box-shadow: 0 1px 3px rgba(115,132,163,0.10); }
+  .fav-btn.on { background: rgba(240,68,68,0.10); border: 1px solid rgba(240,68,68,0.32); color: #F04444; }
+
+  .seg-bar { height: 40px; border-radius: 20px; background: var(--inner); padding: 2px; display: flex; gap: 2px; margin-top: 12px; }
+  .seg-item { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--t2); }
+  .seg-item.on { background: #FFFFFF; color: var(--t1); font-weight: 600; box-shadow: 0 1px 4px rgba(20,28,48,0.10); }
+
+  .chip { height: 34px; border-radius: 999px; background: var(--inner); border: 0.5px solid var(--ring); padding: 0 11px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--t1); white-space: nowrap; position: relative; }
+  .chip-slot { height: 44px; display: inline-flex; align-items: center; }
+  .rm-badge { position: absolute; top: -5px; left: -5px; width: 18px; height: 18px; border-radius: 50%; background: #F04444; color: #FFF; font-size: 14px; line-height: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(240,68,68,0.4); }
+
+  .bottom-bar { position: absolute; bottom: 20px; left: 16px; right: 16px; height: 62px; border-radius: 999px; background: var(--glass-bg); backdrop-filter: blur(8px); border: 0.5px solid rgba(255,255,255,0.85); box-shadow: 0 8px 24px rgba(20,30,50,0.10); z-index: 25; display: grid; grid-template-columns: repeat(5, 1fr); padding: 4px; }
+  .b-lens { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px)/5); transform: translateX(400%); border-radius: 999px; background: rgba(255,255,255,0.88); box-shadow: 0 2px 8px rgba(20,30,50,0.1); }
+  .b-tab { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 14px; font-weight: 500; color: var(--t2); }
+  .b-tab.on { color: #F04444; font-weight: 600; }
+  .home-bar { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); width: 120px; height: 4px; border-radius: 99px; background: rgba(0,0,0,0.25); z-index: 30; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const P = {
+  back: '<path d="M14.5 5l-7 7 7 7"/>',
+  chev: '<path d="M9.5 5l7 7-7 7"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  star: '<path d="M12 3.8l2.5 5.1 5.6.8-4.1 4 1 5.6-5-2.6-5 2.6 1-5.6-4.1-4 5.6-.8Z"/>',
+  home: '<path d="M3.5 10.2 12 3.4l8.5 6.8v9.1a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7Z M9.3 21V13.6h5.4V21"/>',
+  match: '<path d="M7 4h10v5.5a5 5 0 0 1-10 0Z M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5M12 14.5V19m-4 1.5h8"/>',
+  data: '<path d="M4 20h16 M7.5 16.5v-5m4.5 5V7m4.5 9.5V4"/>',
+  person: '<circle cx="12" cy="8" r="3.8"/><path d="M4.8 20.2c.8-3.6 3.6-5.4 7.2-5.4s6.4 1.8 7.2 5.4"/>',
+  zone: '<rect x="4" y="4" width="5" height="5"/><rect x="15" y="4" width="5" height="5"/><rect x="4" y="15" width="5" height="5"/><rect x="15" y="15" width="5" height="5"/>',
+};
+function svg(k, s = 16, c = 'currentColor', sw = 2.0) {
+  return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="flex:none">${P[k]}</svg>`;
+}
+const T = '../team-redesign/assets/';
+const LOGO_BRAND = '../../app/src/main/res/drawable-nodpi/ic_brand_logo.png';
+const ACC = '#F04444';
+
+function favBtn(on) {
+  return `<div style="height:44px;display:inline-flex;align-items:center;flex:none"><span class="fav-btn ${on ? 'on' : 'off'}">${on ? svg('check', 13, ACC, 2.4) + '<span style="margin-left:2px">已关注</span>' : '<span style="font-size:15px;font-weight:500;line-height:16px">+</span><span style="margin-left:1px">关注</span>'}</span></div>`;
+}
+
+function subChrome(title) {
+  return `<div class="top-scrim"></div>
+    <div class="statusbar"><span>17:43</span><span style="display:flex;gap:5px"><svg width="17" height="11" viewBox="0 0 18 12"><rect x="0" y="7" width="3" height="5" rx="1" fill="currentColor"/><rect x="5" y="5" width="3" height="7" rx="1" fill="currentColor"/><rect x="10" y="2" width="3" height="10" rx="1" fill="currentColor"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x="1" y="1" width="20" height="10" rx="3" fill="currentColor"/></svg></span></div>
+    <div class="topbar"><div class="back-btn">${svg('back', 19, 'var(--t1)', 2.0)}</div><div class="page-title t1">${title}</div></div>
+    <div class="home-bar"></div>`;
+}
+function mainChrome(withScrim = false) {
+  const tabs = [['home', '首页'], ['match', '比赛'], ['data', '数据'], ['zone', '专区'], ['person', '我的']];
+  return `<div class="top-scrim"></div><div class="statusbar"><span>17:43</span><span style="display:flex;gap:5px"><svg width="17" height="11" viewBox="0 0 18 12"><rect x="0" y="7" width="3" height="5" rx="1" fill="currentColor"/><rect x="5" y="5" width="3" height="7" rx="1" fill="currentColor"/><rect x="10" y="2" width="3" height="10" rx="1" fill="currentColor"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x="1" y="1" width="20" height="10" rx="3" fill="currentColor"/></svg></span></div>
+  <div class="topbar" style="align-items:flex-start;padding-top:0;height:0"><div class="topbar-main" style="position:static">我的</div></div>
+  ${withScrim ? '<div style="position:absolute;left:0;right:0;bottom:0;height:126px;z-index:23;pointer-events:none;background:linear-gradient(to bottom, rgba(247,249,252,0) 0%, rgba(247,249,252,0.92) 24%, #F7F9FC 35%, #F7F9FC 100%)"></div>' : ''}
+  <div class="bottom-bar"><div class="b-lens"></div>${tabs.map(([k, l], i) => `<div class="b-tab ${i===4?'on':''}">${svg(k, 19, i===4?ACC:'var(--t2)', 1.8)}<span>${l}</span></div>`).join('')}</div><div class="home-bar"></div>`;
+}
+
+/* 球队详情头卡 */
+function teamHeaderCard(followed) {
+  return `<div class="card" style="padding:16px;background:radial-gradient(circle at 8% 0%, rgba(85,37,131,0.09), rgba(85,37,131,0) 75%), var(--card)">
+    <div class="row" style="gap:12px">
+      <img src="${T}lal.png" style="width:64px;height:64px;object-fit:contain;flex:none" />
+      <div style="flex:1;min-width:0">
+        <div class="t1 ell" style="font-size:20px;line-height:25px;font-weight:700">湖人</div>
+        <div class="t2" style="font-size:13px;line-height:18px;margin-top:3px;white-space:nowrap">西部第 3 · 52胜20负</div>
+        <div style="margin-top:5px;display:inline-block;background:var(--inner);border-radius:999px;padding:3px 8px;font-size:11px;line-height:14px;color:var(--t2)">太平洋赛区</div>
+      </div>
+      ${favBtn(followed)}
+    </div>
+    <div style="height:0.5px;background:var(--sep);margin:12px 0 10px"></div>
+    <div class="row">
+      ${[['主场战绩','28胜13负'],['客场战绩','24胜7负'],['近 10 场','8胜2负']].map(([l,v]) => `<div style="flex:1;text-align:center"><div class="t1" style="font-size:16px;line-height:21px;font-weight:700">${v}</div><div class="t3" style="font-size:12px;line-height:16px;margin-top:2px">${l}</div></div>`).join('')}
+    </div>
+  </div>`;
+}
+function nextGameMock() {
+  return `<div class="card" style="margin-top:12px;padding:14px 16px">
+    <div class="row" style="justify-content:space-between"><span class="t1 semi" style="font-size:15px;line-height:20px">下一场比赛</span><span class="t2" style="font-size:12px;line-height:16px">12月26日 06:00</span></div>
+    <div class="row" style="justify-content:space-between;margin-top:12px">
+      <div class="row" style="gap:6px"><img src="${T}lal.png" style="width:26px;height:26px;object-fit:contain"/><span class="t1" style="font-size:14px">湖人</span></div>
+      <span class="t2" style="font-size:13px;font-weight:600">VS</span>
+      <div class="row" style="gap:6px"><span class="t1" style="font-size:14px">76人</span><img src="${T}team_20.png" style="width:26px;height:26px;object-fit:contain"/></div>
+    </div>
+  </div>`;
+}
+function teamDetailPage(followed) {
+  return `<div class="scroll">
+    ${teamHeaderCard(followed)}
+    ${nextGameMock()}
+    <div class="card" style="margin-top:12px;padding:14px 16px;height:90px">
+      <div class="t1 semi" style="font-size:15px;line-height:20px">赛季数据王</div>
+      <div class="t3" style="font-size:12px;line-height:16px;margin-top:8px">得分 · 篮板 · 助攻场均榜</div>
+    </div>
+  </div>` + subChrome('球队详情');
+}
+
+/* 球员详情头卡 */
+function playerHeaderCard(followed, showInjury = false) {
+  return `<div class="card" style="padding:16px;background:radial-gradient(circle at 8% 0%, rgba(97,85,245,0.09), rgba(97,85,245,0) 75%), var(--card)">
+    <div class="row" style="gap:12px">
+      <img src="${T}p_3945274.png" style="width:72px;height:72px;border-radius:18px;object-fit:cover;background:var(--inner);flex:none" />
+      <div style="flex:1;min-width:0">
+        <div class="t1 ell" style="font-size:22px;line-height:28px;font-weight:700">东契奇</div>
+        <div class="t2 ell" style="font-size:13px;line-height:18px;margin-top:2px">Luka Doncic</div>
+        <div class="row" style="gap:6px;margin-top:6px">
+          <span style="background:var(--inner);border-radius:999px;padding:2px 10px;font-size:13px;line-height:16px;font-weight:700" class="t1">#77</span>
+          <span class="t3" style="font-size:12px;line-height:16px">NBA</span>
+          ${showInjury ? '<span style="background:rgba(230,160,0,0.16);color:#B07500;border-radius:999px;padding:2px 8px;font-size:11px;line-height:14px;font-weight:600">出战成疑</span>' : ''}
+        </div>
+      </div>
+      ${favBtn(followed)}
+    </div>
+    <div class="row" style="margin-top:12px;height:44px;border-radius:14px;background:var(--inner);padding:0 12px;gap:8px">
+      <img src="${T}lal.png" style="width:26px;height:26px;object-fit:contain" />
+      <span class="t1 semi" style="flex:1;font-size:14px;line-height:20px">湖人</span>
+      <span class="t2" style="font-size:13px;line-height:18px">查看球队详情</span>
+      <span style="display:flex">${svg('chev', 15, 'var(--t3)', 2)}</span>
+    </div>
+  </div>`;
+}
+function playerDetailPage(followed) {
+  return `<div class="scroll">
+    ${playerHeaderCard(followed, true)}
+    <div class="card" style="margin-top:12px;padding:14px 16px">
+      <div class="t1 semi" style="font-size:16px;line-height:21px">本季场均</div>
+      <div class="row" style="margin-top:12px;text-align:center">
+        ${[['得分','28.6'],['篮板','8.4'],['助攻','8.1']].map(([l,v]) => `<div style="flex:1"><div class="t1" style="font-size:24px;line-height:30px;font-weight:700">${v}</div><div class="t3" style="font-size:12px;line-height:16px;margin-top:2px">${l}</div></div>`).join('')}
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px;padding:14px 16px;height:120px">
+      <div class="t1 semi" style="font-size:15px;line-height:20px">投篮热区</div>
+    </div>
+  </div>` + subChrome('东契奇');
+}
+
+/* 「我的」页三种状态 */
+function brandCard() {
+  return `<div class="card" style="padding:14px 16px">
+    <div class="row" style="gap:12px">
+      <img src="${LOGO_BRAND}" style="width:44px;height:44px;border-radius:11px" />
+      <div class="t1 semi ell" style="flex:1;min-width:0;font-size:17px;line-height:22px">一域</div>
+      <span class="t2" style="font-size:15px;line-height:20px">v1.0.3</span>
+    </div>
+  </div>`;
+}
+function teamChip(label, logo, editMode) {
+  return `<span class="chip-slot"><span class="chip">${editMode ? '<span class="rm-badge">−</span>' : ''}<img src="${T}${logo}" style="width:20px;height:20px;object-fit:contain"/>${label}</span></span>`;
+}
+function playerChip(label, logo, editMode) {
+  return `<span class="chip-slot"><span class="chip" style="padding-left:5px">${editMode ? '<span class="rm-badge">−</span>' : ''}<img src="${T}${logo}" style="width:22px;height:22px;border-radius:50%;object-fit:cover"/>${label}</span></span>`;
+}
+function followGroup(mode) {
+  const isEdit = mode === 'edit';
+  const hasData = mode !== 'empty';
+  return `<div class="group">
+    <div class="cap">
+      <span>${isEdit ? '管理我的关注' : '我的关注'}</span>
+      <span style="color:${ACC};font-weight:500;padding:6px 4px;margin:-6px -4px -6px 0">${isEdit ? '完成' : '管理'}</span>
+    </div>
+    <div class="card" style="padding:${hasData ? '10px 14px' : '16px'}">
+      ${hasData ? `
+        <div class="row" style="justify-content:space-between">
+          <span class="t3" style="font-size:12px;line-height:16px">球队 · 点击进球队详情</span>
+        </div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:2px">
+          ${teamChip('湖人', 'lal.png', isEdit)}
+          ${teamChip('76人', 'team_20.png', isEdit)}
+          ${teamChip('掘金', 'team_7.png', isEdit)}
+        </div>
+        <div class="row" style="justify-content:space-between;margin-top:2px">
+          <span class="t3" style="font-size:12px;line-height:16px">球员 · 点击进球员详情</span>
+        </div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:2px">
+          ${playerChip('东契奇', 'p_3945274.png', isEdit)}
+          ${playerChip('里夫斯', 'p_4066457.png', isEdit)}
+        </div>
+        ${isEdit ? '<div class="sub-foot" style="padding-left:0;padding-right:0">点胶囊左上角的红色「−」立即取消关注；点「完成」退出管理。</div>' : ''}
+      ` : `
+        <div class="row" style="gap:12px">
+          <div style="width:40px;height:40px;border-radius:50%;background:rgba(240,68,68,0.08);display:flex;align-items:center;justify-content:center;flex:none">${svg('star', 20, ACC, 1.8)}</div>
+          <div style="flex:1;min-width:0">
+            <div class="t1" style="font-size:14px;line-height:20px;font-weight:600">还没有关注的球队或球员</div>
+            <div class="t2" style="font-size:12px;line-height:17px;margin-top:3px">在球队/球员详情右上角点「+ 关注」即可添加</div>
+          </div>
+        </div>
+      `}
+    </div>
+  </div>`;
+}
+function recentGroup() {
+  return `<div class="group">
+    <div class="cap"><span>最近浏览</span><span style="color:${ACC};font-weight:500;padding:6px 4px;margin:-6px -4px -6px 0">清空</span></div>
+    <div class="card" style="padding:10px 14px">
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        ${teamChip('湖人', 'lal.png', false)}
+        ${teamChip('掘金', 'team_7.png', false)}
+        ${playerChip('东契奇', 'p_3945274.png', false)}
+      </div>
+    </div>
+  </div>`;
+}
+function navRow(title, detail, last) {
+  return `<div class="nav-row">
+    ${last ? '' : '<div class="sep"></div>'}
+    <div class="t1 ell" style="flex:1;min-width:0;font-size:17px;line-height:22px">${title}</div>
+    ${detail ? `<span class="t2" style="font-size:17px;line-height:22px;white-space:nowrap">${detail}</span>` : ''}
+    <span style="display:flex;margin-left:6px">${svg('chev', 16, 'var(--t3)', 2)}</span>
+  </div>`;
+}
+function mePage(mode) {
+  const isEmpty = mode === 'empty';
+  return `<div class="scroll" style="padding-top:${isEmpty ? 94 : 108}px;${isEmpty ? '--x:1' : ''}" >
+    ${brandCard()}
+    ${followGroup(mode)}
+    ${recentGroup()}
+    <div class="group">
+      <div class="cap"><span>比赛与赛程</span></div>
+      <div class="card">
+        ${navRow('球队筛选', '已选 3 支', false)}
+        ${navRow('使用偏好', '', true)}
+      </div>
+    </div>
+    <div class="group">
+      <div class="cap"><span>外观</span></div>
+      <div class="card">${navRow('外观与液态玻璃', '跟随系统', true)}</div>
+    </div>
+    <div class="group">
+      <div class="cap"><span>关于</span></div>
+      <div class="card">${navRow('关于', '', true)}</div>
+      <div class="foot" style="margin-top:10px">一域 · 不止于比赛</div>
+    </div>
+  </div>
+  </div>` + mainChrome(mode !== 'empty');
+}
+
+function makePhone(html) {
+  const p = document.createElement('div'); p.className = 'phone'; p.innerHTML = html; return p;
+}
+const qs = new URLSearchParams(location.search);
+if (qs.get('shot') === '1') {
+  document.body.classList.add('shot');
+  const map = { tf0: () => teamDetailPage(false), tf1: () => teamDetailPage(true), pf0: () => playerDetailPage(false), pf1: () => playerDetailPage(true), me1: () => mePage('normal'), me2: () => mePage('edit'), me3: () => mePage('empty') };
+  const sh = document.createElement('div'); sh.className = 'shell';
+  sh.appendChild(makePhone((map[qs.get('p')] || mePage)()));
+  document.getElementById('app').appendChild(sh);
+} else {
+  const b = qs.get('b') || '1';
+  const sets = {
+    '1': {
+      title: '球队 / 球员详情卡上的「关注」按钮（独立于比赛筛选）',
+      sub: '按钮固定在详情头卡右上角 · 未关注：白底细环「+ 关注」 · 已关注：淡主题红底「✓ 已关注」 · 球队赛区小胶囊下移到副标下方、球员伤病标签放在球衣号行，按钮位置永不跳动',
+      items: [
+        { t: '① 球队详情卡 · 未关注', s: '点「+ 关注」立即加入「我的关注」，不改动比赛筛选', fn: () => teamDetailPage(false) },
+        { t: '② 球队详情卡 · 已关注', s: '已关注态点击「已关注」可取消关注（或弹确认）', fn: () => teamDetailPage(true) },
+        { t: '③ 球员详情卡 · 未关注', s: '即使右侧有「出战成疑」伤病标签也不挤按钮位置', fn: () => playerDetailPage(false) },
+        { t: '④ 球员详情卡 · 已关注', s: '下方「查看球队详情」原按钮保留不动', fn: () => playerDetailPage(true) },
+      ],
+    },
+    '2': {
+      title: '「我的」页联动设计：新增「我的关注」独立模块',
+      sub: '我的关注（球队/球员详情点关注得来） · 最近浏览（看过的历史） · 球队筛选（只过滤比赛列表）三者数据完全独立，互不读写',
+      items: [
+        { t: '① 正常态：已有关注内容', s: '品牌卡下第一组显示关注球队与球员胶囊，右上「管理」进入编辑态', fn: () => mePage('normal') },
+        { t: '② 管理态：点「管理」后', s: '每个胶囊左上角出现红色「−」，点一下即取消关注；右上变「完成」', fn: () => mePage('edit') },
+        { t: '③ 空态：还没关注任何人', s: '显示一行星标引导卡，下方最近浏览/筛选/外观/关于一屏全览', fn: () => mePage('empty') },
+      ],
+    },
+  };
+  const cfg = sets[b] || sets['1'];
+  const w = document.createElement('div'); w.className = 'wrap';
+  w.innerHTML = `<div class="b-title">${cfg.title}</div><div class="b-sub">${cfg.sub}</div><div class="tri" id="tri"></div>`;
+  document.getElementById('app').appendChild(w);
+  const tri = document.getElementById('tri');
+  cfg.items.forEach(c => {
+    const col = document.createElement('div'); col.className = 'cap-col';
+    col.innerHTML = `<div class="cap-t">${c.t}<span>${c.s}</span></div>`;
+    const sh = document.createElement('div'); sh.className = 'shell';
+    sh.appendChild(makePhone(c.fn())); col.appendChild(sh); tri.appendChild(col);
+  });
+}
+</script>
+</body>
+</html>

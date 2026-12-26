@@ -1,0 +1,39 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing:border-box; margin:0; padding:0; -webkit-font-smoothing:antialiased; }
+body { font-family:"MiSans","PingFang SC","Microsoft YaHei",sans-serif; background:#EEF1F7; color:#171A20; padding:26px 30px; }
+.b-title { font-size:23px; font-weight:700; } .b-sub { font-size:13px; color:#5A6069; margin:5px 0 20px; }
+.row { display:flex; gap:24px; }
+.col { display:flex; flex-direction:column; gap:8px; align-items:center; }
+.cap { font-size:15px; font-weight:700; } .cap span { display:block; font-weight:400; font-size:12px; color:#68707E; margin-top:3px; }
+.shell { width:390px; height:430px; border-radius:36px; overflow:hidden; position:relative; background:#F2F2F7; box-shadow:0 12px 32px rgba(20,28,48,0.12), inset 0 0 0 4px #14171C; border:0.5px solid rgba(0,0,0,0.08); }
+.sb { height:28px; display:flex; align-items:center; justify-content:space-between; padding:0 24px; font-size:13px; font-weight:600; }
+.th { height:56px; display:flex; align-items:center; justify-content:space-between; padding:0 16px; }
+.title { font-size:24px; font-weight:700; }
+.rb { width:44px; height:44px; border-radius:50%; background:rgba(255,255,255,0.82); border:0.5px solid #C4D0E2; box-shadow:0 2px 6px rgba(40,52,85,0.08); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:18px; }
+.bar-row { display:flex; gap:6px; padding:4px 16px 0; }
+.pill { flex:1; height:34px; border-radius:999px; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:500; color:#171A20; background:rgba(255,255,255,0.68); border:0.5px solid rgba(196,208,226,0.85); box-shadow:0 1px 3px rgba(40,52,85,0.05); white-space:nowrap; }
+.pill.on { background:#F9FAFD; border:1px solid #C4D0E2; box-shadow:0 2px 6px rgba(40,52,85,0.10), inset 0 1px 0 #FFF; color:#F04444; font-weight:600; }
+.date-cell { flex:1; height:38px; border-radius:17px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.date-cell.on { background:#F9FAFD; border:1px solid #C4D0E2; box-shadow:0 2px 6px rgba(40,52,85,0.10); }
+.card { margin:14px 16px 0; background:rgba(255,255,255,0.96); border-radius:22px; border:0.5px solid #CFD8E4; padding:14px 16px; font-size:14px; color:#5A6069; line-height:22px; }
+</style></head><body>
+<div class="b-title">前三个页签顶栏选中胶囊统一为比赛界面「篮球」胶囊样式（去白盒套白透镜）</div>
+<div class="b-sub">选中 = 奶白实底 #F9FAFD + 清晰 1dp 细环 #C4D0E2 + 轻落影 + 主题色文字 · 未选 = 半透白玻璃胶囊 · 独立标准 click 点按即时切换 + 0.94 轻按压反馈（不走 liquidLensDrag）</div>
+<div class="row" id="row"></div>
+<script>
+function wrap(title, btns, inner, cap, sub, cardTxt) {
+  return `<div class="col"><div class="cap">${cap}<span>${sub}</span></div><div class="shell">
+    <div class="sb"><span>00:10</span><span>5G 100</span></div>
+    <div class="th"><span class="title">${title}</span><div style="display:flex;gap:10px">${btns}</div></div>
+    ${inner}
+    <div class="card">${cardTxt}</div>
+  </div></div>`;
+}
+const homeBar = `<div class="bar-row">${['推荐','热帖','步行街','篮球','电竞','数码'].map((t,i)=>`<div class="pill ${i===0?'on':''}">${t}</div>`).join('')}</div>`;
+const dateBar = `<div class="bar-row">${[['周二','22'],['周三','23'],['周四','24'],['周五','25'],['周六','26'],['周日','27'],['周一','28']].map(([d,n],i)=>`<div class="date-cell ${i===3?'on':''}"><span style="font-size:11px;line-height:12px;color:${i===3?'#F04444':'#5A6069'}">${d}</span><span style="font-size:14px;line-height:16px;color:${i===3?'#F04444':'#10141F'};font-weight:${i===3?600:400}">${n}</span></div>`).join('')}</div>`;
+const dataBar = `<div class="bar-row">${['NBA','英超','西甲','德甲','意甲','欧冠'].map((t,i)=>`<div class="pill ${i===0?'on':''}">${t}</div>`).join('')}</div>`;
+document.getElementById('row').innerHTML =
+  wrap('首页','<div class="rb">⌕</div>', homeBar, '① 首页频道', '6 个等宽胶囊，「步行街」3 字完整显示不裁切', '胶囊选中边界一眼可见，红字清晰；点任意胶囊立即换底切换，无白透镜融合、无延迟闪烁。') +
+  wrap('比赛','<div class="rb">▥</div><div class="rb">≡</div>', dateBar, '② 比赛日期条（同为选中胶囊标准）', '日期格选中也用同款奶白胶囊细环底 + 红字', '与下方运动筛选胶囊（篮球样式）完全一致；去掉 200ms 背景淡入，点击即有按压缩放与选中反馈。') +
+  wrap('数据','<div class="rb">↻</div>', dataBar, '③ 数据联赛', '联赛胶囊与首页频道完全同款', 'NBA 英超 西甲 德甲 意甲 欧冠 6 个等宽胶囊，点选立即换胶囊底，不再融进白色横条里看不见。');
+</script></body></html>

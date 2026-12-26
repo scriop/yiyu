@@ -26,7 +26,7 @@ import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
 
 internal object GlassSpec {
-    val chromeBlurDp: Dp = 8.dp
+    val chromeBlurDp: Dp = 14.dp
     val chromeLensHDp: Dp = 10.dp
     val chromeLensADp: Dp = 20.dp
 
@@ -34,7 +34,7 @@ internal object GlassSpec {
     val buttonRingDark = Color.White.copy(alpha = 0.20f)
 
     fun ringColor(dark: Boolean): Color =
-        if (dark) Color.White.copy(alpha = 0.16f) else Color(0xFFDBDBDB)
+        if (dark) Color.White.copy(alpha = 0.16f) else Color(0xFFC4D0E2)
 
     fun buttonRingColor(dark: Boolean) = if (dark) buttonRingDark else buttonRingLight
 }

@@ -8,8 +8,12 @@ import androidx.lifecycle.viewModelScope
 import com.yiyu.app.data.AppRepository
 import com.yiyu.app.data.BoardCategory
 import com.yiyu.app.data.BoardTopic
+import com.yiyu.app.data.ContentBlock
+import com.yiyu.app.data.FloorSubReply
 import com.yiyu.app.data.FeedItem
 import com.yiyu.app.data.HomeChannel
+import com.yiyu.app.data.parseVisibleHomeChannelIds
+import com.yiyu.app.data.resolveHomeDefaultChannelId
 import com.yiyu.app.data.MatchEspnOverlay
 import com.yiyu.app.data.MatchFilterLogic
 import com.yiyu.app.data.MatchItem
@@ -19,9 +23,14 @@ import com.yiyu.app.data.PregameProb
 import com.yiyu.app.data.TeamRecentGame
 import com.yiyu.app.data.TeamSeasonLeaders
 import com.yiyu.app.data.TeamSeasonProfileStats
+import com.yiyu.app.data.ReplyItem
 import com.yiyu.app.data.ThreadDetail
 import com.yiyu.app.data.WinProbMath
 import com.yiyu.app.data.WinProbSummary
+import com.yiyu.app.data.autoNearestDayTarget
+import com.yiyu.app.data.resolveDefaultSport
+import com.yiyu.app.data.sportFilterToKey
+import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.navigation.MatchDetailRoute
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -35,6 +44,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -54,10 +65,10 @@ data class FeedPageUiState(
 data class HomeUiState(
     val selectedIndex: Int = 0,
     val pages: Map<String, FeedPageUiState> = emptyMap(),
+    val visibleChannels: List<HomeChannel> = AppRepository.HOME_CHANNELS,
 )
 
 class HomeViewModel(private val repo: AppRepository) : ViewModel() {
-    private val channels = AppRepository.HOME_CHANNELS
     private val _ui = MutableStateFlow(HomeUiState())
     val ui: StateFlow<HomeUiState> = _ui.asStateFlow()
 
@@ -67,8 +78,35 @@ class HomeViewModel(private val repo: AppRepository) : ViewModel() {
     private val jobs = HashMap<String, Job>()
 
     init {
-        ensureLoaded(0)
+        var firstEmission = true
+        viewModelScope.launch {
+            repo.settingsStore.settings
+                .distinctUntilChangedBy { it.homeVisibleChannelIds to it.homeDefaultChannelId }
+                .collect { s ->
+                    val allIds = AppRepository.HOME_CHANNELS.map { it.id }
+                    val visible = parseVisibleHomeChannelIds(s.homeVisibleChannelIds, allIds)
+                        .mapNotNull { id -> AppRepository.HOME_CHANNELS.firstOrNull { it.id == id } }
+                        .ifEmpty { AppRepository.HOME_CHANNELS }
+                    if (firstEmission) {
+                        val defId = resolveHomeDefaultChannelId(s.homeDefaultChannelId, visible.map { it.id })
+                        val initIdx = visible.indexOfFirst { it.id == defId }.coerceAtLeast(0)
+                        _ui.value = _ui.value.copy(visibleChannels = visible, selectedIndex = initIdx)
+                        ensureLoaded(initIdx)
+                        firstEmission = false
+                    } else {
+                        val prevId = curChannels().getOrNull(_ui.value.selectedIndex)?.id
+                        val newIdx = visible.indexOfFirst { it.id == prevId }
+                        val resolvedIdx = if (newIdx >= 0) newIdx else 0
+                        if (_ui.value.visibleChannels != visible || _ui.value.selectedIndex != resolvedIdx) {
+                            _ui.value = _ui.value.copy(visibleChannels = visible, selectedIndex = resolvedIdx)
+                            ensureLoaded(resolvedIdx)
+                        }
+                    }
+                }
+        }
     }
+
+    private fun curChannels(): List<HomeChannel> = _ui.value.visibleChannels.ifEmpty { AppRepository.HOME_CHANNELS }
 
     private fun updatePage(channelId: String, transform: (FeedPageUiState) -> FeedPageUiState) {
         val cur = _ui.value.pages[channelId] ?: FeedPageUiState()
@@ -76,7 +114,8 @@ class HomeViewModel(private val repo: AppRepository) : ViewModel() {
     }
 
     fun ensureLoaded(index: Int) {
-        val id = channels.getOrElse(index) { channels[0] }.id
+        val cs = curChannels()
+        val id = cs.getOrElse(index) { cs[0] }.id
         val p = _ui.value.pages[id]
         if (p == null || (p.items.isEmpty() && p.error == null && !p.initialLoading)) {
             loadChannel(id, pull = false)
@@ -84,9 +123,11 @@ class HomeViewModel(private val repo: AppRepository) : ViewModel() {
     }
 
     fun selectChannel(index: Int) {
+        val cs = curChannels()
+        if (index !in cs.indices) return
         val current = _ui.value.selectedIndex
         if (index == current) {
-            val id = channels.getOrElse(current) { channels[0] }.id
+            val id = cs[current].id
             viewModelScope.launch { _scrollTopEvents.emit(id) }
             loadChannel(id, pull = true)
             return
@@ -96,7 +137,8 @@ class HomeViewModel(private val repo: AppRepository) : ViewModel() {
     }
 
     fun pullRefresh(index: Int) {
-        val id = channels.getOrElse(index) { channels[0] }.id
+        val cs = curChannels()
+        val id = cs.getOrElse(index) { cs[0] }.id
         loadChannel(id, pull = true)
     }
 
@@ -245,16 +287,28 @@ data class MatchUiState(
     val error: String? = null,
     val espnLoading: Boolean = false,
     val filterTeamKeys: Set<String> = emptySet(),
+    val teamFilterPaused: Boolean = false,
+    val savedTeamFilterCount: Int = 0,
 )
 
 class MatchViewModel(private val repo: AppRepository) : ViewModel() {
+    private val initSettings = repo.settingsStore.settings.value
     private val _ui = MutableStateFlow(
         MatchUiState(
             selectedDay = MatchFilterLogic.formatBjDay(System.currentTimeMillis()),
-            filterTeamKeys = repo.settingsStore.settings.value.matchTeamFilter,
+            sportFilter = resolveDefaultSport(initSettings.matchDefaultSport, initSettings.lastMatchSport),
+            filterTeamKeys = if (initSettings.autoApplyTeamFilter) initSettings.matchTeamFilter else emptySet(),
+            teamFilterPaused = !initSettings.autoApplyTeamFilter && initSettings.matchTeamFilter.isNotEmpty(),
+            savedTeamFilterCount = initSettings.matchTeamFilter.size,
         )
     )
     val ui: StateFlow<MatchUiState> = _ui.asStateFlow()
+
+    private var savedTeamKeys: Set<String> = initSettings.matchTeamFilter
+    private var initialNearestChecked = false
+    private var lastCollectedFilterKeys: Set<String>? = null
+    private var lastAutoApplyFilter: Boolean = initSettings.autoApplyTeamFilter
+    private var lastAutoNearest: Boolean = initSettings.autoNearestMatchDay
 
     private var hupuMatches: List<MatchItem> = emptyList()
     private val espnEnriched = HashMap<String, MatchItem>()
@@ -267,8 +321,29 @@ class MatchViewModel(private val repo: AppRepository) : ViewModel() {
         load(force = false)
         viewModelScope.launch {
             repo.settingsStore.settings.collect { s ->
-                if (_ui.value.filterTeamKeys != s.matchTeamFilter) {
-                    _ui.value = _ui.value.copy(filterTeamKeys = s.matchTeamFilter)
+                savedTeamKeys = s.matchTeamFilter
+                val manualChanged = lastCollectedFilterKeys != null && lastCollectedFilterKeys != s.matchTeamFilter
+                lastCollectedFilterKeys = s.matchTeamFilter
+                val autoJustDisabled = lastAutoApplyFilter && !s.autoApplyTeamFilter
+                lastAutoApplyFilter = s.autoApplyTeamFilter
+                val autoNearestJustEnabled = !lastAutoNearest && s.autoNearestMatchDay
+                lastAutoNearest = s.autoNearestMatchDay
+
+                val newPaused = when {
+                    manualChanged -> false
+                    autoJustDisabled -> s.matchTeamFilter.isNotEmpty()
+                    else -> _ui.value.teamFilterPaused && s.matchTeamFilter.isNotEmpty()
+                }
+                val newKeys = if (newPaused) emptySet() else s.matchTeamFilter
+                if (_ui.value.filterTeamKeys != newKeys || _ui.value.teamFilterPaused != newPaused || _ui.value.savedTeamFilterCount != s.matchTeamFilter.size) {
+                    _ui.value = _ui.value.copy(
+                        filterTeamKeys = newKeys,
+                        teamFilterPaused = newPaused,
+                        savedTeamFilterCount = s.matchTeamFilter.size,
+                    )
+                }
+                if (autoNearestJustEnabled) {
+                    maybeAutoNearestDay(isInitialAutoCheck = true)
                 }
             }
         }
@@ -277,38 +352,28 @@ class MatchViewModel(private val repo: AppRepository) : ViewModel() {
             viewModelScope.launch {
                 while (isActive) {
                     delay(30_000L)
-                    refreshLiveProbabilitiesSilently()
+                    refreshLiveScoreboardSilently()
                 }
             }
         }
     }
 
+    private fun maybeAutoNearestDay(isInitialAutoCheck: Boolean) {
+        val s = repo.settingsStore.settings.value
+        val target = autoNearestDayTarget(
+            autoEnabled = s.autoNearestMatchDay,
+            isInitialAutoCheck = isInitialAutoCheck,
+            currentDay = _ui.value.selectedDay,
+            nearestDay = MatchFilterLogic.nearestDayWithMatches(_ui.value.allMatches, _ui.value.sportFilter, _ui.value.selectedDay),
+        )
+        if (target != null) selectDay(target)
+    }
+
     private fun mergedMatches(): List<MatchItem> =
         hupuMatches.map { m -> espnEnriched[m.matchId] ?: m }
 
-    private fun refreshLiveProbabilitiesSilently() {
-        if (_ui.value.sportFilter == MatchSportFilter.FOOTBALL || _ui.value.sportFilter == MatchSportFilter.ESPORT) return
-        val liveMatches = hupuMatches.filter { m -> espnEnriched[m.matchId]?.status == MatchStatus.LIVE }
-        if (liveMatches.isEmpty()) return
-        val enrichedMap = liveMatches.associate { it.matchId to espnEnriched[it.matchId]!! }
-        viewModelScope.launch {
-            val res = runCatching {
-                repo.loadEspnProbOverlays(
-                    baseOverlays = knownEspn,
-                    enrichedMatches = enrichedMap,
-                    forceRefresh = false,
-                    maxItems = 12,
-                    onBatch = { batch ->
-                        if (isActive) {
-                            knownEspn.putAll(batch)
-                            _ui.value = _ui.value.copy(espnMap = knownEspn.toMap())
-                        }
-                    },
-                )
-            }.getOrNull() ?: return@launch
-            knownEspn.putAll(res)
-            _ui.value = _ui.value.copy(espnMap = knownEspn.toMap())
-        }
+    private fun refreshLiveScoreboardSilently() {
+        loadEspnForVisible(forceEspn = true, silent = true)
     }
 
     fun load(force: Boolean) {
@@ -322,12 +387,17 @@ class MatchViewModel(private val repo: AppRepository) : ViewModel() {
             if (!isActive) return@launch
             result.onSuccess { list ->
                 hupuMatches = list
+                espnEnriched.clear()
                 _ui.value = _ui.value.copy(
                     allMatches = mergedMatches(),
                     loading = false,
                     refreshing = false,
                     error = null,
                 )
+                if (!initialNearestChecked) {
+                    initialNearestChecked = true
+                    maybeAutoNearestDay(isInitialAutoCheck = true)
+                }
                 loadEspnForVisible(forceEspn = force)
             }.onFailure { e ->
                 if (e is CancellationException) throw e
@@ -340,20 +410,21 @@ class MatchViewModel(private val repo: AppRepository) : ViewModel() {
         }
     }
 
-    private fun loadEspnForVisible(forceEspn: Boolean) {
+    private fun loadEspnForVisible(forceEspn: Boolean, silent: Boolean = false) {
+        if (silent && espnJob?.isActive == true) return
         espnJob?.cancel()
         if (_ui.value.sportFilter == MatchSportFilter.FOOTBALL || _ui.value.sportFilter == MatchSportFilter.ESPORT) {
-            _ui.value = _ui.value.copy(espnLoading = false)
+            if (!silent) _ui.value = _ui.value.copy(espnLoading = false)
             return
         }
         val nbaVisible = MatchFilterLogic.filterMatches(hupuMatches, _ui.value.selectedDay, MatchSportFilter.ALL)
             .filter { MatchFilterLogic.isNbaMatch(it) }
         if (nbaVisible.isEmpty()) {
-            _ui.value = _ui.value.copy(espnLoading = false)
+            if (!silent) _ui.value = _ui.value.copy(espnLoading = false)
             return
         }
         espnJob = viewModelScope.launch {
-            _ui.value = _ui.value.copy(espnLoading = true)
+            if (!silent) _ui.value = _ui.value.copy(espnLoading = true)
             val sb = runCatching {
                 repo.loadEspnScoreboardForNba(nbaVisible, forceRefresh = forceEspn)
             }.getOrNull()
@@ -364,7 +435,7 @@ class MatchViewModel(private val repo: AppRepository) : ViewModel() {
                 _ui.value = _ui.value.copy(
                     allMatches = mergedMatches(),
                     espnMap = knownEspn.toMap(),
-                    espnLoading = true,
+                    espnLoading = if (silent) _ui.value.espnLoading else true,
                 )
                 runCatching {
                     repo.loadEspnProbOverlays(
@@ -395,10 +466,36 @@ class MatchViewModel(private val repo: AppRepository) : ViewModel() {
     fun setSportFilter(filter: MatchSportFilter) {
         if (_ui.value.sportFilter == filter) return
         _ui.value = _ui.value.copy(sportFilter = filter)
+        repo.settingsStore.setLastMatchSport(sportFilterToKey(filter))
+        loadEspnForVisible(forceEspn = false)
+    }
+
+    fun pauseTeamFilter() {
+        if (_ui.value.teamFilterPaused) return
+        _ui.value = _ui.value.copy(
+            teamFilterPaused = true,
+            filterTeamKeys = emptySet(),
+            savedTeamFilterCount = savedTeamKeys.size,
+        )
+    }
+
+    fun resumeTeamFilter() {
+        if (!_ui.value.teamFilterPaused) return
+        val restore = savedTeamKeys
+        _ui.value = _ui.value.copy(
+            teamFilterPaused = false,
+            filterTeamKeys = restore,
+            savedTeamFilterCount = restore.size,
+        )
         loadEspnForVisible(forceEspn = false)
     }
 
     fun clearTeamFilter() {
+        _ui.value = _ui.value.copy(
+            filterTeamKeys = emptySet(),
+            teamFilterPaused = false,
+            savedTeamFilterCount = 0,
+        )
         repo.settingsStore.setMatchTeamFilter(emptySet())
     }
 }
@@ -407,36 +504,407 @@ data class ThreadDetailUiState(
     val detail: ThreadDetail? = null,
     val loading: Boolean = true,
     val error: String? = null,
+    val replies: List<ReplyItem> = emptyList(),
+    val displayPage: Int = 1,
+    val totalPages: Int = 1,
+    val loadingMore: Boolean = false,
+    val hasMore: Boolean = false,
+    val onlyStarter: Boolean = false,
+    val floorCache: Map<String, List<FloorSubReply>> = emptyMap(),
+    val expandedFloors: Set<String> = emptySet(),
+    val floorLoading: Set<String> = emptySet(),
+    val floorLoadingMore: Set<String> = emptySet(),
+    val floorNextCursor: Map<String, String?> = emptyMap(),
+    val floorError: Set<String> = emptySet(),
 )
+
+fun topLevelOnly(list: List<ReplyItem>): List<ReplyItem> =
+    list.filter { it.quotePid.isBlank() && it.pid.isNotBlank() }.distinctBy { it.pid }
+
+fun mergeTopLevelReplies(existing: List<ReplyItem>, incomingRaw: List<ReplyItem>): List<ReplyItem> {
+    val seen = HashSet<String>()
+    val out = ArrayList<ReplyItem>(existing.size + incomingRaw.size)
+    for (r in existing) if (r.pid.isNotBlank() && seen.add(r.pid)) out.add(r)
+    for (r in incomingRaw) {
+        if (r.quotePid.isNotBlank() || r.pid.isBlank()) continue
+        if (seen.add(r.pid)) out.add(r)
+    }
+    return out
+}
+
+fun isStarterTopLevel(r: ReplyItem, starterName: String): Boolean =
+    r.quotePid.isBlank() && (r.isStarter || (starterName.isNotBlank() && r.authorName == starterName))
+
+fun mergeFloorReplies(existing: List<FloorSubReply>, incoming: List<FloorSubReply>): List<FloorSubReply> {
+    val seen = HashSet<String>()
+    val out = ArrayList<FloorSubReply>(existing.size + incoming.size)
+    for (s in existing) if (s.pid.isNotBlank() && seen.add(s.pid)) out.add(s)
+    for (s in incoming) if (s.pid.isNotBlank() && seen.add(s.pid)) out.add(s)
+    return out
+}
 
 class ThreadDetailViewModel(private val repo: AppRepository, private val tid: String) : ViewModel() {
     private val _ui = MutableStateFlow(ThreadDetailUiState())
     val ui: StateFlow<ThreadDetailUiState> = _ui.asStateFlow()
 
+    private val _scrollToControlEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 2)
+    val scrollToControlEvents: SharedFlow<Unit> = _scrollToControlEvents.asSharedFlow()
+
+    private var pageJob: Job? = null
+    private var modeToken = 0L
+    private var lastPageReqAt = 0L
+
     init {
         load()
     }
 
+    private suspend fun fetchPage(p: Int, force: Boolean, minIntervalMs: Long): Result<ThreadDetail> {
+        val now = System.currentTimeMillis()
+        val waitMs = lastPageReqAt + minIntervalMs - now
+        if (waitMs > 0L) delay(waitMs)
+        if (!kotlinx.coroutines.currentCoroutineContext().isActive) return Result.failure(CancellationException("cancelled"))
+        lastPageReqAt = System.currentTimeMillis()
+        return try {
+            repo.loadThreadDetail(tid, forceRefresh = force, page = p)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private fun appendRecent(d: ThreadDetail) {
+        repo.settingsStore.recordRecentThread(
+            tid = d.tid.ifBlank { tid },
+            title = d.title,
+            boardName = d.topicName,
+            coverUrl = d.content.filterIsInstance<ContentBlock.Image>().firstOrNull()?.url,
+        )
+    }
+
     fun load() {
-        viewModelScope.launch {
-            _ui.value = _ui.value.copy(loading = _ui.value.detail == null, error = null)
-            val result = repo.loadThreadDetail(tid, forceRefresh = _ui.value.detail != null)
-            if (!isActive) return@launch
-            result.onSuccess { d ->
-                _ui.value = ThreadDetailUiState(detail = d, loading = false, error = null)
-            }.onFailure { e ->
-                if (e is CancellationException) throw e
-                _ui.value = _ui.value.copy(loading = false, error = e.message ?: "帖子加载失败")
+        pageJob?.cancel()
+        val token = ++modeToken
+        val hadDetail = _ui.value.detail != null
+        lastPageReqAt = 0L
+        _ui.value = _ui.value.copy(
+            loading = _ui.value.detail == null,
+            error = null,
+            loadingMore = false,
+            onlyStarter = false,
+            expandedFloors = emptySet(),
+        )
+        pageJob = viewModelScope.launch {
+            val res = fetchPage(1, force = hadDetail, minIntervalMs = 0L)
+            if (!isActive || token != modeToken) return@launch
+            val d = res.getOrNull()
+            if (d == null) {
+                _ui.value = _ui.value.copy(
+                    loading = false,
+                    loadingMore = false,
+                    error = if (_ui.value.detail == null) (res.exceptionOrNull()?.message ?: "帖子加载失败") else _ui.value.error,
+                )
+                return@launch
+            }
+            val dp = d.replyPage.coerceAtLeast(1)
+            val tp = maxOf(d.replyTotalPages, dp).coerceAtLeast(1)
+            _ui.value = _ui.value.copy(
+                detail = d,
+                loading = false,
+                error = null,
+                replies = topLevelOnly(d.replies),
+                displayPage = dp,
+                totalPages = tp,
+                hasMore = dp < tp,
+                loadingMore = false,
+                onlyStarter = false,
+            )
+            appendRecent(d)
+
+            var extraPages = 0
+            while (token == modeToken && isActive) {
+                val cur = _ui.value
+                if (cur.onlyStarter || cur.replies.size >= 15 || !cur.hasMore || extraPages >= 3) break
+                _ui.value = cur.copy(loadingMore = true)
+                val nextP = cur.displayPage + 1
+                val nr = fetchPage(nextP, force = true, minIntervalMs = 700L)
+                if (!isActive || token != modeToken) return@launch
+                val nd = nr.getOrNull()
+                if (nd == null) {
+                    _ui.value = _ui.value.copy(loadingMore = false)
+                    break
+                }
+                val latest = _ui.value
+                val newTotal = maxOf(latest.totalPages, nd.replyTotalPages, nextP).coerceAtLeast(1)
+                val newPage = maxOf(latest.displayPage + 1, nd.replyPage.coerceAtLeast(1)).coerceAtMost(newTotal)
+                _ui.value = latest.copy(
+                    replies = mergeTopLevelReplies(latest.replies, nd.replies),
+                    displayPage = newPage,
+                    totalPages = newTotal,
+                    hasMore = newPage < newTotal,
+                    loadingMore = false,
+                )
+                extraPages++
+            }
+            if (isActive && token == modeToken) {
+                _ui.value = _ui.value.copy(loadingMore = false)
             }
         }
     }
+
+    fun loadMore() {
+        val cur = _ui.value
+        if (cur.onlyStarter || cur.loadingMore || !cur.hasMore || cur.detail == null) return
+        pageJob?.cancel()
+        val token = ++modeToken
+        _ui.value = cur.copy(loadingMore = true)
+        pageJob = viewModelScope.launch {
+            var zeroYieldRounds = 0
+            while (token == modeToken && isActive) {
+                val before = _ui.value
+                val reqPage = before.displayPage + 1
+                val res = fetchPage(reqPage, force = true, minIntervalMs = 700L)
+                if (!isActive || token != modeToken) return@launch
+                val d = res.getOrNull()
+                if (d == null) {
+                    _ui.value = _ui.value.copy(loadingMore = false)
+                    LiquidToastBus.show("加载更多失败，请重试")
+                    return@launch
+                }
+                val latest = _ui.value
+                val merged = mergeTopLevelReplies(latest.replies, d.replies)
+                val added = merged.size - latest.replies.size
+                val newTotal = maxOf(latest.totalPages, d.replyTotalPages, reqPage).coerceAtLeast(1)
+                val newPage = maxOf(latest.displayPage + 1, d.replyPage.coerceAtLeast(1)).coerceAtMost(newTotal)
+                val more = newPage < newTotal
+                zeroYieldRounds = if (added == 0) zeroYieldRounds + 1 else 0
+                _ui.value = latest.copy(
+                    replies = merged,
+                    displayPage = newPage,
+                    totalPages = newTotal,
+                    hasMore = more,
+                    loadingMore = more && added == 0 && zeroYieldRounds < 3,
+                )
+                if (!more || added > 0 || zeroYieldRounds >= 3) break
+            }
+            if (isActive && token == modeToken) {
+                _ui.value = _ui.value.copy(loadingMore = false)
+            }
+        }
+    }
+
+    fun setOnlyStarter(enabled: Boolean) {
+        if (enabled == _ui.value.onlyStarter) return
+        if (!enabled) {
+            load()
+            return
+        }
+        val cur = _ui.value
+        if (cur.detail == null) {
+            load()
+            return
+        }
+        val starterName = cur.detail?.authorName.orEmpty()
+        pageJob?.cancel()
+        val token = ++modeToken
+        _ui.value = cur.copy(
+            onlyStarter = true,
+            replies = emptyList(),
+            displayPage = 1,
+            loadingMore = true,
+            hasMore = true,
+            expandedFloors = emptySet(),
+        )
+        pageJob = viewModelScope.launch {
+            val found = ArrayList<ReplyItem>()
+            val seen = HashSet<String>()
+            var lastFetched = 0
+            var rounds = 0
+            var failed = false
+            while (token == modeToken && isActive && rounds < 5) {
+                val res = fetchPage(lastFetched + 1, force = true, minIntervalMs = 800L)
+                if (!isActive || token != modeToken) return@launch
+                val d = res.getOrNull()
+                if (d == null) {
+                    failed = true
+                    break
+                }
+                for (r in d.replies) {
+                    if (isStarterTopLevel(r, starterName) && r.pid.isNotBlank() && seen.add(r.pid)) found.add(r)
+                }
+                lastFetched = maxOf(lastFetched + 1, d.replyPage.coerceAtLeast(1))
+                val tp = maxOf(_ui.value.totalPages, d.replyTotalPages, lastFetched).coerceAtLeast(1)
+                rounds++
+                val more = lastFetched < tp
+                _ui.value = _ui.value.copy(
+                    replies = found.toList(),
+                    displayPage = lastFetched,
+                    totalPages = tp,
+                    hasMore = more,
+                    loadingMore = more && found.size < 15,
+                )
+                if (found.size >= 15 || !more) break
+            }
+            if (isActive && token == modeToken) {
+                val tp = _ui.value.totalPages
+                _ui.value = _ui.value.copy(loadingMore = false, hasMore = lastFetched < tp)
+                if (failed) LiquidToastBus.show("楼主回复加载失败，请重试")
+            }
+        }
+    }
+
+    fun loadMoreStarter() {
+        val cur = _ui.value
+        if (!cur.onlyStarter || cur.loadingMore || !cur.hasMore || cur.detail == null) return
+        val starterName = cur.detail?.authorName.orEmpty()
+        pageJob?.cancel()
+        val token = ++modeToken
+        _ui.value = cur.copy(loadingMore = true)
+        pageJob = viewModelScope.launch {
+            val found = _ui.value.replies.toMutableList()
+            val seen = found.mapTo(HashSet()) { it.pid }
+            var lastFetched = cur.displayPage
+            var rounds = 0
+            var failed = false
+            while (token == modeToken && isActive && rounds < 5) {
+                val res = fetchPage(lastFetched + 1, force = true, minIntervalMs = 800L)
+                if (!isActive || token != modeToken) return@launch
+                val d = res.getOrNull()
+                if (d == null) {
+                    failed = true
+                    break
+                }
+                for (r in d.replies) {
+                    if (isStarterTopLevel(r, starterName) && r.pid.isNotBlank() && seen.add(r.pid)) found.add(r)
+                }
+                lastFetched = maxOf(lastFetched + 1, d.replyPage.coerceAtLeast(1))
+                val tp = maxOf(_ui.value.totalPages, d.replyTotalPages, lastFetched).coerceAtLeast(1)
+                rounds++
+                _ui.value = _ui.value.copy(
+                    replies = found.toList(),
+                    displayPage = lastFetched,
+                    totalPages = tp,
+                    hasMore = lastFetched < tp,
+                    loadingMore = true,
+                )
+            }
+            if (isActive && token == modeToken) {
+                _ui.value = _ui.value.copy(loadingMore = false, hasMore = lastFetched < _ui.value.totalPages)
+                if (failed) LiquidToastBus.show("加载更多失败，请重试")
+            }
+        }
+    }
+
+    fun jumpToPage(target: Int) {
+        val cur = _ui.value
+        if (cur.detail == null) return
+        val p = target.coerceIn(1, cur.totalPages.coerceAtLeast(1))
+        pageJob?.cancel()
+        val token = ++modeToken
+        _ui.value = cur.copy(loadingMore = true)
+        pageJob = viewModelScope.launch {
+            val res = fetchPage(p, force = true, minIntervalMs = 700L)
+            if (!isActive || token != modeToken) return@launch
+            val d = res.getOrNull()
+            if (d == null) {
+                _ui.value = _ui.value.copy(loadingMore = false)
+                LiquidToastBus.show("跳转失败，请重试")
+                return@launch
+            }
+            val latest = _ui.value
+            val dp = (d.replyPage.takeIf { it >= 1 } ?: p).coerceAtLeast(1)
+            val tp = maxOf(latest.totalPages, d.replyTotalPages, dp).coerceAtLeast(dp)
+            val newReplies = if (latest.onlyStarter) {
+                d.replies.filter { isStarterTopLevel(it, latest.detail?.authorName.orEmpty()) }.distinctBy { it.pid }
+            } else {
+                topLevelOnly(d.replies)
+            }
+            _ui.value = latest.copy(
+                displayPage = dp,
+                totalPages = tp,
+                replies = newReplies,
+                expandedFloors = emptySet(),
+                hasMore = dp < tp,
+                loadingMore = false,
+            )
+            _scrollToControlEvents.emit(Unit)
+        }
+    }
+
+    fun toggleFloor(pid: String) {
+        if (pid.isBlank()) return
+        val cur = _ui.value
+        if (pid in cur.expandedFloors) {
+            _ui.value = cur.copy(expandedFloors = cur.expandedFloors - pid)
+        } else {
+            _ui.value = cur.copy(expandedFloors = cur.expandedFloors + pid, floorError = cur.floorError - pid)
+            if (cur.floorCache[pid] == null) fetchFloorPage1(pid)
+        }
+    }
+
+    fun retryFloor(pid: String) {
+        if (pid.isBlank()) return
+        _ui.value = _ui.value.copy(floorError = _ui.value.floorError - pid, expandedFloors = _ui.value.expandedFloors + pid)
+        fetchFloorPage1(pid)
+    }
+
+    private fun fetchFloorPage1(pid: String) {
+        if (pid in _ui.value.floorLoading) return
+        _ui.value = _ui.value.copy(floorLoading = _ui.value.floorLoading + pid, floorError = _ui.value.floorError - pid)
+        viewModelScope.launch {
+            val res = repo.loadFloorReplies(tid, pid, null)
+            if (!isActive) return@launch
+            res.onSuccess { (list, cursor) ->
+                val merged = mergeFloorReplies(emptyList(), list)
+                _ui.value = _ui.value.copy(
+                    floorCache = _ui.value.floorCache + (pid to merged),
+                    floorNextCursor = _ui.value.floorNextCursor + (pid to cursor),
+                    floorLoading = _ui.value.floorLoading - pid,
+                    floorError = _ui.value.floorError - pid,
+                )
+            }.onFailure { e ->
+                if (e is CancellationException) throw e
+                _ui.value = _ui.value.copy(
+                    floorLoading = _ui.value.floorLoading - pid,
+                    floorError = _ui.value.floorError + pid,
+                )
+            }
+        }
+    }
+
+    fun loadMoreFloorSubReplies(pid: String) {
+        val cursor = _ui.value.floorNextCursor[pid] ?: return
+        if (pid in _ui.value.floorLoadingMore || pid.isBlank()) return
+        _ui.value = _ui.value.copy(floorLoadingMore = _ui.value.floorLoadingMore + pid)
+        viewModelScope.launch {
+            val res = repo.loadFloorReplies(tid, pid, cursor)
+            if (!isActive) return@launch
+            res.onSuccess { (list, nextCursor) ->
+                val old = _ui.value.floorCache[pid].orEmpty()
+                val merged = mergeFloorReplies(old, list)
+                _ui.value = _ui.value.copy(
+                    floorCache = _ui.value.floorCache + (pid to merged),
+                    floorNextCursor = _ui.value.floorNextCursor + (pid to nextCursor),
+                    floorLoadingMore = _ui.value.floorLoadingMore - pid,
+                )
+            }.onFailure { e ->
+                if (e is CancellationException) throw e
+                _ui.value = _ui.value.copy(floorLoadingMore = _ui.value.floorLoadingMore - pid)
+                LiquidToastBus.show("楼中楼加载失败，请重试")
+            }
+        }
+    }
+
+    fun findReplyIndex(pid: String): Int = _ui.value.replies.indexOfFirst { it.pid == pid }
 }
 
 class MatchDetailViewModel(
     private val repo: AppRepository,
     private val route: MatchDetailRoute,
 ) : ViewModel() {
-    private val hasEspnSummarySource: Boolean = route.eventId != null && route.leaguePath == "basketball/nba"
+    private var resolvedEventId by androidx.compose.runtime.mutableStateOf(route.eventId)
+    private val hasEspnSummarySource: Boolean =
+        (route.eventId != null && route.leaguePath == "basketball/nba") || (route.isNba && route.leaguePath.isNullOrBlank())
 
     var summary by mutableStateOfNullable(WinProbSummary::class.java)
         private set
@@ -486,6 +954,8 @@ class MatchDetailViewModel(
 
     private var metaRunning = false
     private var lastPbpKey: String? = null
+    private var lastPbpFetchMs: Long = 0L
+    private var pbpJob: Job? = null
 
     init {
         viewModelScope.launch { refreshMatchMetaNow(force = false) }
@@ -522,14 +992,25 @@ class MatchDetailViewModel(
         if (metaRunning) return
         metaRunning = true
         try {
-            val base = repo.loadAllMatches(forceRefresh = false).getOrNull()
-                ?.firstOrNull { it.matchId == route.matchId }
+            val allBase = repo.loadAllMatches(forceRefresh = false).getOrNull().orEmpty()
+            val base = allBase.firstOrNull { it.matchId == route.matchId }
+                ?: allBase.firstOrNull { m ->
+                    MatchFilterLogic.isNbaMatch(m) && m.home.name == route.homeName && m.away.name == route.awayName &&
+                        kotlin.math.abs(m.startTimeMs - route.startTimeMs) <= 15 * 60_000L
+                }
                 ?: liveMatch
                 ?: route.toMatchItem()
-            val merged = if (MatchFilterLogic.isNbaMatch(base)) {
+            var merged = base
+            if (MatchFilterLogic.isNbaMatch(base) || route.isNba) {
                 val sb = runCatching { repo.loadEspnScoreboardForNba(listOf(base), forceRefresh = force) }.getOrNull()
-                sb?.enrichedMatches?.get(base.matchId) ?: base
-            } else base
+                val resolvedMatch = sb?.enrichedMatches?.get(base.matchId)
+                if (resolvedMatch != null) merged = resolvedMatch
+                val eid = sb?.baseOverlays?.get(base.matchId)?.eventId?.takeIf { it.isNotBlank() } ?: route.eventId
+                if (!eid.isNullOrBlank() && resolvedEventId != eid) {
+                    resolvedEventId = eid
+                    if (hasEspnSummarySource || route.isNba) loadSummary(silent = summary != null, force = false)
+                }
+            }
             liveMatch = merged
             if (route.isNba) loadPlayByPlay(forceRefresh = false)
         } finally {
@@ -541,9 +1022,17 @@ class MatchDetailViewModel(
         val completed = currentStatus() == MatchStatus.FINISHED
         val day = MatchFilterLogic.formatBjDay(currentStartMs())
         val key = "$day|$completed"
-        if (!forceRefresh && lastPbpKey == key && (playByPlay != null || playByPlayLoading)) return
+        if (!forceRefresh) {
+            if (playByPlayLoading || pbpJob?.isActive == true) return
+            if (lastPbpKey == key && playByPlay != null &&
+                (completed || System.currentTimeMillis() - lastPbpFetchMs < 30_000L)
+            ) return
+        } else {
+            pbpJob?.cancel()
+        }
         lastPbpKey = key
-        viewModelScope.launch {
+        lastPbpFetchMs = System.currentTimeMillis()
+        pbpJob = viewModelScope.launch {
             playByPlayLoading = true
             playByPlayError = null
             try {
@@ -584,13 +1073,19 @@ class MatchDetailViewModel(
     private var boxNameSyncStarted = false
 
     private fun loadSummary(silent: Boolean = false, force: Boolean = false) {
+        val eid = resolvedEventId ?: route.eventId
+        val lp = if (route.isNba) "basketball/nba" else route.leaguePath
+        if (eid.isNullOrBlank() || lp.isNullOrBlank()) {
+            summaryLoading = false
+            return
+        }
         viewModelScope.launch {
             val wasNull = summary == null
             if (!silent) summaryLoading = true
             val rawSummary = repo.loadMatchSummary(
-                eventId = route.eventId!!,
-                leaguePath = route.leaguePath!!,
-                matchCompleted = currentStatus() == MatchStatus.FINISHED,
+                eventId = eid,
+                leaguePath = lp,
+                matchCompleted = summary?.isCompleted ?: (currentStatus() == MatchStatus.FINISHED),
                 forceRefresh = force,
             )
             if (!isActive) return@launch
@@ -619,12 +1114,28 @@ class MatchDetailViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val day = MatchFilterLogic.formatBjDay(currentStartMs())
-                val gameId = repo.loadHupuNbaGameId(day, route.homeName, route.awayName, false) ?: return@launch
-                val ok = repo.mergeNbaPlayerNamesFromBoxScore(gameId)
-                if (!ok || !isActive) return@launch
+                val gameId = repo.loadHupuNbaGameId(day, route.homeName, route.awayName, false)
+                if (gameId != null) runCatching { repo.mergeNbaPlayerNamesFromBoxScore(gameId) }
+                val teamKeys = setOfNotNull(
+                    com.yiyu.app.data.TeamDirectory.keyFor(route.homeName),
+                    com.yiyu.app.data.TeamDirectory.keyFor(route.awayName),
+                )
+                for (tk in teamKeys) {
+                    if (runCatching { repo.needsTeamRosterNameSync(tk) }.getOrDefault(false)) {
+                        val entries = runCatching { repo.fetchHupuTeamRosterCnMap(tk) }.getOrDefault(emptyMap())
+                        if (entries.isNotEmpty() && isActive) {
+                            repo.mergePlayerNameEntries(entries)
+                            repo.markTeamRosterNamesSynced(tk)
+                        }
+                    }
+                }
+                if (runCatching { repo.playerNameDictionary.needsHupuStatsSync() }.getOrDefault(false)) {
+                    runCatching { repo.syncNbaPlayerNamesFromHupuStats(force = false) }
+                }
+                if (!isActive) return@launch
                 val cur = summary ?: return@launch
                 val updated = repo.applyPlayerCnNames(cur)
-                if (updated.playerBoxes != cur.playerBoxes) summary = updated
+                if (updated != cur) summary = updated
                 seasonLeadersHome?.let { seasonLeadersHome = repo.localizeSeasonLeaders(it) }
                 seasonLeadersAway?.let { seasonLeadersAway = repo.localizeSeasonLeaders(it) }
             } catch (ce: CancellationException) {

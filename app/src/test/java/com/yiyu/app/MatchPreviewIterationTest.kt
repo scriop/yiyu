@@ -163,17 +163,19 @@ class MatchPreviewIterationTest {
     }
 
     @Test
-    fun playerDisplayNameSurnameFirstAndEightCharCap() {
-        assertEquals("东契奇·卢卡", EspnMatchMapping.playerDisplayName("卢卡·东契奇"))
-        assertEquals("多尔特·吕冈茨", EspnMatchMapping.playerDisplayName("吕冈茨·多尔特", maxLen = 8))
+    fun playerDisplayNameNormalOrderAndEightCharCap() {
+        assertEquals("卢卡·东契奇", EspnMatchMapping.playerDisplayName("卢卡·东契奇"))
+        assertEquals("勒布朗·詹姆斯", EspnMatchMapping.playerDisplayName("勒布朗·詹姆斯"))
+        assertEquals("LeBron James", EspnMatchMapping.playerDisplayName("LeBron James"))
+        assertEquals("吕冈茨·多尔特", EspnMatchMapping.playerDisplayName("吕冈茨·多尔特", maxLen = 8))
         val longCn = EspnMatchMapping.playerDisplayName("谢伊·吉尔杰斯·亚历山大", maxLen = 8)
         assertEquals(8, longCn.length)
-        assertTrue(longCn.startsWith("亚历山大"))
+        assertTrue(longCn.startsWith("谢伊"))
         assertTrue(longCn.endsWith("…"))
 
         val en = EspnMatchMapping.playerDisplayName("Luguentz Dort", maxLen = 8)
         assertEquals(8, en.length)
-        assertTrue(en.startsWith("Dort"))
+        assertTrue(en.startsWith("Luguent"))
         assertEquals("", EspnMatchMapping.playerDisplayName(null))
     }
 

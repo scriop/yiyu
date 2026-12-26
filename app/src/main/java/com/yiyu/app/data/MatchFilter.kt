@@ -113,6 +113,36 @@ object MatchFilterLogic {
         m.sport == SportKind.BASKETBALL &&
             (m.leagueIntro.contains("NBA", ignoreCase = true) || m.leagueName.contains("NBA", ignoreCase = true))
 
+    fun formatMatchDayLabel(startMs: Long, nowMs: Long): String {
+        if (startMs <= 0L) return ""
+        val tz = java.util.TimeZone.getTimeZone("Asia/Shanghai")
+        val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA).apply { timeZone = tz }
+        val dayOf = { ms: Long -> sdf.format(java.util.Date(ms)) }
+        val startDay = dayOf(startMs)
+        return when (startDay) {
+            dayOf(nowMs) -> "今天"
+            dayOf(nowMs + 86_400_000L) -> "明天"
+            else -> {
+                val fmt = java.text.SimpleDateFormat("M月d日", java.util.Locale.CHINA).apply { timeZone = tz }
+                fmt.format(java.util.Date(startMs))
+            }
+        }
+    }
+
+    fun buildPlayByPlayList(plays: List<HupuLivePlay>, descending: Boolean): List<PlayByPlayListItem> {
+        val ordered = if (descending) plays.asReversed() else plays
+        val out = ArrayList<PlayByPlayListItem>(ordered.size + 8)
+        var lastQuarter = -1
+        for (p in ordered) {
+            if (p.quarter != lastQuarter) {
+                out.add(PlayByPlayListItem(headerQuarter = p.quarter))
+                lastQuarter = p.quarter
+            }
+            out.add(PlayByPlayListItem(play = p))
+        }
+        return out
+    }
+
     fun teamFilterGroupOf(m: MatchItem): String {
         val text = "${m.leagueIntro} ${m.leagueName}"
         return when {

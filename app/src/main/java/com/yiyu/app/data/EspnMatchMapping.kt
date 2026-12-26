@@ -8,12 +8,25 @@ import kotlin.math.roundToInt
 
 object EspnMatchMapping {
 
-    fun toStatus(statusName: String): MatchStatus = when {
-        statusName.startsWith("STATUS_FINAL") || statusName == "STATUS_FULL_TIME" -> MatchStatus.FINISHED
-        statusName.contains("IN_PROGRESS") || statusName == "STATUS_LIVE" -> MatchStatus.LIVE
-        statusName.contains("CANCELLED") || statusName.contains("CANCELED") ||
-            statusName.contains("POSTPONED") || statusName.contains("DELAYED") -> MatchStatus.CANCELED
-        else -> MatchStatus.NOT_STARTED
+    fun toStatus(statusName: String, statusState: String = ""): MatchStatus {
+        val n = statusName.uppercase(Locale.ROOT)
+        val st = statusState.trim().lowercase(Locale.ROOT)
+        if (n.contains("CANCELLED") || n.contains("CANCELED") ||
+            n.contains("POSTPONED") || n.contains("DELAYED")
+        ) return MatchStatus.CANCELED
+        if (st == "post" || n.startsWith("STATUS_FINAL") || n == "STATUS_FULL_TIME") return MatchStatus.FINISHED
+        if (st == "in" || n.contains("IN_PROGRESS") || n == "STATUS_LIVE" || n.contains("HALFTIME") ||
+            n.contains("END_PERIOD") || n.contains("FIRST_HALF") || n.contains("SECOND_HALF") ||
+            n.contains("OVERTIME") || n == "STATUS_OT"
+        ) return MatchStatus.LIVE
+        return MatchStatus.NOT_STARTED
+    }
+
+    fun unifiedStatusLabel(status: MatchStatus, statusDesc: String, liveStageText: String? = null): String = when (status) {
+        MatchStatus.LIVE -> liveStageText?.takeIf { it.isNotBlank() } ?: statusDesc.ifBlank { "直播中" }
+        MatchStatus.FINISHED -> statusDesc.ifBlank { "已结束" }
+        MatchStatus.NOT_STARTED -> statusDesc.ifBlank { "未开始" }
+        MatchStatus.CANCELED -> statusDesc.ifBlank { "已取消" }
     }
 
     fun statusDescOf(status: MatchStatus, detail: String = ""): String = when (status) {
@@ -29,8 +42,113 @@ object EspnMatchMapping {
         "doubtful" -> "大概率缺阵"
         "probable" -> "大概率出战"
         "day-to-day" -> "每日观察"
+        "active", "available" -> "可出战"
+        "suspended" -> "禁赛"
         else -> status
     }
+
+    private val injuryBodyMap = mapOf(
+        "ankle" to "脚踝", "knee" to "膝", "foot" to "足", "toe" to "脚趾", "leg" to "腿",
+        "achilles" to "跟腱", "quadriceps" to "股四头肌", "quad" to "股四头肌", "quads" to "股四头肌",
+        "hamstring" to "腿筋", "calf" to "小腿", "shin" to "胫骨", "hip" to "髋部", "groin" to "腹股沟",
+        "soleus" to "比目鱼肌", "adductor" to "内收肌", "back" to "背部", "lower" to "腰部",
+        "shoulder" to "肩", "wrist" to "手腕", "hand" to "手", "finger" to "手指", "thumb" to "拇指",
+        "elbow" to "肘部", "forearm" to "前臂", "arm" to "手臂", "biceps" to "肱二头肌", "bicep" to "肱二头肌",
+        "triceps" to "肱三头肌", "chest" to "胸部", "pectoral" to "胸肌", "head" to "头部", "neck" to "颈部",
+        "eye" to "眼部", "abdomen" to "腹部", "abdominal" to "腹部", "core" to "腹部", "rib" to "肋骨", "ribs" to "肋骨",
+        "pelvis" to "骨盆", "pelvic" to "骨盆", "tailbone" to "尾骨", "collarbone" to "锁骨", "clavicle" to "锁骨",
+        "acl" to "前交叉韧带", "mcl" to "内侧副韧带", "pcl" to "后交叉韧带", "meniscus" to "半月板", "labrum" to "盂唇",
+        "hip flexor" to "髋屈肌", "flexor" to "屈肌", "lower back" to "腰部",
+    )
+
+    private val injuryDetailMap = mapOf(
+        "sprain" to "扭伤", "strain" to "拉伤", "surgery" to "手术", "soreness" to "酸痛", "sore" to "酸痛",
+        "tightness" to "紧绷", "contusion" to "挫伤", "bruise" to "挫伤", "fracture" to "骨折", "broken" to "骨折",
+        "tear" to "撕裂", "torn" to "撕裂", "rupture" to "断裂", "inflammation" to "炎症", "tendinitis" to "肌腱炎",
+        "tendinopathy" to "肌腱炎", "bursitis" to "滑囊炎", "dislocation" to "脱臼", "dislocated" to "脱臼",
+        "stiffness" to "僵硬", "spasm" to "痉挛", "spasms" to "痉挛", "cramp" to "抽筋", "cramps" to "抽筋", "cramping" to "抽筋",
+        "concussion" to "脑震荡", "illness" to "生病", "rest" to "轮休", "personal" to "个人原因",
+        "injury" to "伤势", "issue" to "不适", "discomfort" to "不适", "swelling" to "肿胀", "effusion" to "积液",
+        "arthritis" to "关节炎", "impingement" to "撞击综合征",
+    )
+
+    private fun lookupPart(raw: String): String {
+        val k = raw.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+        return injuryBodyMap[k] ?: injuryDetailMap[k] ?: ""
+    }
+
+    fun injuryDetailCn(side: String, location: String, detail: String, typeName: String): String {
+        val rawParts = listOf(typeName, detail, location, side).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val rawText = rawParts.joinToString(" ")
+        if (rawText.isEmpty()) return ""
+        if (rawText.any { it.code in 0x4E00..0x9FFF } && rawText.none { it.code < 128 && it.isLetter() }) return rawText
+
+        val sideCn = when (side.trim().lowercase(Locale.ROOT)) {
+            "left" -> "左"
+            "right" -> "右"
+            "both", "bilateral" -> "双"
+            else -> ""
+        }
+        val typeKey = typeName.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+        val locKey = location.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+        val bodyCn = injuryBodyMap[typeKey].orEmpty().ifEmpty { injuryBodyMap[locKey].orEmpty() }
+        val detailCn = injuryDetailMap[detail.trim().lowercase(Locale.ROOT)].orEmpty()
+            .ifEmpty { injuryDetailMap[typeKey].orEmpty() }
+
+        val base = when {
+            typeKey == "concussion" || typeKey == "illness" -> sideCn + detailCn
+            bodyCn.isNotEmpty() && detailCn.isNotEmpty() -> "$sideCn$bodyCn$detailCn"
+            bodyCn.isNotEmpty() -> sideCn + bodyCn + (if (bodyCn.length == 1) "部伤势" else "伤势")
+            detailCn.isNotEmpty() -> "$sideCn$detailCn"
+            else -> ""
+        }
+        if (base.isNotEmpty()) return base
+
+        val fallbackTranslated = injuryDetailTextCn(listOf(side, detail, typeName).filter { it.isNotBlank() }.joinToString(" "))
+        return fallbackTranslated.ifBlank { rawParts.joinToString(" ") }
+    }
+
+    fun injuryDetailTextCn(raw: String): String {
+        val s = raw.trim()
+        if (s.isEmpty()) return ""
+        if (s.any { it.code in 0x4E00..0x9FFF } && s.none { it.code < 128 && it.isLetter() }) return s
+        val low = s.lowercase(Locale.ROOT)
+        injuryBodyMap[low]?.let { return it }
+        injuryDetailMap[low]?.let { return it }
+        val words = s.split(Regex("[\\s/-]+")).filter { it.isNotBlank() }
+        val out = ArrayList<String>()
+        val unknown = ArrayList<String>()
+        var i = 0
+        while (i < words.size) {
+            val w = words[i].lowercase(Locale.ROOT)
+            if (i + 1 < words.size) {
+                val two = "$w ${words[i + 1].lowercase(Locale.ROOT)}"
+                val twoCn = injuryBodyMap[two]
+                if (twoCn != null) {
+                    out.add(twoCn); i += 2; continue
+                }
+            }
+            when (w) {
+                "left" -> out.add("左")
+                "right" -> out.add("右")
+                "both", "bilateral" -> out.add("双")
+                else -> {
+                    val cn = injuryBodyMap[w] ?: injuryDetailMap[w]
+                    if (cn != null) out.add(cn) else unknown.add(words[i])
+                }
+            }
+            i++
+        }
+        if (out.isEmpty()) return s
+        val joined = StringBuilder(out.joinToString(""))
+        if (unknown.isNotEmpty()) joined.append(" ").append(unknown.joinToString(" "))
+        return joined.toString()
+    }
+
+    fun resolveInjuryPlayerName(enName: String, athleteId: String, dictCn: String?, boxCnById: Map<String, String>): String =
+        dictCn?.takeIf { it.isNotBlank() }
+            ?: boxCnById[athleteId]?.takeIf { it.isNotBlank() }
+            ?: enName
 
     private val IMPERIAL_HEIGHT_REGEX = Regex("""(\d+)\s*'\s*(\d+(?:\.\d+)?)\s*["″]?""")
     private val LBS_WEIGHT_REGEX = Regex("""(\d+(?:\.\d+)?)\s*lbs?""", RegexOption.IGNORE_CASE)
@@ -162,22 +280,13 @@ object EspnMatchMapping {
         return nbaVenueCapacity[key]
     }
 
-    // 中文习惯先看姓（最后一截 `·` 之后为姓），英文未翻译名同样把末词姓提前；只在展示层调用，不回写缓存
+    // 保持原始「名·姓 / 名 姓」顺序展示，不做姓氏前置；超长仅末尾截断补省略号
     fun playerDisplayName(raw: String?, maxLen: Int? = null): String {
         val s = raw?.trim().orEmpty()
         if (s.isEmpty()) return ""
-        val base: String = if (s.any { it.code > 127 }) {
-            val idx = s.lastIndexOf('·')
-            if (idx <= 0 || idx >= s.length - 1) s else "${s.substring(idx + 1)}·${s.substring(0, idx)}"
-        } else {
-            val trimmed = s.trim()
-            val lastSpace = trimmed.lastIndexOf(' ')
-            if (lastSpace <= 0 || lastSpace >= trimmed.length - 1) trimmed
-            else "${trimmed.substring(lastSpace + 1)} ${trimmed.substring(0, lastSpace)}"
-        }
-        if (maxLen == null || maxLen <= 0 || base.length <= maxLen) return base
-        if (maxLen == 1) return base.take(1)
-        return base.take(maxLen - 1) + "…"
+        if (maxLen == null || maxLen <= 0 || s.length <= maxLen) return s
+        if (maxLen == 1) return s.take(1)
+        return s.take(maxLen - 1) + "…"
     }
 
     fun seriesEmptyLeadText(summaryText: String?): String {
@@ -203,6 +312,30 @@ object EspnMatchMapping {
     // 命中率对比条：单边按自身 0–100% 刻度占对应半槽比例
     fun seasonPctHalfFill(valuePct: Double?): Float =
         ((valuePct ?: 0.0).coerceIn(0.0, 100.0) / 100.0).toFloat()
+
+    // 非命中率比例条交界中缝：返回左段终点 leftEnd 与右段起点 rightStart（左段 0..leftEnd、右段 rightStart..widthPx）
+    fun splitBarSegments(widthPx: Float, gapPx: Float, leftFrac: Float): Pair<Float, Float> {
+        val w = widthPx.coerceAtLeast(0f)
+        val g = gapPx.coerceIn(0f, w)
+        val f = leftFrac.coerceIn(0f, 1f)
+        if (f <= 0f || w <= 0f) return 0f to 0f
+        if (f >= 1f) return w to w
+        val cx = (w * f).coerceIn(g / 2f, (w - g / 2f).coerceAtLeast(g / 2f))
+        val leftEnd = (cx - g / 2f).coerceIn(0f, w)
+        val rightStart = (cx + g / 2f).coerceIn(leftEnd, w)
+        return leftEnd to rightStart
+    }
+
+    private val TEAM_PCT_STAT_KEYS = setOf("fieldGoalPct", "threePointFieldGoalPct", "freeThrowPct")
+
+    fun isTeamPctStatKey(key: String): Boolean = key in TEAM_PCT_STAT_KEYS
+
+    fun teamPctDetailKey(key: String): String? = when (key) {
+        "fieldGoalPct" -> "fieldGoalsMade-fieldGoalsAttempted"
+        "threePointFieldGoalPct" -> "threePointFieldGoalsMade-threePointFieldGoalsAttempted"
+        "freeThrowPct" -> "freeThrowsMade-freeThrowsAttempted"
+        else -> null
+    }
 
     fun formatInjuryReturnShort(raw: String?): String {
         val s = raw?.trim().orEmpty()
@@ -265,7 +398,7 @@ object EspnMatchMapping {
         ev: EspnEvent,
         standingsMap: Map<String, EspnTeamStanding> = emptyMap(),
     ): MatchItem {
-        val st = toStatus(ev.statusName)
+        val st = toStatus(ev.statusName, ev.statusState)
         val hs = if (st == MatchStatus.NOT_STARTED) null else (ev.homeScore ?: hupu.home.score)
         val as_ = if (st == MatchStatus.NOT_STARTED) null else (ev.awayScore ?: hupu.away.score)
         val winner = if (st == MatchStatus.FINISHED && hs != null && as_ != null) {

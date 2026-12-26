@@ -1,10 +1,11 @@
 package com.yiyu.app.ui.liquidglass
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,17 +33,18 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -217,9 +220,9 @@ fun TopSoftScrim(
                     brush = Brush.verticalGradient(
                         colorStops = if (blurEnabled) {
                             arrayOf(
-                                0f to bg.copy(alpha = 0.80f),
-                                stop to bg.copy(alpha = 0.55f),
-                                midStop to bg.copy(alpha = 0.22f),
+                                0f to bg.copy(alpha = 0.94f),
+                                stop to bg.copy(alpha = 0.88f),
+                                midStop to bg.copy(alpha = 0.55f),
                                 1f to bg.copy(alpha = 0f),
                             )
                         } else {
@@ -299,6 +302,26 @@ fun BottomSoftScrim(
     )
 }
 
+internal fun Modifier.scheme1TrackCapsule(isDark: Boolean): Modifier {
+    val trackBg = if (isDark) Color(0x38767680) else Color(0x24767680)
+    val trackRing = if (isDark) Color(0x29FFFFFF) else Color(0x8CC4D0E2)
+    return this
+        .shadow(2.dp, Capsule(), ambientColor = Color(0x1F232A36), spotColor = Color(0x24232A36))
+        .clip(Capsule())
+        .background(trackBg, Capsule())
+        .border(1.dp, trackRing, Capsule())
+}
+
+internal fun Modifier.scheme1Thumb(shape: Shape, isDark: Boolean, shadowDp: Dp): Modifier {
+    val bg = if (isDark) Color(0xFF3C3C42) else Color(0xFFF9FAFD)
+    val ring = if (isDark) Color(0x24FFFFFF) else Color(0xE6D5DCE6)
+    return this
+        .shadow(shadowDp, shape, ambientColor = Color(0x1A232A36), spotColor = Color(0x1F232A36))
+        .clip(shape)
+        .background(bg, shape)
+        .border(1.dp, ring, shape)
+}
+
 @Composable
 fun GlassChannelBar(
     items: List<String>,
@@ -310,98 +333,86 @@ fun GlassChannelBar(
 ) {
     val colors = LiquidTheme.colors
     val density = LocalDensity.current
-    val lensState = rememberLiquidLensBarState(
-        selectedIndex = selectedIndex,
-        count = items.size,
-        reduceMotion = reduceMotion,
-    )
+    val count = items.size.coerceAtLeast(1)
+    val targetIdx = selectedIndex.coerceIn(0, count - 1)
+    val slotAnim = remember { Animatable(targetIdx.toFloat(), Float.VectorConverter) }
+
+    LaunchedEffect(selectedIndex, items.size, reduceMotion) {
+        if (items.isEmpty()) return@LaunchedEffect
+        if (reduceMotion) {
+            slotAnim.snapTo(targetIdx.toFloat())
+        } else {
+            slotAnim.snapTo(slotAnim.value.coerceIn(0f, (count - 1).toFloat()))
+            slotAnim.animateTo(targetIdx.toFloat(), tween(260, easing = FastOutSlowInEasing))
+        }
+    }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(44.dp)
-            .glassCapsule(backdrop = backdrop),
-        contentAlignment = Alignment.CenterStart,
+            .height(44.dp),
     ) {
-        val wPx = constraints.maxWidth.toFloat()
-        val padPx = with(density) { 4.dp.toPx() }
-        val cellWpx = (wPx - 2f * padPx) / items.size.coerceAtLeast(1)
-        val cellW = with(density) { cellWpx.toDp() }
-
-        Box(
-            Modifier
-                .align(Alignment.TopStart)
-                .offset {
-                    IntOffset(
-                        x = (padPx + lensState.currentVisualPos(null) * cellWpx).roundToInt(),
-                        y = padPx.toInt(),
-                    )
-                }
-                .width(cellW)
-                .height(36.dp)
-                .liquidLensGlass(
-                    backdrop = backdrop,
-                    fillColor = colors.segLensFill,
-                    pressProgress = lensState.pressProgress,
-                    velocity = if (reduceMotion) 0f else lensState.dragVelocity,
-                    expandScaleX = 0.06f,
-                    expandScaleY = 0.16f,
-                ),
-        )
-
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(0.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            items.forEachIndexed { i, label ->
-                val active = i == lensState.localIndex
-                val labelColor by animateColorAsState(
-                    targetValue = if (active) colors.text1 else colors.text2,
-                    animationSpec = tween(150),
-                    label = "channelTint",
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(36.dp)
-                        .semantics {
-                            role = Role.Tab
-                            this.selected = active
-                            onClick { onSelected(i); true }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(
-                        text = label,
-                        style = TextStyle(
-                            color = labelColor,
-                            fontSize = 14.sp,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                            lineHeight = 20.sp,
-                            letterSpacing = 0.sp,
-                            lineHeightStyle = LiquidLineHeightStyle,
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-
         Box(
             Modifier
                 .matchParentSize()
-                .liquidLensDrag(
-                    state = lensState,
-                    itemWidthPx = cellWpx,
-                    padInsetPx = padPx,
-                    count = items.size,
-                    selectedIndex = selectedIndex,
-                    onCommit = onSelected,
-                ),
+                .scheme1TrackCapsule(colors.isDark),
         )
+        if (items.isNotEmpty()) {
+            val trackW = maxWidth - 8.dp
+            val slotW = trackW / count
+
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .offset {
+                        IntOffset(
+                            with(density) { (4.dp + slotW * slotAnim.value).toPx() }.roundToInt(),
+                            0,
+                        )
+                    }
+                    .width(slotW)
+                    .height(36.dp)
+                    .scheme1Thumb(Capsule(), colors.isDark, shadowDp = 3.dp),
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                items.forEachIndexed { i, label ->
+                    val active = i == targetIdx
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .semantics(mergeDescendants = true) {
+                                this.selected = active
+                            }
+                            .clip(Capsule())
+                            .clickable(role = Role.Tab, onClick = { onSelected(i) }),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = label,
+                            style = TextStyle(
+                                color = if (active) colors.accentText else colors.text2,
+                                fontSize = 14.sp,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                lineHeight = 20.sp,
+                                letterSpacing = 0.sp,
+                                lineHeightStyle = LiquidLineHeightStyle,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            softWrap = false,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -416,8 +427,8 @@ fun MainTabHeaderBar(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(start = 20.dp, end = 16.dp, top = 4.dp)
-            .height(52.dp),
+            .padding(horizontal = 16.dp)
+            .height(56.dp),
     ) {
         BasicText(
             text = title,

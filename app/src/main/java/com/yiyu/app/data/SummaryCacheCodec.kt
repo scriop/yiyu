@@ -54,7 +54,12 @@ object SummaryCacheCodec {
         root.put("boxes", boxes)
         val ts = JSONArray()
         for (t in s.teamStats) {
-            ts.put(JSONArray().put(t.key).put(t.label).put(t.homeText).put(t.awayText).put(t.homeVal).put(t.awayVal))
+            ts.put(
+                JSONArray().put(t.key).put(t.label).put(t.homeText).put(t.awayText).put(t.homeVal).put(t.awayVal)
+                    .put(t.homeOreb ?: JSONObject.NULL).put(t.awayOreb ?: JSONObject.NULL)
+                    .put(t.homeDreb ?: JSONObject.NULL).put(t.awayDreb ?: JSONObject.NULL)
+                    .put(t.homeDetail ?: JSONObject.NULL).put(t.awayDetail ?: JSONObject.NULL),
+            )
         }
         root.put("teamStats", ts)
 
@@ -106,6 +111,7 @@ object SummaryCacheCodec {
         root.put("awayLeaders", leadersJson(s.awayLeaders))
         root.put("homeTeamEspnId", s.homeTeamEspnId)
         root.put("awayTeamEspnId", s.awayTeamEspnId)
+        root.put("completed", s.isCompleted)
         return root.toString()
     }
 
@@ -213,6 +219,12 @@ object SummaryCacheCodec {
                         awayText = a.optString(3, ""),
                         homeVal = a.optDouble(4),
                         awayVal = a.optDouble(5),
+                        homeOreb = if (a.length() > 6 && !a.isNull(6)) a.optDouble(6) else null,
+                        awayOreb = if (a.length() > 7 && !a.isNull(7)) a.optDouble(7) else null,
+                        homeDreb = if (a.length() > 8 && !a.isNull(8)) a.optDouble(8) else null,
+                        awayDreb = if (a.length() > 9 && !a.isNull(9)) a.optDouble(9) else null,
+                        homeDetail = if (a.length() > 10 && !a.isNull(10)) a.optString(10, "").ifBlank { null } else null,
+                        awayDetail = if (a.length() > 11 && !a.isNull(11)) a.optString(11, "").ifBlank { null } else null,
                     )
                 )
             }
@@ -277,7 +289,7 @@ object SummaryCacheCodec {
 
         if (
             pts.isEmpty() && modelPred == null && plays.isEmpty() && boxes.isEmpty() &&
-            injuries.isEmpty() && seasonSeriesSummary.isBlank() && seasonSeriesItems.isEmpty() &&
+            teamStats.isEmpty() && injuries.isEmpty() && seasonSeriesSummary.isBlank() && seasonSeriesItems.isEmpty() &&
             gameInfo == null && homeLeaders == null && awayLeaders == null
         ) {
             return null
@@ -303,6 +315,7 @@ object SummaryCacheCodec {
             awayLeaders = awayLeaders,
             homeTeamEspnId = root.optString("homeTeamEspnId", ""),
             awayTeamEspnId = root.optString("awayTeamEspnId", ""),
+            isCompleted = root.optBoolean("completed", false),
         )
     }.getOrNull()
 

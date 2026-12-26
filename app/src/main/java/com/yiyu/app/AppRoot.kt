@@ -12,7 +12,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,8 +20,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -34,19 +33,36 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
+import androidx.compose.foundation.layout.widthIn
+import com.yiyu.app.remind.MatchReminderManager
+import com.yiyu.app.ui.components.LiquidDialogButton
+import com.yiyu.app.ui.components.LiquidDialogOverlayColor
+import com.yiyu.app.ui.components.LiquidDialogPanel
+import com.yiyu.app.ui.components.LiquidToastBus
+import com.yiyu.app.ui.components.LiquidToastHost
+import com.yiyu.app.ui.navigation.FollowHubRoute
+import com.yiyu.app.ui.navigation.HomeChannelsRoute
+import com.yiyu.app.ui.navigation.MatchRemindersRoute
+import com.yiyu.app.ui.navigation.RecentHistoryRoute
+import com.yiyu.app.ui.navigation.UsageOptionRoute
+import com.yiyu.app.ui.navigation.UsagePrefsRoute
+import com.yiyu.app.ui.screens.FollowHubScreen
+import com.yiyu.app.ui.screens.HomeChannelPrefsScreen
+import com.yiyu.app.ui.screens.MatchRemindersScreen
+import com.yiyu.app.ui.screens.RecentHistoryScreen
+import com.yiyu.app.ui.screens.UsageOptionScreen
+import com.yiyu.app.ui.screens.UsagePrefsScreen
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,11 +73,6 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
-import com.kyant.shapes.RoundedRectangle
 import com.yiyu.app.data.AppRepository
 import com.yiyu.app.ui.MainShell
 import com.yiyu.app.ui.components.UpdateController
@@ -106,7 +117,7 @@ import com.yiyu.app.ui.state.ThreadDetailViewModel
 import com.yiyu.app.ui.state.TeamFilterViewModel
 
 @Composable
-fun AppRoot(repo: AppRepository) {
+fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? = null) {
     val settings by repo.settingsStore.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
@@ -128,15 +139,28 @@ fun AppRoot(repo: AppRepository) {
         }
         var autoUpdateTriggered by remember { mutableStateOf(false) }
 
+        var reminderRestored by remember { mutableStateOf(false) }
         LaunchedEffect(settings.disclaimerAccepted) {
-            if (settings.disclaimerAccepted && settings.autoCheckUpdate && !autoUpdateTriggered) {
-                autoUpdateTriggered = true
-                updateController.autoCheckColdStart()
+            if (settings.disclaimerAccepted) {
+                if (settings.autoCheckUpdate && !autoUpdateTriggered) {
+                    autoUpdateTriggered = true
+                    updateController.autoCheckColdStart()
+                }
+                if (!reminderRestored) {
+                    reminderRestored = true
+                    MatchReminderManager.rescheduleAllOnAppStart(context.applicationContext, repo.settingsStore)
+                }
+            }
+        }
+        LaunchedEffect(externalMatchRoute?.value, settings.disclaimerAccepted) {
+            val r = externalMatchRoute?.value
+            if (settings.disclaimerAccepted && r != null && backStack.lastOrNull() != r) {
+                backStack.add(r)
             }
         }
         LaunchedEffect(updateController.notice) {
             val msg = updateController.notice ?: return@LaunchedEffect
-            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+            LiquidToastBus.show(msg)
             updateController.consumeNotice()
         }
 
@@ -223,6 +247,10 @@ fun AppRoot(repo: AppRepository) {
                                         onOpenMatchFilter = { backStack.add(TeamFilterRoute) },
                                         onOpenPlayer = { pid -> backStack.add(PlayerDetailRoute(pid)) },
                                         onOpenTeam = { r -> backStack.add(TeamDetailRoute(r.espnTeamId, r.nameCn, r.logoUrl)) },
+                                        onOpenUsagePrefs = { backStack.add(UsagePrefsRoute) },
+                                        onOpenTeamRoute = { r -> backStack.add(r) },
+                                        onOpenFollowHub = { backStack.add(FollowHubRoute) },
+                                        onOpenRecentHistory = { backStack.add(RecentHistoryRoute) },
                                     )
                                 }
 
@@ -235,6 +263,7 @@ fun AppRoot(repo: AppRepository) {
                                         vm = vm,
                                         initialBoardName = key.boardName,
                                         onBack = pop,
+                                        onOpenBoard = { url, name -> backStack.add(BoardFeedRoute(url, name)) },
                                     )
                                 }
 
@@ -259,6 +288,7 @@ fun AppRoot(repo: AppRepository) {
                                         onOpenTeam = { box -> backStack.add(TeamDetailRoute(box.teamEspnId, box.teamName, box.teamLogoUrl)) },
                                         onOpenTeamDetail = { r -> backStack.add(r) },
                                         motionReduced = reduceMotion,
+                                        settingsStore = repo.settingsStore,
                                     )
                                 }
 
@@ -273,6 +303,7 @@ fun AppRoot(repo: AppRepository) {
                                         motionReduced = reduceMotion,
                                         onOpenTeam = { r -> backStack.add(r) },
                                         onOpenMatch = { r -> backStack.add(r) },
+                                        settingsStore = repo.settingsStore,
                                     )
                                 }
 
@@ -287,6 +318,7 @@ fun AppRoot(repo: AppRepository) {
                                         onOpenPlayer = { pid -> backStack.add(PlayerDetailRoute(pid)) },
                                         onOpenMatch = { r -> backStack.add(r) },
                                         motionReduced = reduceMotion,
+                                        settingsStore = repo.settingsStore,
                                     )
                                 }
 
@@ -312,6 +344,61 @@ fun AppRoot(repo: AppRepository) {
                                         vm = vm,
                                         onOpenThread = { tid -> backStack.add(ThreadRoute(tid)) },
                                         onBack = pop,
+                                    )
+                                }
+
+                                entry<UsagePrefsRoute> {
+                                    UsagePrefsScreen(
+                                        settingsStore = repo.settingsStore,
+                                        onBack = pop,
+                                        onOpenStartupPicker = { backStack.add(UsageOptionRoute("startupTab")) },
+                                        onOpenSportPicker = { backStack.add(UsageOptionRoute("matchSport")) },
+                                        onOpenReminders = { backStack.add(MatchRemindersRoute) },
+                                        onOpenFollowHub = { backStack.add(FollowHubRoute) },
+                                        motionReduced = reduceMotion,
+                                        onOpenHomeChannels = { backStack.add(HomeChannelsRoute) },
+                                    )
+                                }
+
+                                entry<UsageOptionRoute> { key ->
+                                    UsageOptionScreen(
+                                        kind = key.kind,
+                                        settingsStore = repo.settingsStore,
+                                        onBack = pop,
+                                    )
+                                }
+
+                                entry<HomeChannelsRoute> {
+                                    HomeChannelPrefsScreen(
+                                        settingsStore = repo.settingsStore,
+                                        onBack = pop,
+                                    )
+                                }
+
+                                entry<MatchRemindersRoute> {
+                                    MatchRemindersScreen(
+                                        settingsStore = repo.settingsStore,
+                                        onBack = pop,
+                                        onOpenMatch = { r -> backStack.add(r) },
+                                    )
+                                }
+
+                                entry<FollowHubRoute> {
+                                    FollowHubScreen(
+                                        settingsStore = repo.settingsStore,
+                                        onBack = pop,
+                                        onOpenTeam = { r -> backStack.add(r) },
+                                        onOpenPlayer = { pid -> backStack.add(PlayerDetailRoute(pid)) },
+                                    )
+                                }
+
+                                entry<RecentHistoryRoute> {
+                                    RecentHistoryScreen(
+                                        settingsStore = repo.settingsStore,
+                                        onBack = pop,
+                                        onOpenTeam = { r -> backStack.add(r) },
+                                        onOpenPlayer = { pid -> backStack.add(PlayerDetailRoute(pid)) },
+                                        onOpenThread = { r -> backStack.add(r) },
                                     )
                                 }
 
@@ -345,6 +432,7 @@ fun AppRoot(repo: AppRepository) {
                                 }
                             },
                         )
+                        LiquidToastHost(modifier = Modifier.fillMaxSize())
                     }
                 }
 
@@ -383,71 +471,53 @@ private fun AuroraLayer(
 @Composable
 private fun DisclaimerOverlay(onAccept: () -> Unit, onExit: () -> Unit) {
     val colors = LiquidTheme.colors
-    val dialogShape = remember { RoundedRectangle(28.dp) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.30f)),
+                .background(LiquidDialogOverlayColor(colors.isDark)),
         )
-        Column(
+        Box(
             modifier = Modifier
                 .align(Alignment.Center)
-                .safeDrawingPadding()
-                .fillMaxWidth()
-                .padding(horizontal = 26.dp)
-                .drawBackdrop(
-                    backdrop = LocalContentBackdrop.current!!,
-                    shape = { dialogShape },
-                    effects = {
-                        vibrancy()
-                        blur(22.dp.toPx())
-                        lens(10.dp.toPx(), 20.dp.toPx(), chromaticAberration = false)
-                    },
-                    onDrawSurface = {
-                        drawRect(
-                            color = if (colors.isDark) Color(28, 32, 46).copy(alpha = 0.90f) else Color(250, 251, 255).copy(alpha = 0.92f),
-                        )
-                    },
-                )
-                .padding(22.dp),
+                .offset(y = 27.dp)
+                .padding(horizontal = 24.dp)
+                .widthIn(max = 300.dp)
+                .fillMaxWidth(),
         ) {
-            BasicText(
-                LegalCopy.FIRST_LAUNCH_TITLE,
-                style = TextStyle(color = colors.text1, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-            )
-            Spacer(Modifier.height(14.dp))
-            BasicText(
-                LegalCopy.FIRST_LAUNCH_BODY,
-                style = TextStyle(color = colors.text1, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-            )
-            Spacer(Modifier.height(20.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(46.dp)
-                        .clip(RoundedCornerShape(percent = 50))
-                        .background(colors.innerFillStrong)
-                        .clickable(role = Role.Button, onClick = onExit),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText("退出", style = TextStyle(color = colors.text1, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1.5f)
-                        .height(46.dp)
-                        .clip(RoundedCornerShape(percent = 50))
-                        .background(colors.accent)
-                        .clickable(role = Role.Button, onClick = onAccept),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText("同意并继续", style = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
+            LiquidDialogPanel(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Column(modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
+                        BasicText(
+                            LegalCopy.FIRST_LAUNCH_TITLE,
+                            style = TextStyle(color = colors.text1, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        BasicText(
+                            LegalCopy.FIRST_LAUNCH_BODY,
+                            style = TextStyle(color = colors.text2, fontSize = 15.sp, fontWeight = FontWeight.Normal, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        )
+                    }
+                    Spacer(Modifier.height(24.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        LiquidDialogButton(
+                            text = "退出",
+                            primary = false,
+                            modifier = Modifier.weight(1f),
+                            onClick = onExit,
+                        )
+                        LiquidDialogButton(
+                            text = "同意并继续",
+                            primary = true,
+                            modifier = Modifier.weight(1f),
+                            onClick = onAccept,
+                        )
+                    }
                 }
             }
         }

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>一域 ONEFIELD · 外观与液态玻璃 v2（iOS 27 官方外观样式）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+  body { font-family: "MiSans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; background: #EEF1F7; color: #171A20; }
+  body.shot { width: 390px; height: 844px; overflow: hidden; background: #F7F9FC; }
+  .wrap { padding: 28px 32px; }
+  .b-title { font-size: 23px; line-height: 32px; font-weight: 700; color: #14171C; }
+  .b-sub { font-size: 13px; line-height: 20px; color: #5D6472; margin: 4px 0 20px; }
+  .tri { display: flex; gap: 28px; align-items: flex-start; }
+  .cap-col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .cap-t { font-size: 15px; line-height: 22px; font-weight: 700; color: #222732; }
+  .cap-t span { display: block; text-align: center; font-weight: 400; font-size: 12px; color: #68707E; margin-top: 2px; }
+  .shell { width: 390px; height: 844px; border-radius: 42px; overflow: hidden; position: relative; box-shadow: 0 18px 42px rgba(20,28,48,0.15), 0 0 0 1px rgba(20,28,48,0.1), inset 0 0 0 4px #14171C; }
+  body.shot .shell { border-radius: 0; box-shadow: none; }
+
+  .phone { --bg: #F7F9FC; --card: #FFFFFF; --t1: #171A20; --t2: #5A616D; --t3: #8A919E; --inner: rgba(112,122,145,0.08);
+    --ring: #DDE5F0; --sep: rgba(0,0,0,0.10); --glass-bg: rgba(255,255,255,0.82);
+    position: absolute; inset: 0; background: var(--bg); color: var(--t1); }
+  .phone.dark { --bg: #111418; --card: #1A1D22; --t1: #F2F4F8; --t2: #A4ABB8; --t3: #737B89; --inner: rgba(255,255,255,0.07);
+    --ring: rgba(255,255,255,0.12); --sep: rgba(255,255,255,0.12); --glass-bg: rgba(36,39,45,0.82); }
+  .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 32px; z-index: 22; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; font-size: 14px; line-height: 20px; font-weight: 600; }
+  .topbar { position: absolute; top: 32px; left: 0; right: 0; height: 56px; z-index: 22; display: flex; align-items: center; padding: 0 16px; }
+  .back-btn { width: 44px; height: 44px; border-radius: 50%; background: var(--glass-bg); border: 0.5px solid var(--ring); display: flex; align-items: center; justify-content: center; flex: none; }
+  .page-title { position: absolute; left: 0; right: 0; text-align: center; font-size: 17px; line-height: 22px; font-weight: 600; pointer-events: none; }
+  .top-scrim { position: absolute; top: 0; left: 0; right: 0; height: 108px; z-index: 20; pointer-events: none; background: linear-gradient(to bottom, rgba(247,249,252,0.96) 0%, rgba(247,249,252,0.86) 62%, rgba(247,249,252,0) 100%); }
+  .phone.dark .top-scrim { background: linear-gradient(to bottom, rgba(17,20,24,0.96) 0%, rgba(17,20,24,0.86) 62%, rgba(17,20,24,0) 100%); }
+
+  .scroll { position: absolute; top: 0; left: 0; right: 0; bottom: 0; padding: 108px 16px 36px; overflow: hidden; z-index: 5; }
+  .card { background: var(--card); border-radius: 26px; border: 0.5px solid var(--ring); box-shadow: 0 2px 8px rgba(115,132,163,0.04); overflow: hidden; }
+  .group { margin-top: 18px; }
+  .group.first { margin-top: 0; }
+  .row { display: flex; align-items: center; }
+  .t1 { color: var(--t1); } .t2 { color: var(--t2); } .t3 { color: var(--t3); }
+  .semi { font-weight: 600; }
+  .ell { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .cap { min-height: 26px; display: flex; align-items: center; padding: 0 4px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2); }
+  .foot { font-size: 12px; line-height: 16px; color: var(--t3); padding: 8px 4px 2px; }
+  .nav-row { height: 52px; padding: 0 16px; display: flex; align-items: center; position: relative; }
+  .sep { position: absolute; bottom: 0; left: 16px; right: 0; height: 0.5px; background: var(--sep); }
+
+  .sw { width: 50px; height: 30px; border-radius: 999px; padding: 2px; display: flex; align-items: center; flex: none; }
+  .sw-knob { width: 26px; height: 26px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 2px 5px rgba(0,0,0,0.16); flex: none; }
+
+  .thumb { width: 88px; height: 112px; border-radius: 14px; position: relative; overflow: hidden; border: 1px solid rgba(0,0,0,0.08); }
+  .phone.dark .thumb { border-color: rgba(255,255,255,0.12); }
+  .dot { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; position: relative; }
+  .dot-wrap { width: 48px; height: 52px; display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const P = {
+  back: '<path d="M14.5 5l-7 7 7 7"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+};
+function svg(k, s = 17, c = 'currentColor', sw = 2.0) {
+  return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="flex:none">${P[k]}</svg>`;
+}
+const ACC = '#F04444';
+
+function chrome(title, dark) {
+  return `<div class="top-scrim"></div>
+    <div class="statusbar"><span>17:43</span><span style="display:flex;gap:5px"><svg width="17" height="11" viewBox="0 0 18 12"><rect x="0" y="7" width="3" height="5" rx="1" fill="currentColor"/><rect x="5" y="5" width="3" height="7" rx="1" fill="currentColor"/><rect x="10" y="2" width="3" height="10" rx="1" fill="currentColor"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x="1" y="1" width="20" height="10" rx="3" fill="currentColor"/></svg></span></div>
+    <div class="topbar"><div class="back-btn">${svg('back', 19, 'var(--t1)', 2.0)}</div><div class="page-title t1">${title}</div></div>
+    <div style="position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:120px;height:4px;border-radius:99px;background:${dark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.25)'};z-index:30"></div>`;
+}
+function sw(on) {
+  return `<div class="sw" style="background:${on ? ACC : 'rgba(120,120,120,0.22)'};justify-content:${on ? 'flex-end' : 'flex-start'}"><div class="sw-knob"></div></div>`;
+}
+
+function miniThumb(isDark) {
+  const bg = isDark ? '#0F1217' : '#EDF0F6';
+  const c = isDark ? '#22262E' : '#FFFFFF';
+  const line = isDark ? '#3B414E' : '#D7DCE6';
+  return `<div class="thumb" style="background:${bg};padding:10px 8px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <div style="width:22px;height:5px;border-radius:3px;background:${line}"></div>
+      <div style="width:10px;height:10px;border-radius:50%;background:${ACC};opacity:0.85"></div>
+    </div>
+    <div style="background:${c};border-radius:7px;height:24px;margin-bottom:6px;padding:5px 6px;box-shadow:0 1px 2px rgba(0,0,0,0.04)">
+      <div style="width:34px;height:4px;border-radius:2px;background:${line};margin-bottom:4px"></div>
+      <div style="width:50px;height:3px;border-radius:2px;background:${line};opacity:0.65"></div>
+    </div>
+    <div style="background:${c};border-radius:7px;height:24px;margin-bottom:6px;padding:5px 6px;box-shadow:0 1px 2px rgba(0,0,0,0.04)">
+      <div style="width:26px;height:4px;border-radius:2px;background:${ACC};opacity:0.7;margin-bottom:4px"></div>
+      <div style="width:54px;height:3px;border-radius:2px;background:${line};opacity:0.65"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;padding:0 4px;margin-top:7px">
+      <div style="width:10px;height:4px;border-radius:2px;background:${ACC}"></div>
+      <div style="width:8px;height:4px;border-radius:2px;background:${line}"></div>
+      <div style="width:8px;height:4px;border-radius:2px;background:${line}"></div>
+      <div style="width:8px;height:4px;border-radius:2px;background:${line}"></div>
+    </div>
+  </div>`;
+}
+
+function previewOption(isDarkThumb, label, selected, systemOn) {
+  const circle = selected
+    ? `<div style="width:20px;height:20px;border-radius:50%;background:${ACC};display:flex;align-items:center;justify-content:center">${svg('check', 13, '#FFF', 2.6)}</div>`
+    : `<div style="width:20px;height:20px;border-radius:50%;border:1.5px solid rgba(120,120,128,0.45);box-sizing:border-box"></div>`;
+  return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;opacity:${systemOn ? 0.55 : 1}">
+    <div style="border-radius:15px;padding:2px;${selected ? `box-shadow:0 0 0 2px ${ACC}` : ''}">${miniThumb(isDarkThumb)}</div>
+    <div class="t1" style="font-size:14px;line-height:20px;font-weight:${selected ? 600 : 400}">${label}</div>
+    <div style="height:24px;display:flex;align-items:center">${circle}</div>
+  </div>`;
+}
+
+function appearancePage(mode, isDarkPage) {
+  const systemOn = mode === 'system';
+  return `<div class="scroll">
+    <div class="group first">
+      <div class="cap"><span>外观模式</span></div>
+      <div class="card">
+        <div style="display:flex;gap:16px;padding:16px 16px 12px">
+          ${previewOption(false, '浅色玻璃', mode === 'light', systemOn)}
+          ${previewOption(true, '深色玻璃', mode === 'dark', systemOn)}
+        </div>
+        <div style="margin:0 16px;height:0.5px;background:var(--sep)"></div><div class="nav-row">
+          <div class="t1 ell" style="flex:1;font-size:17px;line-height:22px">跟随系统</div>
+          ${sw(systemOn)}
+        </div>
+      </div>
+      <div class="foot">开启「跟随系统」时随系统深浅色自动切换；关闭后可固定选择上方浅色或深色外观。</div>
+    </div>
+
+    <div class="group">
+      <div class="cap"><span>主题强调色</span></div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between;padding:0 14px;height:56px">
+          ${[['#F04444', 0], ['#0A84FF', 1], ['#7D4DFF', 2], ['#00A67D', 3], ['#E68A00', 4]].map(([c, i]) => `
+            <div class="dot-wrap">
+              <div class="dot" style="background:${c};${i === 0 ? `box-shadow:0 0 0 2px var(--card), 0 0 0 4px ${c}` : ''}">
+                ${i === 0 ? svg('check', 16, '#FFF', 2.6) : ''}
+              </div>
+            </div>`).join('')}
+        </div>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="cap"><span>液态玻璃与动效</span></div>
+      <div class="card">
+        <div style="padding:12px 16px 14px">
+          <div class="row" style="justify-content:space-between">
+            <span class="t1" style="font-size:17px;line-height:22px">玻璃通透度</span>
+            <span class="t2" style="font-size:17px;line-height:22px">默认</span>
+          </div>
+          <div style="height:40px;display:flex;align-items:center;margin-top:2px">
+            <div style="height:6px;border-radius:99px;background:rgba(112,122,145,0.2);width:100%;position:relative">
+              <div style="position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:rgba(240,68,68,0.75);width:50%"></div>
+              <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:40px;height:24px;border-radius:99px;background:rgba(255,255,255,0.95);box-shadow:0 3px 8px rgba(20,30,50,0.16), inset 0 0 0 0.5px rgba(0,0,0,0.05)"></div>
+            </div>
+          </div>
+        </div>
+        <div style="margin:0 16px;height:0.5px;background:var(--sep)"></div>
+        <div class="nav-row">
+          <div class="t1 ell" style="flex:1;font-size:17px;line-height:22px">减少动态效果</div>
+          ${sw(false)}
+        </div>
+      </div>
+      <div class="foot">通透度越高越柔润；减少动态效果会关闭页面切换滑动与弹性形变。</div>
+    </div>
+  </div>` + chrome('外观与液态玻璃', isDarkPage);
+}
+
+function makePhone(html, dark) {
+  const p = document.createElement('div'); p.className = 'phone' + (dark ? ' dark' : ''); p.innerHTML = html; return p;
+}
+
+const qs = new URLSearchParams(location.search);
+if (qs.get('shot') === '1') {
+  document.body.classList.add('shot');
+  const m = qs.get('m') || 'light';
+  const sh = document.createElement('div'); sh.className = 'shell';
+  sh.appendChild(makePhone(appearancePage(m, m === 'dark'), m === 'dark'));
+  document.getElementById('app').appendChild(sh);
+} else {
+  const w = document.createElement('div'); w.className = 'wrap';
+  w.innerHTML = `<div class="b-title">外观与液态玻璃 v2 · 按 iOS 27 官方「外观」+ 你的三点要求</div>
+    <div class="b-sub">外观改为官方双预览卡 + 底部「跟随系统」开关（对应 iOS Automatic）· 主题强调色 5 色一行平铺无名字 · 开关滑钮改为正圆（50×30 轨道 + 26×26 滑钮，按压等比不变椭圆）</div>
+    <div class="tri" id="tri"></div>`;
+  document.getElementById('app').appendChild(w);
+  const tri = document.getElementById('tri');
+  [
+    { t: '① 跟随系统开启（默认出厂态）', s: '底部开关为开，上方两张预览图略淡化、均不打勾', mode: 'system' },
+    { t: '② 手动选择「浅色玻璃」', s: '左图红圈白勾高亮、底部开关自动变关', mode: 'light' },
+    { t: '③ 手动选择「深色玻璃」（深色页）', s: '右图红圈白勾高亮，深色页面下预览与色点对比', mode: 'dark' },
+  ].forEach(c => {
+    const col = document.createElement('div'); col.className = 'cap-col';
+    col.innerHTML = `<div class="cap-t">${c.t}<span>${c.s}</span></div>`;
+    const sh = document.createElement('div'); sh.className = 'shell';
+    sh.appendChild(makePhone(appearancePage(c.mode, c.mode === 'dark'), c.mode === 'dark'));
+    col.appendChild(sh); tri.appendChild(col);
+  });
+}
+</script>
+</body>
+</html>

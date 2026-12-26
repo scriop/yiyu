@@ -3,52 +3,86 @@ package com.yiyu.app.ui
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.yiyu.app.data.AppRepository
 import com.yiyu.app.data.LeagueStandingRow
+import com.yiyu.app.data.MatchItem
+import com.yiyu.app.data.MatchStatus
 import com.yiyu.app.data.SettingsStore
+import com.yiyu.app.data.decodeRecentEntries
+import com.yiyu.app.data.resolveStartupPageIndex
+import com.yiyu.app.data.selectFavStripMatchesByNames
+import com.yiyu.app.ui.components.MatchTeamBadge
+import com.yiyu.app.ui.components.liquidButtonPress
 import com.yiyu.app.ui.components.AppIcons
+import com.yiyu.app.ui.components.formatClockHm
+import com.yiyu.app.ui.components.pressScaleFeedback
+import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
+import com.yiyu.app.ui.liquidglass.glassCard
+import com.yiyu.app.ui.navigation.TeamDetailRoute
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.yiyu.app.ui.liquidglass.BottomSoftScrim
 import com.yiyu.app.ui.liquidglass.BottomTabSpec
 import com.yiyu.app.ui.liquidglass.GlassBottomBar
 import com.yiyu.app.ui.liquidglass.LiquidTheme
-import com.yiyu.app.ui.liquidglass.MainTabHeaderBar
-import com.yiyu.app.ui.liquidglass.TopBarIconButton
 import com.yiyu.app.ui.liquidglass.UnifiedTopChrome
 import com.yiyu.app.ui.liquidglass.currentVisualPos
 import com.yiyu.app.ui.liquidglass.liquidBottomBarBottomPadding
 import com.yiyu.app.ui.liquidglass.rememberLiquidLensBarState
 import com.yiyu.app.ui.liquidglass.shouldAnimatePagerAdjacent
 import com.yiyu.app.ui.navigation.MatchDetailRoute
+import com.yiyu.app.ui.screens.DataTopChrome
 import com.yiyu.app.ui.screens.HomeContent
 import com.yiyu.app.ui.screens.HomeTopChrome
 import com.yiyu.app.ui.screens.LeagueDataContent
@@ -80,10 +114,29 @@ fun MainShell(
     onOpenMatchFilter: () -> Unit,
     onOpenPlayer: (String) -> Unit = {},
     onOpenTeam: (LeagueStandingRow) -> Unit = {},
+    onOpenUsagePrefs: () -> Unit = {},
+    onOpenTeamRoute: (TeamDetailRoute) -> Unit = {},
+    onOpenFollowHub: () -> Unit = {},
+    onOpenRecentHistory: () -> Unit = {},
 ) {
     val settings by settingsStore.settings.collectAsStateWithLifecycle()
     val colors = LiquidTheme.colors
-    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 5 })
+    val pagerState = rememberPagerState(
+        initialPage = remember {
+            resolveStartupPageIndex(settingsStore.settings.value.startupTab, settingsStore.settings.value.lastMainTab)
+        },
+        pageCount = { 5 },
+    )
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage to pagerState.isScrollInProgress }
+            .distinctUntilChanged()
+            .collect { (page, scrolling) ->
+                if (!scrolling && page in 0..4) {
+                    val key = listOf("home", "match", "data", "zone", "me")[page]
+                    if (settingsStore.settings.value.lastMainTab != key) settingsStore.setLastMainTab(key)
+                }
+            }
+    }
     val scope = rememberCoroutineScope()
     val chromeBackdrop = rememberLayerBackdrop()
     val homeListStates = remember { mutableStateMapOf<String, LazyListState>() }
@@ -170,18 +223,36 @@ fun MainShell(
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
                 when (page) {
-                    0 -> HomeContent(
-                        vm = homeVm,
-                        listStates = homeListStates,
-                        onOpenThread = onOpenThread,
-                        motionReduced = settings.motionReduced,
-                    )
+                    0 -> {
+                        val followedTeamNames = remember(settings.followedTeamsJson) {
+                            decodeRecentEntries(settings.followedTeamsJson).map { it.name }.toSet()
+                        }
+                        val stripMatches = if (settings.homeFavSchedule && followedTeamNames.isNotEmpty()) {
+                            selectFavStripMatchesByNames(matchUi.allMatches, followedTeamNames, System.currentTimeMillis(), 6)
+                        } else emptyList()
+                        HomeContent(
+                            vm = homeVm,
+                            listStates = homeListStates,
+                            onOpenThread = onOpenThread,
+                            motionReduced = settings.motionReduced,
+                            favHeader = if (settings.homeFavSchedule && stripMatches.isNotEmpty()) {
+                                {
+                                    FavScheduleStrip(
+                                        matches = stripMatches,
+                                        espnMap = matchUi.espnMap,
+                                        motionReduced = settings.motionReduced,
+                                        onOpenMatch = onOpenMatch,
+                                        onManageFilter = onOpenFollowHub,
+                                    )
+                                }
+                            } else null,
+                        )
+                    }
                     1 -> MatchContent(
                         vm = matchVm,
                         onOpenMatch = onOpenMatch,
                         listState = matchListState,
                         onOpenData = { handleTabClick(2) },
-                        festivalEnabled = settings.festivalCards,
                         motionReduced = settings.motionReduced,
                         onOpenFilter = onOpenMatchFilter,
                     )
@@ -197,7 +268,7 @@ fun MainShell(
                                 contentPadding = PaddingValues(
                                     start = 16.dp,
                                     end = 16.dp,
-                                    top = statusTop + 76.dp,
+                                    top = statusTop + 120.dp,
                                     bottom = navBottom + 96.dp,
                                 ),
                             )
@@ -212,6 +283,13 @@ fun MainShell(
                         onOpenAppearance = onOpenAppearance,
                         onOpenAbout = onOpenAbout,
                         listState = meListState,
+                        onOpenUsagePrefs = onOpenUsagePrefs,
+                        onOpenTeamRoute = onOpenTeamRoute,
+                        onOpenPlayerId = onOpenPlayer,
+                        settingsStore = settingsStore,
+                        onOpenMatchFilter = onOpenMatchFilter,
+                        onOpenFollowHub = onOpenFollowHub,
+                        onOpenRecentHistory = onOpenRecentHistory,
                     )
                 }
             }
@@ -239,6 +317,7 @@ fun MainShell(
                         onOpenSearch = onOpenSearch,
                         chromeBackdrop = topBarBackdrop,
                         reduceMotion = settings.motionReduced,
+                        channelLabels = homeUi.visibleChannels.ifEmpty { AppRepository.HOME_CHANNELS }.map { it.label },
                     )
                 }
                 1 -> UnifiedTopChrome(
@@ -258,20 +337,14 @@ fun MainShell(
                 }
                 2 -> UnifiedTopChrome(
                     backdrop = chromeBackdrop,
-                    solidBelowStatusBar = 56.dp,
-                    fadeBelowStatusBar = 76.dp,
+                    solidBelowStatusBar = 104.dp,
+                    fadeBelowStatusBar = 120.dp,
                 ) { topBarBackdrop ->
-                    MainTabHeaderBar(
-                        title = "数据",
-                        modifier = Modifier.padding(bottom = 10.dp),
-                        action = {
-                            TopBarIconButton(
-                                iconPath = AppIcons.Refresh,
-                                contentDescription = "刷新数据",
-                                onClick = { dataVm.refresh() },
-                                backdrop = topBarBackdrop,
-                            )
-                        },
+                    DataTopChrome(
+                        selectedLeague = dataVm.selectedLeague,
+                        onSelectLeague = { dataVm.selectLeague(it) },
+                        onRefresh = { dataVm.refresh() },
+                        chromeBackdrop = topBarBackdrop,
                     )
                 }
                 3 -> UnifiedTopChrome(
@@ -306,6 +379,129 @@ fun MainShell(
                 position = pagerPosition,
                 lensState = bottomLensState,
             )
+        }
+    }
+}
+
+@Composable
+private fun FavScheduleStrip(
+    matches: List<MatchItem>,
+    espnMap: Map<String, com.yiyu.app.data.MatchEspnOverlay>,
+    motionReduced: Boolean,
+    onOpenMatch: (MatchDetailRoute) -> Unit,
+    onManageFilter: () -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(36.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                text = "关注球队赛程",
+                style = TextStyle(color = colors.text2, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                maxLines = 1,
+            )
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 44.dp)
+                    .widthIn(min = 44.dp)
+                    .liquidButtonPress(onClick = onManageFilter)
+                    .padding(start = 10.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                BasicText(
+                    text = "编辑关注",
+                    style = TextStyle(color = colors.accentText, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            matches.forEach { m ->
+                Column(
+                    modifier = Modifier
+                        .width(174.dp)
+                        .glassCard(20.dp)
+                        .pressScaleFeedback(targetScale = 0.96f, enabled = !motionReduced)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = { onOpenMatch(MatchDetailRoute.from(m, espnMap[m.matchId])) },
+                        )
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            MatchTeamBadge(logoUrl = m.home.logoUrl, teamName = m.home.name, size = 20.dp)
+                            Spacer(Modifier.width(4.dp))
+                            BasicText(
+                                text = m.home.name,
+                                style = TextStyle(color = colors.text1, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                            BasicText(
+                                text = m.away.name,
+                                style = TextStyle(color = colors.text1, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            MatchTeamBadge(logoUrl = m.away.logoUrl, teamName = m.away.name, size = 20.dp)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val nowMs = System.currentTimeMillis()
+                        val dayLabel = com.yiyu.app.data.MatchFilterLogic.formatMatchDayLabel(m.startTimeMs, nowMs)
+                        val hm = formatClockHm(m.startTimeMs)
+                        val started = (m.status == MatchStatus.LIVE || m.status == MatchStatus.FINISHED) &&
+                            m.home.score != null && m.away.score != null
+                        val scoreOrTime = if (started) "${m.home.score}:${m.away.score}" else hm
+                        Column {
+                            BasicText(
+                                text = scoreOrTime,
+                                style = TextStyle(color = colors.text1, fontSize = 14.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            if (dayLabel.isNotBlank()) {
+                                BasicText(
+                                    text = dayLabel,
+                                    style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+                        val statusLabel = com.yiyu.app.data.EspnMatchMapping.unifiedStatusLabel(m.status, m.statusDesc, m.liveStageText)
+                        BasicText(
+                            text = statusLabel,
+                            style = TextStyle(color = if (m.status == MatchStatus.LIVE) colors.accentText else colors.text3, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+            }
         }
     }
 }

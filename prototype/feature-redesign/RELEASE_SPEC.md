@@ -1,6 +1,16 @@
 # 一域 ONEFIELD 下一大版本规格：ABC 软件功能包 + iOS 27 平衡统一 + 删节日开关
 
-> 本文件为开发会话的完整规格附件。文中标注的行号是 2026-12-25 核查时的参考位置，开工时必须先用 Read/Grep 定位磁盘最新文件局部修改，严禁整文件覆盖并发改动。
+> 【2026-12-25 最新复核补丁（基于已发布的 1.0.3 代码，本节行号优先于下文旧行号）】
+> - 当前仓库 `main` 与 `origin/main` 一致在提交 `4bf64fa feat: 一域 ONEFIELD 1.0.3 正式版`，`versionCode = 4`、`versionName = "1.0.3"`，工作区无未提交改动；本批严禁修改版本号。
+> - 已落地的新功能（本批不要重复实现或改动其核心逻辑）：球员详情五模块重构与虎扑风投篮热区已落地，球员详情缓存前缀已升级为 `NBA_PLAYER_DETAIL_CACHE_PREFIX = "nba_player_detail_model_v3_"`（本批严禁改该缓存 key）；刚合入加时赛适配（`OvertimeAdaptationTest`），MatchDetailScreen 有少量加时相关代码改动，保留勿覆盖。ABC 包、iOS 按压/弹窗/透镜统一、删节日开关经 grep 核实均未实现，可完整实施。
+> - 最新定位锚点（先用 Grep/Read 确认，不要只信数字）：
+>   · `AppRoot.kt`：`fun AppRoot(repo: AppRepository)` 在约 109 行（追加默认参数 externalMatchRoute 到该函数参数末尾）；更新 notice 的 `android.widget.Toast.makeText` 在 139 行；首启弹窗 `DisclaimerOverlay` 在约 384–450 行；`entry<MainShellRoute>` 内 `MainShell(...)` 调用块（传新增回调处）在其上方约 212–227 行；`AppRoot` 根布局末尾有 `UpdateDialogHost(...)`（在其附近、首启免责同意后层级挂 `LiquidToastHost`）。
+>   · `MainShell.kt`：`fun MainShell` 在约 70 行；`rememberPagerState(initialPage = 0, ...)` 在约 86 行；`festivalEnabled = settings.festivalCards` 在 **184 行**（删除此行实参）；`HomeContent(...)` 在约 173–178 行；`MeContent(...)` 在约 211 行附近；`MatchScreen` 在 UI 文件中实际函数名是 `MatchContent`（`MatchScreen.kt:93`），`HomeScreen` 中实际函数名是 `HomeContent`（`HomeScreen.kt:51`）——不要搜错函数名。
+>   · `MatchDetailScreen.kt`（因加时适配行号偏移）：日历按钮 `ACTION_INSERT` 在 **194 行**（所在 `rightAction` 约 182–210 行）、日历 `Toast.makeText` 在 **202 行**；`glassCard(18.dp)` 在 **1323 行**；伤停 `positionAbbr` 的 `fontSize = 10.sp` 在 **2301 行**。
+>   · `CommonUi.kt`：信息流 tag 标签 `fontSize = 10.sp` 在 **160 行**（「精华」硬编码 `#E68A00`/`#C97700` 在约 149/157 行）；注意 `CommonUi.kt:304` 还有一处 `val fontSize = if (size >= 50.dp) 15.sp else 10.sp`，那是 `MatchTeamBadge` 队徽小尺寸回退缩写字母的**图形内嵌字号**，为避免 20dp 小徽标 3 字母溢出**保留不改**（UI 正文小字只改其余 3 处）。
+>   · `PlayerDetailScreen.kt`：`fun PlayerDetailScreen` 在约 194 行，文本 `"●"` 在 **687 行**（先 Read 周边确认用途再决定是否改小圆 Box，不硬套）。
+
+> 本文件为开发会话的完整规格附件。文中标注的行号是参考位置，开工时必须先用 Read/Grep 定位磁盘最新文件局部修改，严禁整文件覆盖并发改动。
 > 原型文件：`prototype/feature-redesign/ios-settings.html`（「使用偏好」主大页与两个纯文字 ✓ 单选子页——**以此为准**）；`prototype/feature-redesign/remind-menu.html`（底部玻璃面板与权限 Alert 的材质、Overlay 与圆角参考，**面板内部按钮以本文件「48dp 胶囊按钮组」为准**）；`prototype/feature-redesign/index.html` **仅**参考 `me`、`match-filter`、`home-fav` 三屏（该文件中 `prefs-top`/`prefs-bottom` 是已废弃的胶囊网格方案，严禁照做）。
 >
 > 硬性红线：

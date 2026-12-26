@@ -1,7 +1,14 @@
 package com.yiyu.app.ui.screens
 
+import android.app.Activity
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,166 +18,570 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.kyant.shapes.Capsule
 import com.yiyu.app.data.ContentBlock
-import com.yiyu.app.data.ReplyItem
 import com.yiyu.app.data.ThreadDetail
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ErrorRetryCard
+import com.yiyu.app.ui.components.LiquidDialogButton
+import com.yiyu.app.ui.components.LiquidDialogOverlayColor
+import com.yiyu.app.ui.components.LiquidDialogPanel
+import com.yiyu.app.ui.components.LiquidToastBus
+import com.yiyu.app.ui.components.LiquidToastHost
 import com.yiyu.app.ui.components.MatchTeamBadge
 import com.yiyu.app.ui.components.RichTextContent
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.components.formatCompactCount
+import com.yiyu.app.ui.components.liquidRowPress
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.TopBarIconButton
-import com.yiyu.app.ui.liquidglass.glassCapsule
 import com.yiyu.app.ui.liquidglass.glassCard
+import com.yiyu.app.ui.liquidglass.scheme1Thumb
+import com.yiyu.app.ui.liquidglass.scheme1TrackCapsule
 import com.yiyu.app.ui.state.ThreadDetailViewModel
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import kotlin.math.hypot
+
+private fun tStyle(
+    color: Color,
+    sp: Int,
+    lh: Int,
+    weight: FontWeight = FontWeight.Normal,
+): TextStyle = TextStyle(
+    color = color,
+    fontSize = sp.sp,
+    fontWeight = weight,
+    lineHeight = lh.sp,
+    letterSpacing = 0.sp,
+    lineHeightStyle = LiquidLineHeightStyle,
+)
+
+private val REPLY_CONTROL_LAZY_INDEX = 2
+private val REPLY_START_LAZY_INDEX = 4
 
 @Composable
 fun ThreadDetailScreen(
     vm: ThreadDetailViewModel,
     initialBoardName: String,
     onBack: () -> Unit,
+    onOpenBoard: (String, String) -> Unit = { _, _ -> },
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val colors = LiquidTheme.colors
     val context = LocalContext.current
     val d = ui.detail
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val currentUi by rememberUpdatedState(ui)
 
-    SubPageScaffold(
-        title = d?.topicName ?: initialBoardName.ifBlank { "帖子详情" },
-        onBack = onBack,
-        rightAction = { bd ->
-            if (d != null) {
-                TopBarIconButton(
-                    iconPath = AppIcons.Share,
-                    contentDescription = "分享",
-                    onClick = {
-                        runCatching {
-                            val send = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, d.title)
-                                putExtra(Intent.EXTRA_TEXT, "${d.title}\nhttps://bbs.hupu.com/${d.tid}.html")
-                            }
-                            context.startActivity(Intent.createChooser(send, "分享帖子"))
-                        }
-                    },
-                    backdrop = bd,
-                )
+    var showJumpDialog by remember { mutableStateOf(false) }
+    var viewerIndex by remember { mutableIntStateOf(-1) }
+
+    val imageUrls = remember(d?.content, ui.replies, ui.floorCache) {
+        val urls = ArrayList<String>()
+        fun collectBlocks(list: List<ContentBlock>) {
+            for (b in list) if (b is ContentBlock.Image && b.url.isNotBlank()) urls.add(b.url)
+        }
+        collectBlocks(d?.content.orEmpty())
+        collectBlocks(ui.replies.flatMap { it.content })
+        collectBlocks(ui.floorCache.values.flatten().flatMap { it.content })
+        urls.distinct()
+    }
+    val onImageClick: (String) -> Unit = { url ->
+        if (imageUrls.isNotEmpty()) {
+            val idx = imageUrls.indexOf(url)
+            viewerIndex = if (idx >= 0) idx else 0
+        }
+    }
+
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            val info = listState.layoutInfo
+            (info.visibleItemsInfo.lastOrNull()?.index ?: 0) to info.totalItemsCount
+        }.distinctUntilChanged().collect { (lastIdx, total) ->
+            if (!currentUi.onlyStarter && total > 0 && lastIdx >= total - 3) {
+                vm.loadMore()
             }
-        },
-        bottomBar = { bd ->
-            if (d != null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .glassCapsule(backdrop = bd)
-                        .padding(horizontal = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        com.yiyu.app.ui.components.AppIcon(AppIcons.Light, colors.gold, size = 16.dp, strokeWidth = 1.9f)
-                        BasicText(
-                            "点亮 ${formatCompactCount(d.lights)}",
-                            style = TextStyle(color = colors.gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                        )
-                    }
-                    BasicText(
-                        "共 ${formatCompactCount(d.replyCount)} 条回复",
-                        style = TextStyle(color = colors.text2, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+        }
+    }
+    LaunchedEffect(listState, vm) {
+        vm.scrollToControlEvents.collect {
+            listState.animateScrollToItem(REPLY_CONTROL_LAZY_INDEX)
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        SubPageScaffold(
+            title = d?.topicName ?: initialBoardName.ifBlank { "帖子详情" },
+            onBack = onBack,
+            rightAction = { bd ->
+                if (d != null) {
+                    TopBarIconButton(
+                        iconPath = AppIcons.Share,
+                        contentDescription = "分享",
+                        onClick = {
+                            runCatching {
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, d.title)
+                                    putExtra(Intent.EXTRA_TEXT, "${d.title}\nhttps://bbs.hupu.com/${d.tid}.html")
+                                }
+                                context.startActivity(Intent.createChooser(send, "分享帖子"))
+                            }
+                        },
+                        backdrop = bd,
                     )
                 }
-            }
-        },
-    ) { pad ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = pad,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            when {
-                ui.loading && d == null -> {
-                    item(key = "t_skel_0", contentType = "skeleton") { PostSkeletonCard() }
-                    items(count = 3, key = { "r_skel_$it" }, contentType = { "skeleton" }) { FeedLikeReplySkeleton() }
-                }
-                ui.error != null && d == null -> {
-                    item(key = "t_err", contentType = "error") {
-                        ErrorRetryCard(message = ui.error ?: "帖子加载失败", onRetry = { vm.load() })
-                    }
-                }
-                d != null -> {
-                    item(key = "main_post", contentType = "main_post") {
-                        MainPostCard(d)
-                    }
-                    item(key = "reply_caption", contentType = "caption") {
-                        BasicText(
-                            text = "全部回复 · ${formatCompactCount(d.replyCount)}",
-                            style = TextStyle(color = colors.text2, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                            modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 2.dp),
-                        )
-                    }
-                    items(items = d.replies.distinctBy { it.pid }, key = { it.pid }, contentType = { "reply" }) { r ->
-                        ReplyCard(r)
-                    }
-                    if (d.replies.isEmpty()) {
-                        item(key = "no_reply", contentType = "empty") {
+            },
+        ) { pad ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                state = listState,
+                contentPadding = pad,
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                when {
+                    ui.loading && d == null -> {
+                        item(key = "t_loading", contentType = "loading") {
                             Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .glassCard(26.dp)
-                                    .padding(24.dp),
+                                modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(28.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                BasicText("暂无回复", style = TextStyle(color = colors.text3, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
+                                BasicText("正在加载帖子…", style = tStyle(colors.text3, 13, 18))
+                            }
+                        }
+                    }
+                    ui.error != null && d == null -> {
+                        item(key = "t_err", contentType = "error") {
+                            ErrorRetryCard(message = ui.error ?: "帖子加载失败", onRetry = { vm.load() })
+                        }
+                    }
+                    d != null -> {
+                        item(key = "main_post", contentType = "main_post") {
+                            val boardUrl = d.topicUrl?.takeIf { it.isNotBlank() }
+                            MainPostCard(
+                                d = d,
+                                onOpenBoard = boardUrl?.let { u -> { onOpenBoard(u, d.topicName) } },
+                                onImageClick = onImageClick,
+                            )
+                        }
+                        item(key = "sp_1") { Spacer(Modifier.height(12.dp)) }
+
+                        item(key = "reply_control", contentType = "reply_control") {
+                            ReplyControlBar(
+                                onlyStarter = ui.onlyStarter,
+                                displayPage = ui.displayPage,
+                                totalPages = ui.totalPages,
+                                onToggleStarter = { vm.setOnlyStarter(it) },
+                                onOpenJump = { showJumpDialog = true },
+                            )
+                        }
+                        item(key = "sp_2") { Spacer(Modifier.height(12.dp)) }
+
+                        if (ui.replies.isEmpty()) {
+                            item(key = "reply_empty", contentType = "empty") {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(24.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    BasicText(
+                                        text = when {
+                                            ui.loadingMore -> "正在加载回复…"
+                                            ui.onlyStarter -> "暂未找到楼主回复"
+                                            else -> "暂无回复"
+                                        },
+                                        style = tStyle(colors.text3, 13, 18),
+                                    )
+                                }
+                            }
+                        } else {
+                            itemsIndexed(
+                                items = ui.replies,
+                                key = { _, r -> r.pid },
+                                contentType = { _, _ -> "reply_row" },
+                            ) { idx, r ->
+                                ReplyRowItem(
+                                    r = r,
+                                    idx = idx,
+                                    totalCount = ui.replies.size,
+                                    uiExpanded = r.pid in ui.expandedFloors,
+                                    ui = ui,
+                                    vm = vm,
+                                    onImageClick = onImageClick,
+                                    onQuoteClick = {
+                                        val targetIdx = vm.findReplyIndex(r.quotePid)
+                                        if (targetIdx >= 0) {
+                                            scope.launch { listState.animateScrollToItem(REPLY_START_LAZY_INDEX + targetIdx) }
+                                        } else {
+                                            LiquidToastBus.show("该回复不在当前已加载列表中，可加载更多后查看")
+                                        }
+                                    },
+                                )
+                            }
+                        }
+
+                        item(key = "sp_footer") { Spacer(Modifier.height(12.dp)) }
+                        item(key = "reply_footer", contentType = "reply_footer") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                when {
+                                    ui.loadingMore -> {
+                                        BasicText(
+                                            text = if (ui.onlyStarter) "正在查找楼主回复…" else "加载更多中…",
+                                            style = tStyle(colors.text3, 13, 18),
+                                        )
+                                    }
+                                    ui.hasMore -> {
+                                        Box(
+                                            modifier = Modifier
+                                                .heightIn(min = 44.dp)
+                                                .liquidRowPress(Capsule(), role = Role.Button) {
+                                                    if (ui.onlyStarter) vm.loadMoreStarter() else vm.loadMore()
+                                                }
+                                                .padding(horizontal = 14.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            BasicText(
+                                                text = if (ui.onlyStarter) "继续查找楼主" else "加载更多",
+                                                style = tStyle(colors.accentText, 14, 20, FontWeight.Medium),
+                                                maxLines = 1,
+                                                softWrap = false,
+                                            )
+                                        }
+                                    }
+                                    else -> {
+                                        BasicText(
+                                            text = if (ui.onlyStarter) "已显示全部楼主回复" else "已加载全部回复",
+                                            style = tStyle(colors.text3, 12, 16),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
         }
+
+        if (showJumpDialog) {
+            ThreadJumpPageDialog(
+                displayPage = ui.displayPage,
+                totalPages = ui.totalPages,
+                onDismiss = { showJumpDialog = false },
+                onJump = { p -> vm.jumpToPage(p); showJumpDialog = false },
+            )
+        }
+
+        if (viewerIndex in imageUrls.indices) {
+            BackHandler { viewerIndex = -1 }
+            ThreadImageViewerOverlay(
+                urls = imageUrls,
+                initialIndex = viewerIndex,
+                onClose = { viewerIndex = -1 },
+            )
+        }
     }
 }
 
 @Composable
-private fun MainPostCard(d: ThreadDetail) {
+private fun ReplyControlBar(
+    onlyStarter: Boolean,
+    displayPage: Int,
+    totalPages: Int,
+    onToggleStarter: (Boolean) -> Unit,
+    onOpenJump: () -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth().height(48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .height(36.dp)
+                .scheme1TrackCapsule(colors.isDark)
+                .padding(horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ControlSegSlot(
+                label = "全部回复",
+                selected = !onlyStarter,
+                onClick = { onToggleStarter(false) },
+            )
+            ControlSegSlot(
+                label = "只看楼主",
+                selected = onlyStarter,
+                onClick = { onToggleStarter(true) },
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        Box(
+            modifier = Modifier
+                .heightIn(min = 44.dp)
+                .liquidRowPress(Capsule(), role = Role.Button, onClick = onOpenJump)
+                .padding(horizontal = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(
+                text = "第 ${displayPage} / ${totalPages.coerceAtLeast(1)} 页 · 跳页",
+                style = tStyle(colors.text2, 13, 18),
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ControlSegSlot(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = LiquidTheme.colors
+    Box(
+        modifier = Modifier
+            .height(48.dp)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 2.dp)
+                .height(32.dp)
+                .then(if (selected) Modifier.scheme1Thumb(Capsule(), colors.isDark, shadowDp = 2.dp) else Modifier)
+                .padding(horizontal = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(
+                text = label,
+                style = tStyle(if (selected) colors.accentText else colors.text2, 13, 18, if (selected) FontWeight.SemiBold else FontWeight.Normal),
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ThreadJumpPageDialog(
+    displayPage: Int,
+    totalPages: Int,
+    onDismiss: () -> Unit,
+    onJump: (Int) -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    var pageInput by remember { mutableStateOf("") }
+    var jumpError by remember { mutableStateOf<String?>(null) }
+    val tp = totalPages.coerceAtLeast(1)
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(LiquidDialogOverlayColor(colors.isDark))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { onDismiss() },
+            )
+            LiquidDialogPanel(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .imePadding()
+                    .padding(horizontal = 24.dp)
+                    .widthIn(max = 300.dp)
+                    .fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    BasicText("跳转到页码", style = tStyle(colors.text1, 17, 22, FontWeight.SemiBold))
+                    Spacer(Modifier.height(6.dp))
+                    BasicText("共 ${tp} 页，当前第 ${displayPage} 页", style = tStyle(colors.text2, 13, 18))
+                    Spacer(Modifier.height(14.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colors.innerFill)
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        BasicTextField(
+                            value = pageInput,
+                            onValueChange = {
+                                pageInput = it.filter(Char::isDigit).take(6)
+                                jumpError = null
+                            },
+                            singleLine = true,
+                            textStyle = TextStyle(
+                                color = colors.text1,
+                                fontSize = 15.sp,
+                                lineHeight = 20.sp,
+                                letterSpacing = 0.sp,
+                                lineHeightStyle = LiquidLineHeightStyle,
+                            ),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth(),
+                            decorationBox = { inner ->
+                                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                                    if (pageInput.isEmpty()) {
+                                        BasicText("1-$tp", style = tStyle(colors.text3, 13, 18))
+                                    }
+                                    inner()
+                                }
+                            },
+                        )
+                    }
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(28.dp).padding(top = 4.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (jumpError != null) {
+                            BasicText(jumpError.orEmpty(), style = tStyle(colors.accentText, 12, 16), maxLines = 1, softWrap = false)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        JumpQuickPill("首页", modifier = Modifier.weight(1f)) { onJump(1) }
+                        JumpQuickPill("上一页", modifier = Modifier.weight(1f)) { onJump((displayPage - 1).coerceAtLeast(1)) }
+                        JumpQuickPill("末页", modifier = Modifier.weight(1f)) { onJump(tp) }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LiquidDialogButton(
+                            text = "取消",
+                            primary = false,
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(1f),
+                        )
+                        LiquidDialogButton(
+                            text = "跳转",
+                            primary = true,
+                            onClick = {
+                                val v = pageInput.toIntOrNull()
+                                if (v != null && v in 1..tp) {
+                                    jumpError = null
+                                    onJump(v)
+                                } else {
+                                    val msg = "请输入 1-$tp 之间的页码"
+                                    jumpError = msg
+                                    LiquidToastBus.show(msg)
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            LiquidToastHost(modifier = Modifier.fillMaxSize())
+        }
+    }
+}
+
+@Composable
+private fun JumpQuickPill(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val colors = LiquidTheme.colors
+    Box(
+        modifier = modifier
+            .heightIn(min = 44.dp)
+            .liquidRowPress(Capsule(), role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(36.dp)
+                .clip(Capsule())
+                .background(colors.innerFill)
+                .padding(horizontal = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(label, style = tStyle(colors.text2, 13, 18, FontWeight.Medium), maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+@Composable
+private fun MainPostCard(
+    d: ThreadDetail,
+    onOpenBoard: (() -> Unit)?,
+    onImageClick: (String) -> Unit,
+) {
     val colors = LiquidTheme.colors
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .glassCard(26.dp)
-            .padding(18.dp),
+            .padding(16.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             MatchTeamBadge(
                 logoUrl = d.avatarUrl,
                 teamName = d.authorName,
@@ -178,42 +589,81 @@ private fun MainPostCard(d: ThreadDetail) {
                 textOverride = d.authorName.take(1),
                 cornerRadius = 21.dp,
             )
+            Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 BasicText(
                     d.authorName,
-                    style = TextStyle(color = colors.text1, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    style = tStyle(colors.text1, 15, 20, FontWeight.SemiBold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(2.dp))
                 BasicText(
                     text = buildString {
-                        append("楼主 · ${d.createdAtText}")
+                        append("楼主")
+                        if (d.createdAtText.isNotBlank()) append(" · ${d.createdAtText}")
                         if (d.location.isNotBlank()) append(" · ${d.location}")
-                        if (d.topicName.isNotBlank()) append(" · 发布于 ${d.topicName}")
                     },
-                    style = TextStyle(color = colors.text3, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    style = tStyle(colors.text3, 12, 16),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (onOpenBoard != null) {
+                Box(
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .heightIn(min = 44.dp)
+                        .liquidRowPress(Capsule(), role = Role.Button, onClick = onOpenBoard),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .height(30.dp)
+                            .clip(Capsule())
+                            .background(colors.innerFill, Capsule())
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText("去板块 ›", style = tStyle(colors.text2, 13, 18), maxLines = 1, softWrap = false)
+                    }
+                }
+            }
         }
 
-        Spacer(Modifier.height(14.dp))
         BasicText(
             text = d.title,
-            style = TextStyle(color = colors.text1, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+            style = tStyle(colors.text1, 20, 25, FontWeight.Bold),
+            modifier = Modifier.padding(top = 12.dp),
         )
 
-        Spacer(Modifier.height(12.dp))
-        ContentBlocksView(blocks = d.content, fontSize = 16.sp, lineHeight = 23.sp, imageMaxHeight = 480.dp)
+        if (d.content.isNotEmpty()) {
+            Box(Modifier.padding(top = 10.dp)) {
+                ContentBlocksView(
+                    blocks = d.content,
+                    fontSize = 15.sp,
+                    lineHeight = 22.sp,
+                    imageMaxHeight = 480.dp,
+                    onImageClick = onImageClick,
+                )
+            }
+        }
+
+        BasicText(
+            text = "${formatCompactCount(d.lights)} 点亮 · ${formatCompactCount(d.replyCount)} 回复",
+            style = tStyle(colors.text3, 13, 18),
+            modifier = Modifier.padding(top = 12.dp),
+        )
     }
 }
 
 @Composable
 fun ContentBlocksView(
     blocks: List<ContentBlock>,
-    fontSize: androidx.compose.ui.unit.TextUnit,
-    lineHeight: androidx.compose.ui.unit.TextUnit,
-    imageMaxHeight: androidx.compose.ui.unit.Dp,
+    fontSize: TextUnit,
+    lineHeight: TextUnit,
+    imageMaxHeight: Dp,
+    onImageClick: (String) -> Unit = {},
 ) {
     val colors = LiquidTheme.colors
     Column {
@@ -234,8 +684,13 @@ fun ContentBlocksView(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = imageMaxHeight)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(colors.innerFill),
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.innerFill)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                            ) { onImageClick(b.url) },
                         contentScale = ContentScale.FillWidth,
                     )
                 }
@@ -246,135 +701,482 @@ fun ContentBlocksView(
 }
 
 @Composable
-private fun ReplyCard(r: ReplyItem) {
+private fun ReplyRowItem(
+    r: com.yiyu.app.data.ReplyItem,
+    idx: Int,
+    totalCount: Int,
+    uiExpanded: Boolean,
+    ui: com.yiyu.app.ui.state.ThreadDetailUiState,
+    vm: ThreadDetailViewModel,
+    onImageClick: (String) -> Unit,
+    onQuoteClick: () -> Unit,
+) {
     val colors = LiquidTheme.colors
+    val rowShape = when {
+        totalCount == 1 -> RoundedCornerShape(26.dp)
+        idx == 0 -> RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+        idx == totalCount - 1 -> RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp)
+        else -> RoundedCornerShape(0.dp)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .glassCard(26.dp)
-            .padding(14.dp),
+            .clip(rowShape)
+            .background(colors.l1Bg),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            MatchTeamBadge(
-                logoUrl = r.avatarUrl,
-                teamName = r.authorName,
-                size = 32.dp,
-                textOverride = r.authorName.take(1),
-                cornerRadius = 16.dp,
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    BasicText(
-                        r.authorName,
-                        style = TextStyle(color = colors.text1, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (r.isStarter) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MatchTeamBadge(
+                    logoUrl = r.avatarUrl,
+                    teamName = r.authorName,
+                    size = 36.dp,
+                    textOverride = r.authorName.take(1),
+                    cornerRadius = 18.dp,
+                )
+                Spacer(Modifier.width(10.dp))
+                BasicText(
+                    r.authorName,
+                    style = tStyle(colors.text1, 15, 20, FontWeight.Medium),
+                    modifier = Modifier.weight(1f, fill = false),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (r.isStarter) {
+                    Spacer(Modifier.width(4.dp))
+                    BasicText("楼主", style = tStyle(colors.accentText, 12, 16, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+                }
+                Spacer(Modifier.weight(1f))
+                BasicText(
+                    "${formatCompactCount(r.lights)} 亮",
+                    style = tStyle(colors.text3, 12, 16),
+                    modifier = Modifier.padding(start = 8.dp),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+
+            run {
+                val metaParts = listOfNotNull(
+                    r.createdAtText.takeIf { it.isNotBlank() },
+                    r.location.takeIf { it.isNotBlank() },
+                )
+                val base = metaParts.joinToString(" · ")
+                val line = if (base.isNotBlank()) "$base #${idx + 1}" else "#${idx + 1}"
+                BasicText(
+                    text = line,
+                    style = tStyle(colors.text3, 12, 16),
+                    modifier = Modifier.padding(start = 46.dp, top = 2.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            if (!r.quoteText.isNullOrBlank() || !r.quoteAuthor.isNullOrBlank()) {
+                Box(modifier = Modifier.padding(top = 8.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.innerFill)
+                            .then(
+                                if (r.quotePid.isNotBlank()) {
+                                    Modifier.clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = onQuoteClick,
+                                    )
+                                } else Modifier,
+                            )
+                            .padding(10.dp),
+                    ) {
                         BasicText(
-                            "楼主",
-                            style = TextStyle(color = colors.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                            text = buildString {
+                                if (!r.quoteAuthor.isNullOrBlank()) append("@${r.quoteAuthor} ")
+                                if (!r.quoteText.isNullOrBlank()) append(r.quoteText)
+                            },
+                            style = tStyle(colors.text2, 13, 18),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
-                Spacer(Modifier.height(2.dp))
-                BasicText(
-                    text = buildString {
-                        append(r.createdAtText)
-                        if (r.location.isNotBlank()) append(" · ${r.location}")
-                    },
-                    style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                )
             }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .background(colors.innerFill, RoundedCornerShape(13.dp))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            ) {
-                com.yiyu.app.ui.components.AppIcon(AppIcons.Light, colors.gold, size = 13.dp, strokeWidth = 1.9f)
-                BasicText(
-                    "${r.lights}",
-                    style = TextStyle(color = colors.text2, fontSize = 12.sp, fontFeatureSettings = "tnum", lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                )
+
+            if (r.content.isNotEmpty()) {
+                Box(modifier = Modifier.padding(top = 6.dp)) {
+                    ContentBlocksView(
+                        blocks = r.content,
+                        fontSize = 15.sp,
+                        lineHeight = 22.sp,
+                        imageMaxHeight = 420.dp,
+                        onImageClick = onImageClick,
+                    )
+                }
+            }
+
+            if (r.replyNum > 0 || uiExpanded) {
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .liquidRowPress(RoundedCornerShape(8.dp), role = Role.Button) { vm.toggleFloor(r.pid) },
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    BasicText(
+                        text = if (uiExpanded) "收起回复" else "查看 ${r.replyNum} 条回复 ›",
+                        style = tStyle(colors.accentText, 14, 20, FontWeight.Medium),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+
+            if (uiExpanded) {
+                Box(modifier = Modifier.padding(start = 48.dp, top = 2.dp, bottom = 2.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.innerFill)
+                            .padding(12.dp),
+                    ) {
+                        when {
+                            r.pid in ui.floorError -> {
+                                Box(
+                                    modifier = Modifier
+                                        .heightIn(min = 44.dp)
+                                        .liquidRowPress(RoundedCornerShape(8.dp), role = Role.Button) { vm.retryFloor(r.pid) },
+                                    contentAlignment = Alignment.CenterStart,
+                                ) {
+                                    BasicText("加载失败，点击重试", style = tStyle(colors.accentText, 14, 20, FontWeight.Medium))
+                                }
+                            }
+                            ui.floorCache[r.pid].isNullOrEmpty() && r.pid in ui.floorLoading -> {
+                                Box(modifier = Modifier.fillMaxWidth().height(32.dp), contentAlignment = Alignment.CenterStart) {
+                                    BasicText("正在加载回复…", style = tStyle(colors.text3, 13, 18))
+                                }
+                            }
+                            ui.floorCache[r.pid].isNullOrEmpty() -> {
+                                BasicText("暂无回复内容", style = tStyle(colors.text3, 12, 16), modifier = Modifier.padding(vertical = 8.dp))
+                            }
+                            else -> {
+                                val sub = ui.floorCache[r.pid].orEmpty().distinctBy { it.pid }
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    sub.forEach { s ->
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                MatchTeamBadge(
+                                                    logoUrl = s.avatarUrl,
+                                                    teamName = s.authorName,
+                                                    size = 26.dp,
+                                                    textOverride = s.authorName.take(1),
+                                                    cornerRadius = 13.dp,
+                                                )
+                                                Spacer(Modifier.width(8.dp))
+                                                BasicText(
+                                                    s.authorName,
+                                                    style = tStyle(colors.text1, 14, 20, FontWeight.Medium),
+                                                    modifier = Modifier.weight(1f, fill = false),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                if (s.isStarter) {
+                                                    Spacer(Modifier.width(4.dp))
+                                                    BasicText("楼主", style = tStyle(colors.accentText, 11, 13, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+                                                }
+                                                Spacer(Modifier.weight(1f))
+                                                BasicText(
+                                                    "${formatCompactCount(s.lights)} 亮",
+                                                    style = tStyle(colors.text3, 12, 16),
+                                                    modifier = Modifier.padding(start = 8.dp),
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                )
+                                            }
+                                            if (!s.quoteAuthor.isNullOrBlank()) {
+                                                BasicText(
+                                                    "@${s.quoteAuthor}",
+                                                    style = tStyle(colors.text2, 12, 16),
+                                                    modifier = Modifier.padding(top = 3.dp),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                            if (s.content.isNotEmpty()) {
+                                                Box(modifier = Modifier.padding(top = 6.dp)) {
+                                                    ContentBlocksView(
+                                                        blocks = s.content,
+                                                        fontSize = 14.sp,
+                                                        lineHeight = 20.sp,
+                                                        imageMaxHeight = 320.dp,
+                                                        onImageClick = onImageClick,
+                                                    )
+                                                }
+                                            }
+                                            if (s.createdAtText.isNotBlank()) {
+                                                BasicText(
+                                                    s.createdAtText,
+                                                    style = tStyle(colors.text3, 12, 16),
+                                                    modifier = Modifier.padding(top = 4.dp),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (ui.floorNextCursor[r.pid] != null) {
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .liquidRowPress(RoundedCornerShape(8.dp), role = Role.Button) {
+                                        if (r.pid !in ui.floorLoadingMore) vm.loadMoreFloorSubReplies(r.pid)
+                                    },
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                BasicText(
+                                    text = if (r.pid in ui.floorLoadingMore) "正在加载…" else "加载更多回复",
+                                    style = tStyle(colors.accentText, 14, 20, FontWeight.Medium),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        if (!r.quoteText.isNullOrBlank()) {
-            Column(
+        if (idx < totalCount - 1) {
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp)
-                    .background(colors.innerFill, RoundedCornerShape(12.dp))
-                    .padding(10.dp),
-            ) {
-                BasicText(
-                    text = if (!r.quoteAuthor.isNullOrBlank()) "@${r.quoteAuthor}：${r.quoteText}" else r.quoteText!!,
-                    style = TextStyle(color = colors.text2, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                    maxLines = 3,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-        ContentBlocksView(blocks = r.content, fontSize = 15.sp, lineHeight = 22.sp, imageMaxHeight = 260.dp)
-
-        if (r.replyNum > 0) {
-            Spacer(Modifier.height(8.dp))
-            BasicText(
-                text = "${r.replyNum} 条楼中楼回复",
-                style = TextStyle(color = colors.text3, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                modifier = Modifier.align(Alignment.End),
+                    .padding(start = 64.dp)
+                    .height(0.5.dp)
+                    .background(colors.hairline),
             )
         }
     }
 }
 
 @Composable
-private fun PostSkeletonCard() {
-    val ph = LiquidTheme.colors.innerFillStrong
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .glassCard(26.dp)
-            .padding(18.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(42.dp).clip(RoundedCornerShape(percent = 50)).background(ph))
-            Column {
-                Box(Modifier.size(width = 100.dp, height = 14.dp).clip(RoundedCornerShape(4.dp)).background(ph))
-                Spacer(Modifier.height(6.dp))
-                Box(Modifier.size(width = 150.dp, height = 10.dp).clip(RoundedCornerShape(4.dp)).background(ph))
+private fun ThreadImageViewerOverlay(
+    urls: List<String>,
+    initialIndex: Int,
+    onClose: () -> Unit,
+) {
+    val pagerState = rememberPagerState(
+        initialPage = initialIndex.coerceIn(0, urls.lastIndex.coerceAtLeast(0)),
+        pageCount = { urls.size },
+    )
+    val scaleState = remember { mutableFloatStateOf(1f) }
+    val offsetXState = remember { mutableFloatStateOf(0f) }
+    val offsetYState = remember { mutableFloatStateOf(0f) }
+    val view = LocalView.current
+
+    DisposableEffect(view) {
+        val window = (view.context as? Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, window.decorView) }
+        val prevStatus = controller?.isAppearanceLightStatusBars
+        val prevNav = controller?.isAppearanceLightNavigationBars
+        if (controller != null) {
+            controller.isAppearanceLightStatusBars = false
+            controller.isAppearanceLightNavigationBars = false
+        }
+        onDispose {
+            if (controller != null && prevStatus != null && prevNav != null) {
+                controller.isAppearanceLightStatusBars = prevStatus
+                controller.isAppearanceLightNavigationBars = prevNav
             }
         }
-        Spacer(Modifier.height(16.dp))
-        Box(Modifier.fillMaxWidth(0.8f).height(20.dp).clip(RoundedCornerShape(4.dp)).background(ph))
-        Spacer(Modifier.height(12.dp))
-        Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(4.dp)).background(ph))
-        Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth(0.7f).height(14.dp).clip(RoundedCornerShape(4.dp)).background(ph))
     }
-}
 
-@Composable
-private fun FeedLikeReplySkeleton() {
-    val ph = LiquidTheme.colors.innerFillStrong
-    Column(
+    LaunchedEffect(initialIndex) {
+        if (pagerState.currentPage != initialIndex && initialIndex in urls.indices) {
+            pagerState.scrollToPage(initialIndex)
+        }
+    }
+    LaunchedEffect(pagerState.currentPage) {
+        scaleState.value = 1f
+        offsetXState.value = 0f
+        offsetYState.value = 0f
+    }
+
+    Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .glassCard(26.dp)
-            .padding(14.dp),
+            .fillMaxSize()
+            .background(Color.Black),
     ) {
-        Box(Modifier.fillMaxWidth(0.45f).height(14.dp).clip(RoundedCornerShape(4.dp)).background(ph))
-        Spacer(Modifier.height(10.dp))
-        Box(Modifier.fillMaxWidth().height(13.dp).clip(RoundedCornerShape(4.dp)).background(ph))
+        HorizontalPager(
+            state = pagerState,
+            userScrollEnabled = scaleState.value <= 1.02f,
+            modifier = Modifier.fillMaxSize(),
+        ) { page ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        val prev = HashMap<PointerId, Offset>()
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            prev.clear()
+                            var pinching = false
+                            var accX = 0f
+                            var accY = 0f
+                            while (true) {
+                                val ev = awaitPointerEvent()
+                                val pressed = ev.changes.filter { it.pressed }
+                                if (pressed.isEmpty()) break
+                                if (pressed.size >= 2) {
+                                    pinching = true
+                                    val a = pressed[0]
+                                    val b = pressed[1]
+                                    val pa0 = prev[a.id]
+                                    val pb0 = prev[b.id]
+                                    var zoom = 1f
+                                    var panX = 0f
+                                    var panY = 0f
+                                    if (pa0 != null && pb0 != null) {
+                                        val prevDist = hypot(pa0.x - pb0.x, pa0.y - pb0.y)
+                                        val curDist = hypot(a.position.x - b.position.x, a.position.y - b.position.y)
+                                        if (prevDist > 1f) zoom = (curDist / prevDist).coerceIn(0.8f, 1.25f)
+                                        panX = ((a.position.x + b.position.x) - (pa0.x + pb0.x)) * 0.5f
+                                        panY = ((a.position.y + b.position.y) - (pa0.y + pb0.y)) * 0.5f
+                                    }
+                                    val newScale = (scaleState.value * zoom).coerceIn(1f, 4f)
+                                    if (newScale <= 1.02f && scaleState.value <= 1.02f) {
+                                        scaleState.value = 1f
+                                        offsetXState.value = 0f
+                                        offsetYState.value = 0f
+                                    } else if (newScale > 1.005f || scaleState.value > 1.005f) {
+                                        scaleState.value = newScale
+                                        if (newScale > 1.01f) {
+                                            offsetXState.value += panX
+                                            offsetYState.value += panY
+                                        } else {
+                                            offsetXState.value = 0f
+                                            offsetYState.value = 0f
+                                        }
+                                        ev.changes.forEach { if (it.positionChanged()) it.consume() }
+                                    }
+                                } else if (!pinching && pressed.size == 1) {
+                                    val c = pressed[0]
+                                    val p0 = prev[c.id]
+                                    if (p0 != null && scaleState.value > 1.02f) {
+                                        val dx = c.position.x - p0.x
+                                        val dy = c.position.y - p0.y
+                                        if (offsetXState.value != 0f || offsetYState.value != 0f || accX != 0f || accY != 0f) {
+                                            offsetXState.value += dx
+                                            offsetYState.value += dy
+                                            if (c.positionChanged()) c.consume()
+                                        } else {
+                                            accX += dx
+                                            accY += dy
+                                            if (hypot(accX, accY) > viewConfiguration.touchSlop) {
+                                                offsetXState.value += accX
+                                                offsetYState.value += accY
+                                                accX = 0f
+                                                accY = 0f
+                                                if (c.positionChanged()) c.consume()
+                                            }
+                                        }
+                                    }
+                                }
+                                prev.clear()
+                                for (p in pressed) prev[p.id] = p.position
+                            }
+                            prev.clear()
+                        }
+                    }
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onDoubleTap = {
+                                if (scaleState.value <= 1.02f) {
+                                    scaleState.value = 2.5f
+                                } else {
+                                    scaleState.value = 1f
+                                    offsetXState.value = 0f
+                                    offsetYState.value = 0f
+                                }
+                            },
+                            onTap = {
+                                if (scaleState.value <= 1.02f) {
+                                    onClose()
+                                } else {
+                                    scaleState.value = 1f
+                                    offsetXState.value = 0f
+                                    offsetYState.value = 0f
+                                }
+                            },
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                AsyncImage(
+                    model = urls[page],
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = scaleState.value
+                            scaleY = scaleState.value
+                            translationX = offsetXState.value
+                            translationY = offsetYState.value
+                        },
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.18f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                    ) { onClose() },
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText("×", style = tStyle(Color.White, 24, 28, FontWeight.Medium))
+            }
+            Spacer(Modifier.width(10.dp))
+            BasicText(
+                text = "${pagerState.currentPage + 1} / ${urls.size}",
+                style = tStyle(Color.White, 15, 20, FontWeight.Medium),
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = 24.dp),
+        ) {
+            BasicText(
+                text = "左右滑动切换 · 双击放大 · 双指缩放",
+                style = tStyle(Color.White.copy(alpha = 0.75f), 12, 16).copy(textAlign = TextAlign.Center),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }

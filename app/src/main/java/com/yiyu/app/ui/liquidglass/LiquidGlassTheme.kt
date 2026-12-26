@@ -32,6 +32,7 @@ val GlassLookLevels = listOf("超清", "清透", "默认", "柔润", "全着色"
 data class LiquidGlassColors(
     val isDark: Boolean,
     val accent: Color,
+    val accentText: Color,
     val accentSoft: Color,
     val accentBorder: Color,
     val bgBase: Color,
@@ -70,36 +71,38 @@ data class LiquidGlassColors(
 
 fun buildLiquidColors(dark: Boolean, accentIndex: Int, glassLevel: Int): LiquidGlassColors {
     val accent = AccentPresets.getOrElse(accentIndex) { AccentPresets[0] }.color
+    val accentText = Color(AccentTextColors.forAccent(dark, accentIndex))
     val level = glassLevel.coerceIn(0, 4)
-    val l1Alphas = floatArrayOf(0.76f, 0.86f, 0.96f, 0.98f, 1.0f)
+    val l1AlphaLight = floatArrayOf(0.80f, 0.88f, 0.96f, 0.98f, 1.0f)[level]
+    val l1AlphaDark = floatArrayOf(0.52f, 0.66f, 0.80f, 0.90f, 0.97f)[level]
     val l1Blurs = floatArrayOf(0f, 0f, 0f, 0f, 0f)
-    val l1Alpha = l1Alphas[level]
-    val l2AlphaLight = (0.30f + level * 0.045f + 0.29f).coerceIn(0.50f, 0.70f)
-    val l2AlphaDark = (0.24f + level * 0.05f + 0.23f).coerceIn(0.45f, 0.68f)
+    val l2AlphaLight = floatArrayOf(0.62f, 0.70f, 0.78f, 0.88f, 0.95f)[level]
+    val l2AlphaDark = floatArrayOf(0.45f, 0.52f, 0.60f, 0.70f, 0.80f)[level]
 
     return if (!dark) {
         LiquidGlassColors(
             isDark = false,
             accent = accent,
+            accentText = accentText,
             accentSoft = accent.copy(alpha = 0.13f),
             accentBorder = accent.copy(alpha = 0.26f),
-            bgBase = Color(0xFFF7F9FC),
+            bgBase = Color(0xFFF2F2F7),
             text1 = Color(0xFF10141F),
             text2 = Color(0xFF5A6069),
-            text3 = Color(0xFF6E7682),
+            text3 = Color(0xFF616975),
             tabLabel = Color(0xFF1A1A1A),
-            l1Bg = Color.White.copy(alpha = l1Alpha),
-            l2Bg = Color(0xFFFAFBFD).copy(alpha = l2AlphaLight),
+            l1Bg = Color.White.copy(alpha = l1AlphaLight),
+            l2Bg = Color.White.copy(alpha = l2AlphaLight),
             l3Fill = Color(0xFF787880).copy(alpha = 0.16f),
             segTrack = Color(118, 118, 128).copy(alpha = 0.10f),
-            segLensFill = Color(0xFAFFFFFF),
+            segLensFill = Color.White.copy(alpha = 0.88f),
             innerFill = Color(0xFFF4F6F9),
             innerFillStrong = Color(0xFFEFF2F7),
             hairline = Color(0xFFE8ECF1),
             rimHi = Color.White.copy(alpha = 0.96f),
-            edgeRing = Color(0xFFDDE5F0),
+            edgeRing = Color(0xFFCFD8E4),
             bottomShade = Color(20, 28, 50).copy(alpha = 0.07f),
-            topScrim = Color(0xFFF7F9FC),
+            topScrim = Color(0xFFF2F2F7),
             gold = Color(0xFFC98A00),
             awayBlue = Color(0xFF0A84FF),
             drawBarGrey = Color(120, 128, 150).copy(alpha = 0.35f),
@@ -111,6 +114,7 @@ fun buildLiquidColors(dark: Boolean, accentIndex: Int, glassLevel: Int): LiquidG
         LiquidGlassColors(
             isDark = true,
             accent = accent,
+            accentText = accentText,
             accentSoft = accent.copy(alpha = 0.16f),
             accentBorder = accent.copy(alpha = 0.30f),
             bgBase = Color(0xFF111418),
@@ -118,7 +122,7 @@ fun buildLiquidColors(dark: Boolean, accentIndex: Int, glassLevel: Int): LiquidG
             text2 = Color(0xFFA6ACB6),
             text3 = Color(0xFF8A929E),
             tabLabel = Color(0xFFEDEDED),
-            l1Bg = Color(0xFF1A1D22).copy(alpha = l1Alpha),
+            l1Bg = Color(0xFF1A1D22).copy(alpha = l1AlphaDark),
             l2Bg = Color(0xFF1A1D22).copy(alpha = l2AlphaDark),
             l3Fill = Color(0xFF787880).copy(alpha = 0.32f),
             segTrack = Color(118, 118, 128).copy(alpha = 0.22f),

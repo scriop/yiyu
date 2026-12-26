@@ -24,6 +24,24 @@ data object SearchRoute : NavKey
 data object AppearanceRoute : NavKey
 
 @Serializable
+data object UsagePrefsRoute : NavKey
+
+@Serializable
+data object HomeChannelsRoute : NavKey
+
+@Serializable
+data class UsageOptionRoute(val kind: String) : NavKey
+
+@Serializable
+data object MatchRemindersRoute : NavKey
+
+@Serializable
+data object FollowHubRoute : NavKey
+
+@Serializable
+data object RecentHistoryRoute : NavKey
+
+@Serializable
 data object AboutRoute : NavKey
 
 @Serializable

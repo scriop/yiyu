@@ -109,7 +109,7 @@ fun LargeSegmentedControl(
                     BasicText(
                         text = label,
                         style = TextStyle(
-                            color = colors.text1,
+                            color = if (active) colors.accentText else colors.text1,
                             fontSize = 14.sp,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                             lineHeight = 20.sp,

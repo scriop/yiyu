@@ -6,7 +6,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,19 +61,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.yiyu.app.data.EspnMatchMapping
 import com.yiyu.app.data.NbaPlayerCareerSeason
 import com.yiyu.app.data.NbaPlayerDetail
 import com.yiyu.app.data.NbaPlayerGameLogItem
 import com.yiyu.app.data.NbaPlayerProfile
+import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.data.ShotChartMath
 import com.yiyu.app.data.ShotPoint
 import com.yiyu.app.data.TeamDirectory
+import com.yiyu.app.data.decodeRecentEntries
 import com.yiyu.app.data.playerGameLogToMatchRoute
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ErrorRetryCard
+import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.components.MatchTeamBadge
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
@@ -80,7 +86,6 @@ import com.yiyu.app.ui.liquidglass.TopBarIconButton
 import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.components.pressScaleFeedback
 import com.yiyu.app.ui.liquidglass.solidGlassButton
-import com.yiyu.app.ui.liquidglass.tintedGlassButton
 import com.yiyu.app.ui.navigation.MatchDetailRoute
 import com.yiyu.app.ui.navigation.TeamDetailRoute
 import com.yiyu.app.ui.state.PlayerDetailViewModel
@@ -168,12 +173,12 @@ private fun PdChip(
     fillWidth: Boolean = false,
 ) {
     val colors = LiquidTheme.colors
-    val fg = if (selected) colors.accent else colors.text2
+    val fg = if (selected) colors.accentText else colors.text2
     Box(
         modifier = modifier
             .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(999.dp))
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -181,7 +186,7 @@ private fun PdChip(
                 .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
                 .height(visualHeight)
                 .pressScaleFeedback(0.90f, enabled = !motionReduced)
-                .then(if (selected) Modifier.tintedGlassButton(Capsule()) else Modifier.solidGlassButton(Capsule()))
+                .solidGlassButton(Capsule())
                 .padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -197,9 +202,13 @@ fun PlayerDetailScreen(
     motionReduced: Boolean = false,
     onOpenTeam: (TeamDetailRoute) -> Unit = {},
     onOpenMatch: (MatchDetailRoute) -> Unit = {},
+    settingsStore: SettingsStore? = null,
 ) {
     val colors = LiquidTheme.colors
     val d = vm.detail
+    val s = settingsStore
+    val appSettings = if (s != null) s.settings.collectAsStateWithLifecycle().value else null
+    val followedPlayers = remember(appSettings?.followedPlayersJson) { decodeRecentEntries(appSettings?.followedPlayersJson) }
     val listState = rememberLazyListState()
 
     SubPageScaffold(
@@ -228,6 +237,22 @@ fun PlayerDetailScreen(
                             p = p,
                             nameCn = vm.displayName(p.nameEn),
                             onOpenTeam = onOpenTeam,
+                            followed = followedPlayers.any { it.id == vm.athleteId },
+                            onToggleFollow = {
+                                if (s != null) {
+                                    val name = vm.displayName(p.nameEn).ifBlank { p.nameEn }
+                                    val logo = p.headshotUrl.orEmpty().ifBlank { "https://a.espncdn.com/i/headshots/nba/players/full/${vm.athleteId}.png" }
+                                    val st = s.toggleFollowPlayer(vm.athleteId, name, logo)
+                                    val msg = when (st) {
+                                        "added" -> "已加入我的关注"
+                                        "removed" -> "已取消关注"
+                                        "limit" -> "最多关注 100 名球员"
+                                        else -> null
+                                    }
+                                    if (msg != null) LiquidToastBus.show(msg)
+                                }
+                            },
+                            showFollow = s != null,
                         )
                         vm.loading -> {
                             Box(
@@ -278,6 +303,9 @@ private fun PlayerHeaderCard(
     p: NbaPlayerProfile,
     nameCn: String,
     onOpenTeam: (TeamDetailRoute) -> Unit,
+    followed: Boolean = false,
+    onToggleFollow: () -> Unit = {},
+    showFollow: Boolean = false,
 ) {
     val colors = LiquidTheme.colors
     val teamHex = TeamDirectory.colorHexPairForName(p.teamNameCn)?.first
@@ -333,26 +361,30 @@ private fun PlayerHeaderCard(
                         Spacer(Modifier.width(6.dp))
                     }
                     BasicText("NBA", style = pStyle(colors.text3, 12, 16), maxLines = 1)
+                    if (p.injuryStatus.isNotBlank()) {
+                        Spacer(Modifier.width(6.dp))
+                        val (bg, fg) = injuryBadgeColors(p.injuryStatus, colors.isDark, colors.accentText, colors.accentSoft, colors.gold, colors.innerFill, colors.text2)
+                        Box(
+                            modifier = Modifier
+                                .height(22.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(bg)
+                                .padding(horizontal = 9.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicText(
+                                EspnMatchMapping.injuryStatusCn(p.injuryStatus),
+                                style = pStyle(fg, 11, 14, FontWeight.SemiBold),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
                 }
             }
-            if (p.injuryStatus.isNotBlank()) {
+            if (showFollow) {
                 Spacer(Modifier.width(8.dp))
-                val (bg, fg) = injuryBadgeColors(p.injuryStatus, colors.isDark, colors.accent, colors.accentSoft, colors.gold, colors.innerFill, colors.text2)
-                Box(
-                    modifier = Modifier
-                        .height(22.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(bg)
-                        .padding(horizontal = 9.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(
-                        EspnMatchMapping.injuryStatusCn(p.injuryStatus),
-                        style = pStyle(fg, 11, 14, FontWeight.SemiBold),
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
+                FollowTogglePill(followed = followed, onClick = onToggleFollow)
             }
         }
 
@@ -363,7 +395,7 @@ private fun PlayerHeaderCard(
                 .height(44.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(colors.innerFill)
-                .clickable(enabled = p.teamEspnId.isNotBlank(), role = Role.Button) {
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,enabled = p.teamEspnId.isNotBlank(), role = Role.Button) {
                     if (p.teamEspnId.isNotBlank()) onOpenTeam(TeamDetailRoute(p.teamEspnId, p.teamNameCn, p.teamLogoUrl))
                 }
                 .padding(horizontal = 12.dp),
@@ -459,7 +491,7 @@ private fun SeasonAveragesCard(d: NbaPlayerDetail, onRetry: () -> Unit, motionRe
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     BasicText(
                         av.stats[key] ?: "—",
-                        style = pStyle(if (primary) colors.accent else colors.text1, 24, 30, FontWeight.ExtraBold, TextAlign.Center, tnum = true),
+                        style = pStyle(if (primary) colors.accentText else colors.text1, 24, 30, FontWeight.ExtraBold, TextAlign.Center, tnum = true),
                         maxLines = 1,
                         softWrap = false,
                     )
@@ -471,7 +503,7 @@ private fun SeasonAveragesCard(d: NbaPlayerDetail, onRetry: () -> Unit, motionRe
                             BasicText(
                                 "联盟第 $rank",
                                 style = pStyle(
-                                    if (primary && rank == 1) colors.accent else colors.text3,
+                                    if (primary && rank == 1) colors.accentText else colors.text3,
                                     11,
                                     15,
                                     if (primary && rank == 1) FontWeight.Medium else FontWeight.Normal,
@@ -684,13 +716,13 @@ private fun ShotHeatmapCard(vm: PlayerDetailViewModel, motionReduced: Boolean) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        BasicText("●", style = pStyle(colors.accent, 12, 16, FontWeight.Bold))
-                        Spacer(Modifier.width(4.dp))
+                        Box(Modifier.size(8.dp).background(colors.accent, CircleShape))
+                        Spacer(Modifier.width(5.dp))
                         BasicText("命中", style = pStyle(colors.text2, 12, 16))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        BasicText("○", style = pStyle(colors.text2, 12, 16))
-                        Spacer(Modifier.width(4.dp))
+                        Box(Modifier.size(8.dp).border(1.2.dp, colors.text2, CircleShape))
+                        Spacer(Modifier.width(5.dp))
                         BasicText("未命中", style = pStyle(colors.text2, 12, 16))
                     }
                 }
@@ -940,7 +972,7 @@ private fun CareerTableCard(career: List<NbaPlayerCareerSeason>, motionReduced: 
                                 v,
                                 modifier = Modifier.width(cols[i + 1][1].toInt().dp),
                                 style = pStyle(
-                                    if (isPts) colors.accent else colors.text1,
+                                    if (isPts) colors.accentText else colors.text1,
                                     12,
                                     16,
                                     if (isPts) FontWeight.Bold else if (c.isCareer) FontWeight.SemiBold else FontWeight.Medium,
@@ -1131,7 +1163,7 @@ private fun TrendCard(games: List<NbaPlayerGameLogItem>, motionReduced: Boolean)
 
                 val maxIdx = values.indices.maxByOrNull { values[it] } ?: 0
                 maxPaint.textSize = 11.sp.toPx()
-                maxPaint.color = colors.accent.toArgb()
+                maxPaint.color = colors.accentText.toArgb()
                 val mpx = xAt(maxIdx).coerceIn(18.dp.toPx(), (size.width - 18.dp.toPx()).coerceAtLeast(18.dp.toPx()))
                 val mpy = (yAt(values[maxIdx]) - 9.dp.toPx()).coerceAtLeast(maxPaint.textSize)
                 drawContext.canvas.nativeCanvas.drawText("${values[maxIdx].toInt()}", mpx, mpy, maxPaint)
@@ -1222,7 +1254,7 @@ private fun RecentGamesCard(
                         .height(48.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .then(
-                            if (g.eventId.isNotBlank()) Modifier.clickable(role = Role.Button) {
+                            if (g.eventId.isNotBlank()) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button) {
                                 onOpenMatch(playerGameLogToMatchRoute(g, detail.profile))
                             } else Modifier,
                         ),
@@ -1249,7 +1281,7 @@ private fun RecentGamesCard(
                             val fg = when {
                                 isWin -> winGreen
                                 colors.isDark -> Color(0xFFFF8080)
-                                else -> colors.accent
+                                else -> colors.accentText
                             }
                             val bg = if (isWin) winGreen.copy(alpha = 0.12f) else colors.accentSoft
                             Box(
@@ -1262,7 +1294,7 @@ private fun RecentGamesCard(
                             BasicText("—", style = pStyle(colors.text3, 11, 13, align = TextAlign.Center), maxLines = 1)
                         }
                     }
-                    BasicText(g.pts.toString(), modifier = Modifier.width(38.dp), style = pStyle(colors.accent, 13, 18, FontWeight.Bold, TextAlign.Center, tnum = true), maxLines = 1, softWrap = false)
+                    BasicText(g.pts.toString(), modifier = Modifier.width(38.dp), style = pStyle(colors.accentText, 13, 18, FontWeight.Bold, TextAlign.Center, tnum = true), maxLines = 1, softWrap = false)
                     BasicText(g.reb.toString(), modifier = Modifier.width(34.dp), style = pStyle(colors.text2, 12, 16, align = TextAlign.Center, tnum = true), maxLines = 1, softWrap = false)
                     BasicText(g.ast.toString(), modifier = Modifier.width(34.dp), style = pStyle(colors.text2, 12, 16, align = TextAlign.Center, tnum = true), maxLines = 1, softWrap = false)
                     Spacer(Modifier.width(6.dp))

@@ -38,22 +38,22 @@ class MatchInsightsTest {
         val a0 = awayGroup.items[0]
         assertEquals("Jayson Tatum", a0.athleteName)
         assertEquals("出战成疑", a0.statusCn)
-        assertEquals("Right Ankle Sprain", a0.detailText)
+        assertEquals("右脚踝扭伤", a0.detailText)
         assertEquals("2099-03-15", a0.returnDateLabel)
 
         val a1 = awayGroup.items[1]
         assertEquals("缺阵", a1.statusCn)
-        assertEquals("Hamstring", a1.detailText)
+        assertEquals("腿筋伤势", a1.detailText)
         assertEquals("", a1.returnDateLabel)
 
         val h0 = homeGroup.items[0]
         assertEquals("大概率出战", h0.statusCn)
-        assertEquals("Left Shoulder", h0.detailText)
+        assertEquals("左肩酸痛", h0.detailText)
         assertEquals("2099-12-31", h0.returnDateLabel)
 
         val h1 = homeGroup.items[1]
         assertEquals("每日观察", h1.statusCn)
-        assertEquals("Knee", h1.detailText)
+        assertEquals("膝部伤势", h1.detailText)
         assertEquals("", h1.returnDateLabel)
 
         val h2 = homeGroup.items[2]

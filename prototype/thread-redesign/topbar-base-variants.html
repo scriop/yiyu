@@ -1,0 +1,84 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing:border-box; margin:0; padding:0; -webkit-font-smoothing:antialiased; }
+body { font-family:"MiSans","HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",sans-serif; background:#ECEFF5; color:#171A20; padding:30px 34px; }
+h1 { font-size:24px; font-weight:700; }
+.sub { font-size:14px; color:#5A6069; margin:6px 0 24px; }
+.grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:26px; }
+.col { background:#FFF; border-radius:26px; padding:22px 22px 24px; box-shadow:0 6px 24px rgba(20,30,50,0.06); border:0.5px solid rgba(0,0,0,0.05); }
+.t { font-size:18px; font-weight:700; line-height:26px; }
+.d { font-size:13px; color:#5A6069; line-height:20px; margin-top:6px; min-height:60px; }
+.canvas { margin-top:16px; border-radius:22px; padding:22px 18px 26px; position:relative; overflow:hidden; }
+.bg-l { background:#F2F2F7; }
+.bg-noise { background:#F2F2F7; }
+.bg-dark { background:#111418; margin-top:14px; }
+.label { font-size:12px; color:#68707E; margin:10px 0 8px; }
+.p-title { font-size:24px; font-weight:700; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; }
+.p-title span.r { font-size:15px; font-weight:600; color:#5A6069; }
+.bar { height:50px; border-radius:999px; padding:0 5px; display:flex; align-items:center; gap:4px; position:relative; }
+/* 方案①：浅灰玻璃底座 */
+.bar-v1 { background:rgba(118,118,128,0.14); border:1px solid rgba(160,168,182,0.55); box-shadow:0 4px 14px rgba(30,40,70,0.10), 0 1px 3px rgba(30,40,70,0.06), inset 0 1px 0 rgba(255,255,255,0.7); }
+/* 方案②：奶白玻璃底座+细边+柔影 */
+.bar-v2 { background:rgba(255,255,255,0.78); backdrop-filter:blur(14px); border:1px solid #C4D0E2; box-shadow:0 6px 20px rgba(25,38,70,0.13), 0 1px 4px rgba(25,38,70,0.08), inset 0 1px 0 #FFF; }
+/* 方案③：奶白底座稍深一点+更强阴影 */
+.bar-v3 { background:rgba(250,251,254,0.88); backdrop-filter:blur(14px); border:1px solid #BAC7DA; box-shadow:0 8px 22px rgba(25,38,70,0.16), 0 2px 5px rgba(25,38,70,0.08), inset 0 1px 0 #FFF; }
+/* 深色下底座 */
+.d-v1 { background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.16); box-shadow:0 4px 14px rgba(0,0,0,0.45); }
+.d-v2 { background:rgba(30,33,40,0.78); border:1px solid rgba(255,255,255,0.22); box-shadow:0 6px 20px rgba(0,0,0,0.5); }
+.d-v3 { background:rgba(34,37,44,0.90); border:1px solid rgba(255,255,255,0.28); box-shadow:0 8px 22px rgba(0,0,0,0.55); }
+
+.it { flex:1; height:38px; border-radius:999px; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:500; white-space:nowrap; position:relative; z-index:2; color:#2B313C; }
+.it-sm { font-size:13px; }
+.on-pill { background:#F9FAFD; border:1px solid #C4D0E2; box-shadow:0 2px 6px rgba(20,30,60,0.10), inset 0 1px 0 #FFF; color:#F04444; font-weight:600; }
+.on-lens { background:rgba(255,255,255,0.96); border:1px solid rgba(196,208,226,0.95); box-shadow:0 3px 10px rgba(20,30,60,0.12), inset 0 1px 0 #FFF; color:#F04444; font-weight:600; }
+.dark-txt { color:rgba(255,255,255,0.78); }
+.on-dark { background:rgba(255,255,255,0.20); border:1px solid rgba(255,255,255,0.30); color:#FF6B6B; box-shadow:0 2px 8px rgba(0,0,0,0.3); }
+
+.mock-under { position:absolute; left:14px; right:14px; top:64px; height:74px; border-radius:18px; background:#FFF; padding:12px; font-size:13px; color:#9AA2B0; opacity:0.75; pointer-events:none; }
+.meta { font-family:ui-monospace,monospace; font-size:11.5px; background:#F5F7FA; border-radius:10px; padding:9px 11px; margin-top:14px; line-height:17px; color:#3E4756; }
+</style></head><body>
+<h1>保留长胶囊托底底座 · 边框与阴影效果放大对比</h1>
+<div class="sub">只调顶栏第二行的长底座（不拆掉外壳）：上方浅色底看边界与阴影层次，下方深色底看高光边对比；每张卡里下方还放了一块白卡，测试阴影是否过重显脏。</div>
+<div class="grid" id="grid"></div>
+<script>
+const cols = [
+  {
+    t: '方案 1：浅灰玻璃底座（推荐：边界最自然）',
+    d: '底座用浅灰轨道色 rgba(118,118,128,0.14)，即使不画粗边框也能和白胶囊拉开明暗差；配细边框和柔和落影，最像 iOS 分段控件，白底和深色下都清楚。',
+    barCls: 'bar-v1', onCls: 'on-pill', darkBar: 'd-v1',
+    meta: '底座：fill rgba(118,118,128,0.14)\n边框：1dp #A0A8B6@55%（深色 白16%）\n阴影：elevation 3dp 柔灰落影\n选中：白胶囊+细环+红字'
+  },
+  {
+    t: '方案 2：奶白玻璃底座 + 细环柔影',
+    d: '保留白色玻璃底座质感，把边框从 0.5dp 加到 1dp 并换清晰灰蓝 #C4D0E2，阴影加到 6dp（透明度克制）。底座干净，靠细边把轮廓托出来。',
+    barCls: 'bar-v2', onCls: 'on-pill', darkBar: 'd-v2',
+    meta: '底座：白 78% + blur 14dp\n边框：1dp #C4D0E2（深色 白22%）\n阴影：柔和外落影（约 6dp 半径）\n选中：白胶囊+细环+红字'
+  },
+  {
+    t: '方案 3：滑块透镜底座（保留滑动动画）',
+    d: '底座与方案 2 同级但更实一点，选中胶囊改带阴影的滑块透镜（文字红、滑块平滑滑过去），既保留滑动手感又不会因白叠白看不见。',
+    barCls: 'bar-v3', onCls: 'on-lens', darkBar: 'd-v3',
+    meta: '底座：白 88% + 1dp #BAC7DA 边框\n阴影：8dp 柔灰外阴影（最立体）\n选中：滑块透镜+细环+红字\n（需修透镜点击手势）'
+  },
+];
+function barHtml(c, dark, small=false) {
+  const items = ['推荐','热帖','步行街','篮球','电竞','数码'];
+  const cls = dark ? c.darkBar : c.barCls;
+  return `<div class="bar ${cls}">
+    ${items.map((t,i)=>`<div class="it ${small?'it-sm':''} ${i===0?(dark?'on-dark':c.onCls):(dark?'dark-txt':'')}">${t}</div>`).join('')}
+  </div>`;
+}
+document.getElementById('grid').innerHTML = cols.map(c => `<div class="col">
+  <div class="t">${c.t}</div><div class="d">${c.d}</div>
+  <div class="canvas bg-l">
+    <div class="label">浅色 #F2F2F7 素底（首页频道示例）</div>
+    <div class="p-title">首页 <span class="r">🔍</span></div>
+    ${barHtml(c, false)}
+    <div class="mock-under" style="position:static;height:auto;margin-top:10px;background:#FFF">下方白色卡片滚近时观察底座阴影是否协调</div>
+  </div>
+  <div class="label" style="margin-top:14px">深色模式下的同一底座</div>
+  <div class="canvas bg-dark" style="margin-top:0;padding:16px 14px">
+    ${barHtml(c, true)}
+  </div>
+  <div class="meta">${c.meta.replace(/\n/g,'<br/>')}</div>
+</div>`).join('');
+</script></body></html>

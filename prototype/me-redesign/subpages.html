@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>一域 ONEFIELD · 「我的」二级与三级页面设计图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+  body { font-family: "MiSans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; background: #EEF1F7; color: #171A20; }
+  body.shot { width: 390px; height: 844px; overflow: hidden; background: #F7F9FC; }
+  .wrap { padding: 26px 30px; }
+  .b-title { font-size: 23px; line-height: 32px; font-weight: 700; color: #14171C; }
+  .b-sub { font-size: 13px; line-height: 20px; color: #5D6472; margin: 4px 0 20px; }
+  .tri { display: flex; gap: 26px; align-items: flex-start; }
+  .cap-col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .cap-t { font-size: 15px; line-height: 22px; font-weight: 700; color: #222732; }
+  .cap-t span { display: block; text-align: center; font-weight: 400; font-size: 12px; color: #68707E; margin-top: 2px; }
+  .shell { width: 390px; height: 844px; border-radius: 42px; overflow: hidden; position: relative; box-shadow: 0 18px 42px rgba(20,28,48,0.15), 0 0 0 1px rgba(20,28,48,0.1), inset 0 0 0 4px #14171C; }
+  body.shot .shell { border-radius: 0; box-shadow: none; }
+
+  .phone { --bg: #F7F9FC; --card: #FFFFFF; --t1: #171A20; --t2: #5A616D; --t3: #8A919E; --inner: rgba(112,122,145,0.08);
+    --ring: #DDE5F0; --sep: rgba(0,0,0,0.10); --btn-ring: #C4D0E2; --glass-bg: rgba(255,255,255,0.84);
+    position: absolute; inset: 0; background: var(--bg); color: var(--t1); }
+  .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 32px; z-index: 22; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; font-size: 14px; line-height: 20px; font-weight: 600; }
+  .topbar { position: absolute; top: 32px; left: 0; right: 0; height: 56px; z-index: 22; display: flex; align-items: center; padding: 0 16px; }
+  .back-btn { width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.86); border: 0.5px solid #DBDBDB; box-shadow: 0 2px 6px rgba(115,132,163,0.08); display: flex; align-items: center; justify-content: center; flex: none; }
+  .page-title { position: absolute; left: 0; right: 0; text-align: center; font-size: 17px; line-height: 22px; font-weight: 600; pointer-events: none; }
+  .top-scrim { position: absolute; top: 0; left: 0; right: 0; height: 108px; z-index: 20; pointer-events: none; background: linear-gradient(to bottom, rgba(247,249,252,0.96) 0%, rgba(247,249,252,0.86) 62%, rgba(247,249,252,0) 100%); }
+
+  .scroll { position: absolute; top: 0; left: 0; right: 0; bottom: 0; padding: 108px 16px 36px; overflow: hidden; z-index: 5; }
+  .card { background: var(--card); border-radius: 26px; border: 0.5px solid var(--ring); box-shadow: 0 2px 8px rgba(115,132,163,0.04); overflow: hidden; }
+  .group { margin-top: 18px; }
+  .group.first { margin-top: 0; }
+  .row { display: flex; align-items: center; }
+  .t1 { color: var(--t1); } .t2 { color: var(--t2); } .t3 { color: var(--t3); }
+  .semi { font-weight: 600; } .med { font-weight: 500; }
+  .ell { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+  .cap { min-height: 26px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2); }
+  .foot { font-size: 12px; line-height: 16px; color: var(--t3); padding: 8px 4px 2px; }
+  .nav-row { height: 52px; padding: 0 16px; display: flex; align-items: center; position: relative; }
+  .sep { position: absolute; bottom: 0; left: 16px; right: 0; height: 0.5px; background: var(--sep); }
+
+  .sw { width: 52px; height: 30px; border-radius: 999px; padding: 2px; display: flex; align-items: center; flex: none; }
+  .sw-knob { width: 28px; height: 26px; border-radius: 999px; background: #FFFFFF; box-shadow: 0 2px 5px rgba(0,0,0,0.16), inset 0 1px 1px rgba(255,255,255,0.8); }
+
+  .seg-wrap { border-radius: 20px; background: var(--inner); padding: 2px; display: flex; align-items: center; height: 40px; }
+  .seg-cell { flex: 1; height: 36px; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; line-height: 20px; color: var(--t2); font-weight: 500; }
+  .seg-cell.on { background: #FFFFFF; color: var(--t1); font-weight: 600; box-shadow: 0 2px 6px rgba(20,28,48,0.12), 0 0 0 0.5px rgba(0,0,0,0.04); }
+
+  .slider-track { height: 6px; border-radius: 99px; background: rgba(112,122,145,0.18); position: relative; }
+  .slider-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: rgba(240,68,68,0.75); }
+  .slider-thumb { position: absolute; top: 50%; transform: translate(-50%, -50%); width: 40px; height: 24px; border-radius: 999px; background: rgba(255,255,255,0.94); box-shadow: 0 3px 8px rgba(20,30,50,0.16), inset 0 0 0 0.5px rgba(0,0,0,0.05); }
+
+  .search-cap { height: 44px; border-radius: 999px; background: var(--card); border: 1px solid var(--btn-ring); box-shadow: 0 2px 6px rgba(115,132,163,0.06); padding: 0 14px; display: flex; align-items: center; gap: 8px; }
+  .btn-cap { height: 52px; border-radius: 999px; background: var(--glass-bg); backdrop-filter: blur(8px); border: 1px solid var(--btn-ring); box-shadow: 0 4px 14px rgba(20,30,50,0.10); display: flex; align-items: center; justify-content: center; }
+  .chip { height: 34px; border-radius: 17px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; white-space: nowrap; background: rgba(112,122,145,0.08); border: 1px solid var(--btn-ring); color: var(--t1); font-weight: 400; }
+  .chip.on { background: rgba(240,68,68,0.10); border: 1px solid rgba(240,68,68,0.32); color: #F04444; font-weight: 600; }
+  .mini-cancel { height: 30px; border-radius: 999px; background: #F9FAFD; border: 1px solid var(--btn-ring); padding: 0 12px; display: inline-flex; align-items: center; font-size: 12px; line-height: 16px; font-weight: 500; color: #F04444; white-space: nowrap; }
+  .empty-note { border: 1px dashed rgba(240,68,68,0.4); border-radius: 20px; padding: 10px 12px 12px; background: rgba(255,255,255,0.5); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const P = {
+  back: '<path d="M14.5 5l-7 7 7 7"/>',
+  chev: '<path d="M9.5 5l7 7-7 7"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  search: '<circle cx="10.8" cy="10.8" r="6.8"/><path d="M15.6 15.6L20.5 20.5"/>',
+  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8 M10 19.5a2.2 2.2 0 0 0 4 0"/>',
+};
+function svg(k, s = 17, c = 'currentColor', sw = 2.0) {
+  return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="flex:none">${P[k]}</svg>`;
+}
+const T = '../team-redesign/assets/';
+const LOGO_BRAND = '../../app/src/main/res/drawable-nodpi/ic_brand_logo.png';
+const ACC = '#F04444';
+
+function chrome(title) {
+  return `<div class="top-scrim"></div>
+    <div class="statusbar"><span>17:43</span><span style="display:flex;gap:5px"><svg width="17" height="11" viewBox="0 0 18 12"><rect x="0" y="7" width="3" height="5" rx="1" fill="currentColor"/><rect x="5" y="5" width="3" height="7" rx="1" fill="currentColor"/><rect x="10" y="2" width="3" height="10" rx="1" fill="currentColor"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x="1" y="1" width="20" height="10" rx="3" fill="currentColor"/></svg></span></div>
+    <div class="topbar"><div class="back-btn">${svg('back', 19, 'var(--t1)', 2.0)}</div><div class="page-title t1">${title}</div></div>
+    <div class="home-bar" style="position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:120px;height:4px;border-radius:99px;background:rgba(0,0,0,0.25);z-index:30"></div>`;
+}
+function sw(on) {
+  return `<div class="sw" style="background:${on ? ACC : 'rgba(120,120,120,0.22)'};justify-content:${on ? 'flex-end' : 'flex-start'}"><div class="sw-knob"></div></div>`;
+}
+function navRow(title, detail, last, chevron = true) {
+  return `<div class="nav-row">
+    ${last ? '' : '<div class="sep"></div>'}
+    <div class="t1 ell" style="flex:1;min-width:0;font-size:17px;line-height:22px;font-weight:400">${title}</div>
+    ${detail ? `<span class="t2" style="font-size:17px;line-height:22px;font-weight:400;white-space:nowrap;${chevron ? 'margin-right:6px' : ''}">${detail}</span>` : ''}
+    ${chevron ? `<span style="display:flex">${svg('chev', 16, 'var(--t3)', 2.0)}</span>` : ''}
+  </div>`;
+}
+function switchRow(title, on, last) {
+  return `<div class="nav-row">
+    ${last ? '' : '<div class="sep"></div>'}
+    <div class="t1 ell" style="flex:1;min-width:0;font-size:17px;line-height:22px">${title}</div>
+    ${sw(on)}
+  </div>`;
+}
+function seg(options, idx) {
+  return `<div class="seg-wrap">${options.map((o, i) => `<div class="seg-cell ${i === idx ? 'on' : ''}">${o}</div>`).join('')}</div>`;
+}
+
+/* 1. 关于（重组后） */
+function aboutPage() {
+  return `<div class="scroll">
+    <div class="card" style="padding:16px">
+      <div class="row" style="gap:12px">
+        <img src="${LOGO_BRAND}" style="width:56px;height:56px;border-radius:13px" />
+        <div style="flex:1;min-width:0">
+          <div class="t1" style="font-size:20px;line-height:25px;font-weight:700">一域</div>
+          <div class="t2" style="font-size:13px;line-height:18px;margin-top:3px">ONEFIELD · 不止于比赛</div>
+        </div>
+        <span class="t2" style="font-size:15px;line-height:20px">v1.0.3</span>
+      </div>
+    </div>
+    <div class="group">
+      <div class="cap"><span>版本与更新</span></div>
+      <div class="card">
+        ${navRow('检查更新', '', false)}
+        ${switchRow('自动检查更新', true, true)}
+      </div>
+      <div class="foot">安装包下载自 Gitee 发布仓库；检测与下载不读取账号 Cookie。</div>
+    </div>
+    <div class="group">
+      <div class="cap"><span>信息与条款</span></div>
+      <div class="card">
+        ${navRow('数据来源', '', false)}
+        ${navRow('用户协议', '', false)}
+        ${navRow('免责声明', '', false)}
+        ${navRow('隐私政策', '', false)}
+        ${navRow('开放源代码许可', '', true)}
+      </div>
+      <div class="foot">一域为非官方第三方客户端，与虎扑、ESPN 均无隶属、合作或背书关系。</div>
+    </div>
+  </div>` + chrome('关于');
+}
+
+/* 2. 外观与液态玻璃（对齐后） */
+function appearancePage() {
+  const accents = [
+    ['珊瑚红', '#F04444', true], ['苹果蓝', '#0A84FF', false], ['极光紫', '#7D4DFF', false], ['翡翠绿', '#00A67D', false], ['琥珀橙', '#E68A00', false],
+  ];
+  return `<div class="scroll">
+    <div class="group first">
+      <div class="cap"><span>外观模式</span></div>
+      <div class="card" style="padding:12px">${seg(['跟随系统', '浅色玻璃', '深色玻璃'], 0)}</div>
+      <div class="foot">默认「跟随系统」，随系统深浅色自动切换；手动选择则固定应用内外观。</div>
+    </div>
+    <div class="group">
+      <div class="cap"><span>主题强调色</span></div>
+      <div class="card">
+        ${accents.map(([label, color, on], i) => `<div class="nav-row">
+          ${i === accents.length - 1 ? '' : '<div class="sep" style="left:60px"></div>'}
+          <div style="width:28px;height:28px;border-radius:50%;background:${color};display:flex;align-items:center;justify-content:center;flex:none">${on ? svg('check', 16, '#FFF', 2.6) : ''}</div>
+          <div class="t1 ${on ? 'semi' : ''}" style="margin-left:16px;font-size:17px;line-height:22px">${label}</div>
+        </div>`).join('')}
+      </div>
+    </div>
+    <div class="group">
+      <div class="cap"><span>液态玻璃与动效</span></div>
+      <div class="card">
+        <div style="padding:12px 16px 14px">
+          <div class="row" style="justify-content:space-between">
+            <span class="t1" style="font-size:17px;line-height:22px">玻璃通透度</span>
+            <span class="t2" style="font-size:17px;line-height:22px">默认</span>
+          </div>
+          <div style="height:40px;display:flex;align-items:center;margin-top:2px">
+            <div class="slider-track" style="width:100%"><div class="slider-fill" style="width:50%"></div><div class="slider-thumb" style="left:50%"></div></div>
+          </div>
+        </div>
+        <div style="margin:0 16px;height:0.5px;background:var(--sep)"></div><div class="nav-row">
+          <div class="t1 ell" style="flex:1;font-size:17px;line-height:22px">减少动态效果</div>
+          ${sw(false)}
+        </div>
+      </div>
+      <div class="foot">通透度越高越柔润；减少动态效果会关闭页面切换滑动与弹性形变。</div>
+    </div>
+  </div>` + chrome('外观与液态玻璃');
+}
+
+/* 3. 球队筛选（对齐后） */
+function chip(label, logo, on) {
+  return `<div class="chip ${on ? 'on' : ''}"><img src="${T}${logo}" style="width:20px;height:20px;object-fit:contain" />${label}${on ? svg('check', 13, ACC, 2.2) : ''}</div>`;
+}
+function filterPage() {
+  return `<div class="scroll" style="padding-bottom:120px">
+    <div class="search-cap"><span style="display:flex;color:var(--t3)">${svg('search', 18, 'var(--t3)', 2)}</span><span class="t3" style="font-size:15px;line-height:20px">搜索球队名称，如：勇士 / 湖人</span></div>
+    <div class="row" style="justify-content:space-between;height:44px;padding:0 4px;margin-top:2px">
+      <span class="t2" style="font-size:13px;line-height:18px">已选 3 支球队，仅显示相关场次</span>
+      <span style="color:${ACC};font-size:13px;line-height:18px;font-weight:600">重置</span>
+    </div>
+    <div class="group" style="margin-top:8px">
+      <div class="cap"><span>NBA（6）</span></div>
+      <div class="card" style="padding:12px">
+        <div class="row" style="justify-content:space-between;height:36px;margin-bottom:6px;padding:0 2px">
+          <span class="t3" style="font-size:12px;line-height:16px">已选 3 / 6</span>
+          <span style="color:${ACC};font-size:12px;line-height:16px;font-weight:500">全选本组</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          ${chip('湖人', 'lal.png', true)}
+          ${chip('76人', 'team_20.png', true)}
+          ${chip('掘金', 'team_7.png', true)}
+          ${chip('凯尔特人', 'team_2.png', false)}
+          ${chip('步行者', 'team_11.png', false)}
+          ${chip('魔术', 'team_19.png', false)}
+        </div>
+      </div>
+    </div>
+    <div class="group">
+      <div class="cap"><span>CBA（4）</span></div>
+      <div class="card" style="padding:12px;height:58px">
+        <div class="row" style="justify-content:space-between;height:36px">
+          <span class="t3" style="font-size:12px;line-height:16px">共 4 支球队</span>
+          <span style="color:${ACC};font-size:12px;line-height:16px;font-weight:500">全选本组</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div style="position:absolute;left:0;right:0;bottom:0;height:116px;z-index:12;background:linear-gradient(to bottom, rgba(247,249,252,0), rgba(247,249,252,0.92) 34%, rgba(247,249,252,1));display:flex;flex-direction:column;justify-content:flex-end;padding:0 16px 24px">
+    <div class="btn-cap"><span style="color:${ACC};font-size:16px;line-height:21px;font-weight:600">完成 · 已选 3 支球队</span></div>
+  </div>` + chrome('球队筛选');
+}
+
+/* 4. 使用偏好（基准模板） */
+function prefsPage() {
+  return `<div class="scroll">
+    <div class="group first">
+      <div class="cap"><span>启动与比赛</span></div>
+      <div class="card">
+        ${navRow('启动时打开', '首页', false)}
+        ${navRow('比赛页默认赛事', '全部赛事', true)}
+      </div>
+    </div>
+    <div class="group">
+      <div class="cap"><span>比赛筛选</span></div>
+      <div class="card">
+        ${switchRow('启动时自动应用球队筛选', true, false)}
+        ${switchRow('当天无赛程跳到最近比赛日', false, true)}
+      </div>
+      <div class="foot">关闭自动应用后，已选球队仍保留，可在比赛页随时恢复筛选。</div>
+    </div>
+    <div class="group">
+      <div class="cap"><span>默认提前提醒时间</span></div>
+      <div class="card" style="padding:12px">${seg(['15 分钟', '30 分钟', '1 小时'], 0)}</div>
+    </div>
+    <div class="group">
+      <div class="cap"><span>通知与提醒</span></div>
+      <div class="card">
+        ${navRow('本地通知权限', '已开启', false)}
+        ${navRow('已设开赛提醒', '2 场', false)}
+        ${switchRow('首页显示关注球队赛程', true, true)}
+      </div>
+      <div class="foot">本机定时通知不使用推送服务器；系统限制后台运行可能影响准时送达。</div>
+    </div>
+  </div>` + chrome('使用偏好');
+}
+
+/* 5. 已设开赛提醒（有数据 + 空态示意） */
+function remindRow(homeAway, sub, last) {
+  return `<div class="row" style="min-height:64px;padding:10px 10px 10px 16px;gap:10px;position:relative">
+    ${last ? '' : '<div class="sep"></div>'}
+    <div style="flex:1;min-width:0">
+      <div class="t1 ell" style="font-size:15px;line-height:20px;font-weight:500">${homeAway}</div>
+      <div class="t2" style="font-size:12px;line-height:16px;margin-top:3px;white-space:nowrap">${sub}</div>
+    </div>
+    <div style="height:44px;display:flex;align-items:center;flex:none"><span class="mini-cancel">取消</span></div>
+  </div>`;
+}
+function remindersPage() {
+  return `<div class="scroll">
+    <div class="group first">
+      <div class="cap"><span>已设提醒（2 场）</span></div>
+      <div class="card">
+        ${remindRow('湖人 vs 76人', '12月26日 06:00 开赛 · 提前 15 分钟', false)}
+        ${remindRow('掘金 vs 森林狼', '12月26日 09:30 开赛 · 提前 30 分钟', true)}
+      </div>
+      <div class="foot">点击左侧比赛信息直达详情；取消后立即停止本机定时通知。</div>
+    </div>
+
+    <div class="empty-note" style="margin-top:26px">
+      <div style="font-size:11px;line-height:15px;font-weight:600;color:#F04444;margin-bottom:8px">▼ 无提醒时的空态样式（同一位置替换上方列表）</div>
+      <div class="card" style="padding:24px 18px;display:flex;flex-direction:column;align-items:center;gap:8px">
+        <div style="width:48px;height:48px;border-radius:50%;background:rgba(240,68,68,0.08);display:flex;align-items:center;justify-content:center">${svg('bell', 24, ACC, 1.8)}</div>
+        <div class="t1" style="font-size:15px;line-height:20px;font-weight:600">暂无已设的开赛提醒</div>
+        <div class="t2" style="font-size:12px;line-height:18px;text-align:center">在未开赛的比赛详情右上角点铃铛，即可开启本机定时提醒</div>
+      </div>
+    </div>
+  </div>` + chrome('已设开赛提醒');
+}
+
+/* 6. 数据来源（阅读行高 15/22） */
+function sourcesPage() {
+  const items = [
+    ['社区与赛程比分', '社区帖子、回帖、板块与搜索内容来自虎扑公开网页与公开接口；比赛赛程与比分主要来自虎扑公开赛程接口，NBA 比赛结合 ESPN 公开比分数据补全状态与队徽；文字直播实录与部分球员中文名参考虎扑公开比赛资料。内容版权归虎扑平台与原用户作者所有。'],
+    ['胜率与模型预测', '比赛胜率走势与赛前模型预测概率来自 ESPN 公开赛况模型（winprobability 与 predictor）。概率数值仅作观赛参考，不代表任何结果承诺；部分场次未提供赛前模型预测时，应用内不展示该概率。'],
+    ['球队、球员与场馆数据', '积分榜、球队战绩、球员技术统计与赛季场均、伤停报告、数据王、交锋与场馆信息来自 ESPN 公开赛况与统计接口；队徽、赛事名称与相关商标权利归 ESPN、虎扑或各自原始权利人所有。'],
+  ];
+  return `<div class="scroll" style="display:flex;flex-direction:column;gap:14px">
+    ${items.map(([t, b]) => `<div class="card" style="padding:18px">
+      <div class="t1 semi" style="font-size:17px;line-height:22px">${t}</div>
+      <div class="t1" style="font-size:15px;line-height:22px;margin-top:8px">${b}</div>
+    </div>`).join('')}
+    <div class="foot" style="margin-top:-2px">一域为非官方第三方客户端，与虎扑、ESPN 均无隶属、合作或背书关系。</div>
+  </div>` + chrome('数据来源');
+}
+
+const PAGES = { about: aboutPage, appearance: appearancePage, filter: filterPage, prefs: prefsPage, reminders: remindersPage, sources: sourcesPage };
+function makePhone(html) {
+  const p = document.createElement('div'); p.className = 'phone'; p.innerHTML = html; return p;
+}
+
+const qs = new URLSearchParams(location.search);
+if (qs.get('shot') === '1') {
+  document.body.classList.add('shot');
+  const sh = document.createElement('div'); sh.className = 'shell';
+  sh.appendChild(makePhone((PAGES[qs.get('p')] || aboutPage)()));
+  document.getElementById('app').appendChild(sh);
+} else {
+  const b = qs.get('b') || '1';
+  const sets = {
+    '1': {
+      title: '「我的」二级页面设计图 · 第一板（3 个主要二级主页）',
+      sub: '统一 SubPageScaffold 顶栏 · 组标题紧贴卡片（组间距 18dp）· 26dp 圆角组卡 · 52dp 标准无图标行（右侧 Detail 或 Switch）· 标准 SectionFooter',
+      items: [
+        { t: '① 关于（重组后，顶栏与入口统一「关于」）', s: '删掉主页大段免责正文 · 数据来源并入 5 行纯文字卡 · 开关行字号统一 17/22', fn: aboutPage },
+        { t: '② 外观与液态玻璃（对齐后）', s: '标题与入口一致 · 减少动态开关行 64→52dp · 组标题紧贴卡片 · 滑块值改 text2 Detail', fn: appearancePage },
+        { t: '③ 球队筛选（从「我的」与比赛页共用）', s: '标题与入口统一「球队筛选」 · 组卡圆角 20→26dp · 组标题紧贴卡片，功能逻辑不变', fn: filterPage },
+      ],
+    },
+    '2': {
+      title: '「我的」二级页面设计图 · 第二板（使用偏好 + 三级子页）',
+      sub: '使用偏好与单选子页已是标准模板 · 已设提醒整行热区撑满 + 26dp 组卡 + 标准空态 · 数据来源正文行高 15/20 → 15/22',
+      items: [
+        { t: '④ 使用偏好（现有基准模板，不动）', s: '刚做好的 iOS 27 分组样板，其它页向它对齐', fn: prefsPage },
+        { t: '⑤ 已设开赛提醒（微调 + 空态规范）', s: '组标题补「已设提醒（N 场）」 · 左侧点击区撑满行高 · 空态加图标与说明层级', fn: remindersPage },
+        { t: '⑥ 数据来源（仅行高与间距微调）', s: '正文行高改 15/22 阅读档，内容不变 · 法律文档页同步改 15/22', fn: sourcesPage },
+      ],
+    },
+  };
+  const cfg = sets[b] || sets['1'];
+  const w = document.createElement('div'); w.className = 'wrap';
+  w.innerHTML = `<div class="b-title">${cfg.title}</div><div class="b-sub">${cfg.sub}</div><div class="tri" id="tri"></div>`;
+  document.getElementById('app').appendChild(w);
+  const tri = document.getElementById('tri');
+  cfg.items.forEach(c => {
+    const col = document.createElement('div'); col.className = 'cap-col';
+    col.innerHTML = `<div class="cap-t">${c.t}<span>${c.s}</span></div>`;
+    const sh = document.createElement('div'); sh.className = 'shell';
+    sh.appendChild(makePhone(c.fn())); col.appendChild(sh); tri.appendChild(col);
+  });
+}
+</script>
+</body>
+</html>

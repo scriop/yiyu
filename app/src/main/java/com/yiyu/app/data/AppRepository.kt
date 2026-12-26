@@ -84,6 +84,13 @@ class AppRepository(
             HomeChannel("digital", "数码"),
         )
 
+        fun threadPageUrl(tid: String, page: Int): String {
+            val cleanTid = tid.filter { it.isDigit() }
+            if (cleanTid.isEmpty()) throw IllegalArgumentException("无效帖子 ID")
+            val p = page.coerceAtLeast(1)
+            return if (p == 1) "https://bbs.hupu.com/$cleanTid.html" else "https://bbs.hupu.com/$cleanTid-$p.html"
+        }
+
         const val ESPN_UA = "okhttp/4.12.0"
         private const val NBA_PLAYER_DETAIL_CACHE_PREFIX = "nba_player_detail_model_v3_"
         private const val SHOT_POINTS_CACHE_TTL_MS = 30L * 24L * 3600L * 1000L
@@ -157,10 +164,12 @@ class AppRepository(
                     kotlinx.coroutines.delay(600L)
                     continue
                 }
+                android.util.Log.w("HttpGet", "HTTP ${outcome.first} for $url")
                 return@withContext null
             } catch (ce: kotlinx.coroutines.CancellationException) {
                 throw ce
             } catch (e: Exception) {
+                android.util.Log.w("HttpGet", "GET error attempt=$attempt for $url: ${e.javaClass.simpleName}: ${e.message}")
                 if (attempt == 0) {
                     kotlinx.coroutines.delay(300L)
                     continue
@@ -292,26 +301,50 @@ class AppRepository(
         diskCache.readAnyAge(key)?.let { HupuFeedParser.parseCategories(it) } ?: emptyList()
     }
 
-    suspend fun loadThreadDetail(tid: String, forceRefresh: Boolean = false): Result<ThreadDetail> = withContext(Dispatchers.IO) {
+    suspend fun loadThreadDetail(tid: String, forceRefresh: Boolean = false, page: Int = 1): Result<ThreadDetail> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanTid = tid.filter { it.isDigit() }
             if (cleanTid.isEmpty()) error("无效帖子 ID")
-            val key = "thread_$cleanTid"
+            val p = page.coerceAtLeast(1)
+            val key = if (p == 1) "thread_$cleanTid" else "thread_${cleanTid}_p$p"
             if (!forceRefresh) {
                 diskCache.read(key, 5 * 60_000L)?.let { cachedHtml ->
                     HupuThreadParser.parseThreadDetail(cachedHtml)?.let { return@runCatching it }
                 }
             }
-            val html = httpGet("https://bbs.hupu.com/$cleanTid.html", referer = "https://bbs.hupu.com/")
+            val html = httpGet(
+                threadPageUrl(cleanTid, p),
+                referer = if (p == 1) "https://bbs.hupu.com/" else threadPageUrl(cleanTid, 1),
+            )
             if (html != null) {
                 val parsed = HupuThreadParser.parseThreadDetail(html)
                 if (parsed != null) {
                     diskCache.write(key, html)
                     return@runCatching parsed
                 }
+                android.util.Log.w("HttpGet", "parseThreadDetail null for tid=$cleanTid page=$p htmlLen=${html.length}")
             }
             diskCache.readAnyAge(key)?.let { HupuThreadParser.parseThreadDetail(it) }
                 ?: error("帖子加载失败，请稍后重试")
+        }
+    }
+
+    suspend fun loadFloorReplies(tid: String, pid: String, maxpid: String? = null): Result<Pair<List<FloorSubReply>, String?>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanTid = tid.filter { it.isDigit() }
+            val cleanPid = pid.filter { it.isDigit() }
+            val cleanMaxpid = maxpid?.filter { it.isDigit() }.orEmpty()
+            if (cleanTid.isEmpty() || cleanPid.isEmpty()) throw IllegalArgumentException("无效 ID")
+            val url = "https://m.hupu.com/api/v2/bbs-reply-detail/$cleanTid-$cleanPid" +
+                if (cleanMaxpid.isNotEmpty()) "?maxpid=$cleanMaxpid" else ""
+            val raw = httpGet(
+                url,
+                ua = DESKTOP_UA,
+                referer = "https://m.hupu.com/bbs/$cleanTid.html",
+                isHupu = true,
+                accept = "application/json, text/plain, */*",
+            ) ?: error("网络请求失败")
+            HupuThreadParser.parseFloorReplies(raw)
         }
     }
 
@@ -818,21 +851,22 @@ class AppRepository(
     ): WinProbSummary? = withContext(Dispatchers.IO) {
         if (leaguePath !in ESPN_LEAGUES) return@withContext null
         if (!eventId.all { it.isDigit() }) return@withContext null
-        val memKey = "summary_v7_${eventId}_${matchCompleted}"
+        val memKey = "summary_v8_${eventId}_${matchCompleted}"
+        val diskKey = "summary_disk_v8_${eventId}_${if (matchCompleted) "f" else "n"}"
         if (!forceRefresh) {
             (memoryCache[memKey] as? Pair<Long, WinProbSummary>)?.let { (ts, s) ->
                 val ttl = when {
-                    matchCompleted -> 24 * 3600_000L
-                    s.points.isEmpty() -> 60_000L
-                    else -> 20_000L
+                    s.isCompleted -> 10 * 60_000L
+                    s.points.isEmpty() -> 45_000L
+                    else -> 15_000L
                 }
                 if (System.currentTimeMillis() - ts < ttl) return@withContext s
             }
-            val ttl = if (matchCompleted) 24 * 3600_000L else 25_000L
-            diskCache.read("summary_disk_v7_$eventId", ttl)?.let { raw ->
+            val ttl = if (matchCompleted) 30 * 60_000L else 20_000L
+            diskCache.read(diskKey, ttl)?.let { raw ->
                 SummaryCacheCodec.fromJson(raw)?.let { s ->
                     memoryCache[memKey] = System.currentTimeMillis() to s
-                    return@withContext s
+                    return@withContext applyPlayerCnNames(s)
                 }
             }
         }
@@ -853,16 +887,16 @@ class AppRepository(
             val parsed = EspnParser.parseSummary(raw, eventId, leaguePath, matchCompleted)
             if (parsed != null && (
                 parsed.points.isNotEmpty() || parsed.modelPrediction != null || parsed.playerBoxes.isNotEmpty() || parsed.plays.isNotEmpty() ||
-                    parsed.injuries.isNotEmpty() || parsed.seasonSeriesSummary.isNotBlank() || parsed.seasonSeriesItems.isNotEmpty() ||
+                    parsed.teamStats.isNotEmpty() || parsed.injuries.isNotEmpty() || parsed.seasonSeriesSummary.isNotBlank() || parsed.seasonSeriesItems.isNotEmpty() ||
                     parsed.gameInfo != null || parsed.homeLeaders != null || parsed.awayLeaders != null
             )) {
                 val named = applyPlayerCnNames(parsed)
                 memoryCache[memKey] = System.currentTimeMillis() to named
-                diskCache.write("summary_disk_v7_$eventId", SummaryCacheCodec.toJson(named))
+                diskCache.write(diskKey, SummaryCacheCodec.toJson(named))
                 return@withContext named
             }
         }
-        diskCache.readAnyAge("summary_disk_v7_$eventId")?.let { SummaryCacheCodec.fromJson(it) }
+        diskCache.readAnyAge(diskKey)?.let { SummaryCacheCodec.fromJson(it) }
             ?.let { applyPlayerCnNames(it) }
     }
 
@@ -914,10 +948,26 @@ class AppRepository(
             }
             if (players != box.players) box.copy(players = players) else box
         }
+        val boxCnById = HashMap<String, String>()
+        for (b in boxes) {
+            for (p in b.players) {
+                val cn = p.nameCn?.takeIf { it.isNotBlank() } ?: playerCnFor(p.name)
+                if (!cn.isNullOrBlank() && p.athleteId.isNotBlank()) boxCnById[p.athleteId] = cn
+            }
+        }
         val injuries = summary.injuries.map { ti ->
             val items = ti.items.map { item ->
-                val cn = playerCnFor(item.athleteName) ?: item.athleteName
-                if (cn != item.athleteName) item.copy(athleteName = cn) else item
+                val resolved = EspnMatchMapping.resolveInjuryPlayerName(
+                    enName = item.athleteName,
+                    athleteId = item.athleteId,
+                    dictCn = playerCnFor(item.athleteName),
+                    boxCnById = boxCnById,
+                )
+                val detailCn = EspnMatchMapping.injuryDetailTextCn(item.detailText)
+                if (resolved != item.athleteName || detailCn != item.detailText) {
+                    changed = true
+                    item.copy(athleteName = resolved, detailText = detailCn)
+                } else item
             }
             if (items != ti.items) {
                 changed = true
