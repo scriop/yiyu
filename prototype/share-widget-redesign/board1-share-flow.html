@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>分享流程设计</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1680px; background: #F2F4F8; color: #171A21;
+    font-family: "PingFang SC", "MiSans", "Microsoft YaHei", sans-serif; padding: 34px 40px 38px;
+  }
+  h1 { font-size: 32px; font-weight: 800; }
+  .sub { margin-top: 8px; font-size: 17px; color: #5A6372; line-height: 1.5; }
+  .flow-line { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 15px; font-weight: 600; color: #D93232; }
+  .row { display: flex; justify-content: space-between; gap: 28px; margin-top: 26px; }
+  .col { flex: 1; display: flex; flex-direction: column; align-items: center; }
+  .col-cap { width: 440px; margin-bottom: 14px; }
+  .col-title { font-size: 21px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+  .num { background: #1F2530; color: #fff; border-radius: 50%; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; }
+  .col-desc { font-size: 15px; color: #5C6575; margin-top: 6px; line-height: 1.45; }
+
+  .phone {
+    width: 440px; height: 930px; background: #F2F2F7; border: 7px solid #191C22; border-radius: 52px;
+    position: relative; overflow: hidden; box-shadow: 0 14px 30px rgba(20,25,40,.10);
+  }
+  .sbar { height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 15px; font-weight: 700; background: rgba(242,242,247,.92); }
+  .tbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; position: relative; }
+  .tbar-title { position: absolute; left: 0; right: 0; text-align: center; font-size: 17px; font-weight: 600; pointer-events: none; }
+  .r-btns { display: flex; gap: 10px; align-items: center; position: relative; z-index: 2; }
+  .rbtn { width: 44px; height: 44px; border-radius: 50%; background: #F9FAFD; border: 1px solid #C4D0E2; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(35,42,54,.06); }
+  .backbtn { width: 44px; height: 44px; border-radius: 50%; background: #F9FAFD; border: 1px solid #C4D0E2; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 600; position: relative; z-index: 2; }
+  .content { padding: 8px 16px 0; }
+
+  .score-card { background: rgba(255,255,255,.96); border: 1px solid #D7DFEA; border-radius: 26px; padding: 20px 18px 18px; }
+  .league-lbl { text-align: center; font-size: 13px; color: #5A6069; font-weight: 500; }
+  .match-row { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; }
+  .team { width: 96px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .team img { width: 56px; height: 56px; object-fit: contain; }
+  .team span { font-size: 15px; font-weight: 600; }
+  .mid-score { font-size: 40px; font-weight: 800; letter-spacing: 0.5px; font-variant-numeric: tabular-nums; }
+  .status-pill { margin-top: 8px; display: inline-block; font-size: 12px; background: #F4F6F9; color: #5A6069; padding: 3px 10px; border-radius: 99px; }
+  .card2 { margin-top: 14px; background: rgba(255,255,255,.96); border: 1px solid #D7DFEA; border-radius: 26px; padding: 16px; }
+  .card2-h { display: flex; justify-content: space-between; font-size: 15px; font-weight: 700; }
+  .card2-h small { font-size: 12px; color: #616975; font-weight: 400; }
+  .prob-row { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
+  .prob-big { font-size: 28px; font-weight: 800; }
+  .red { color: #F04444; }
+  .bar { margin-top: 10px; height: 8px; border-radius: 99px; background: #E3E7EE; overflow: hidden; display: flex; }
+  .bar i { display: block; height: 100%; background: #F04444; }
+  .seg { margin-top: 14px; height: 44px; border-radius: 99px; background: rgba(118,118,128,.12); display: flex; padding: 3px; }
+  .seg div { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: #5A6069; }
+  .seg .on { background: #F9FAFD; border-radius: 99px; color: #D91111; box-shadow: 0 1px 3px rgba(0,0,0,.08); border: 1px solid #E3E8F0; }
+
+  .overlay { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: rgba(41,41,58,.30); display: flex; align-items: flex-end; padding: 0 16px 22px; }
+  .sheet {
+    width: 100%; background: #FCFDFE; border: 1px solid #DCE2EC; border-radius: 34px; padding: 0 14px 14px;
+    box-shadow: 0 -6px 24px rgba(20,25,40,.08);
+  }
+  .grab { width: 36px; height: 5px; border-radius: 99px; background: #C7C7CC; margin: 8px auto 0; }
+  .sheet-body { padding: 12px 8px 0; }
+  .sheet-title { font-size: 17px; line-height: 22px; font-weight: 600; }
+  .sheet-sub { font-size: 15px; line-height: 22px; color: #5A6069; margin-top: 6px; }
+  .pill-btn { height: 48px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600; margin-top: 10px; }
+  .p-primary { background: #E81313; color: #FFFFFF; }
+  .p-secondary { background: rgba(118,118,128,.12); color: #10141F; font-weight: 500; }
+
+  .poster-wrap { padding: 14px 0 0; display: flex; justify-content: center; }
+  .poster-mini {
+    width: 270px; height: 360px; background: #F2F2F7; border: 1px solid #DCE2EC; border-radius: 22px; padding: 12px;
+    box-shadow: 0 8px 22px rgba(25,35,55,.10);
+  }
+  .pm-card { background: #FFFFFF; border-radius: 18px; height: 100%; padding: 13px 13px 10px; display: flex; flex-direction: column; border: 1px solid #EEF1F6; }
+  .pm-top { display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: #616975; }
+  .pm-pill { background: #F1F3F7; color: #3E4653; padding: 2px 7px; border-radius: 99px; font-weight: 600; font-size: 9px; }
+  .pm-match { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
+  .pm-team { width: 64px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; }
+  .pm-team img { width: 40px; height: 40px; object-fit: contain; }
+  .pm-score { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .pm-box { margin-top: 14px; background: #F4F6F9; border-radius: 12px; padding: 10px; }
+  .pm-box-cap { font-size: 9px; color: #616975; display: flex; justify-content: space-between; }
+  .pm-nums { display: flex; justify-content: space-between; font-size: 18px; font-weight: 800; margin-top: 5px; }
+  .pm-foot { margin-top: auto; border-top: 1px solid #EEF1F5; padding-top: 8px; display: flex; align-items: center; justify-content: space-between; font-size: 9px; color: #616975; }
+  .pm-brand { display: flex; align-items: center; gap: 5px; font-weight: 700; color: #28303D; }
+  .pm-brand img { width: 16px; height: 16px; border-radius: 4px; }
+
+  .save-note { text-align: center; font-size: 13px; color: #616975; margin-top: 12px; }
+  .bottom-btns { position: absolute; left: 16px; right: 16px; bottom: 22px; display: flex; gap: 10px; }
+  .bottom-btns .pill-btn { flex: 1; margin-top: 0; }
+
+  .callout { margin-top: 16px; width: 440px; background: #FFFFFF; border: 1px solid #DCE2EC; border-radius: 18px; padding: 14px 18px; font-size: 15px; line-height: 1.55; color: #333B49; }
+  .callout b { color: #171A21; }
+</style>
+</head>
+<body>
+  <h1>第三档 · 比分分享流程设计（详情页入口 → 分享面板 → 图片预览页）</h1>
+  <div class="sub">严格对齐项目液态玻璃弹窗规范：Overlay 纯色半透明不二次模糊、面板圆角 34dp、48dp 胶囊按钮、主按钮实色用 <b>accentFill</b>（保证白字 ≥4.5:1）、带抓手且可下滑关闭。海报图片在本地离屏绘制，不上传服务器。</div>
+
+  <div class="row">
+    <!-- 屏 1 -->
+    <div class="col">
+      <div class="col-cap">
+        <div class="col-title"><span class="num">1</span>比赛详情顶栏加「分享」圆钮</div>
+        <div class="col-desc">未开赛为「分享 + 提醒铃铛」双圆钮（间距 10dp）；进行中/完赛原本右上为空，放单个「分享」圆钮。</div>
+      </div>
+      <div class="phone">
+        <div class="sbar"><span>05:30</span><span>5G ▰</span></div>
+        <div class="tbar">
+          <div class="backbtn">‹</div>
+          <div class="tbar-title">比赛详情</div>
+          <div class="r-btns">
+            <div class="rbtn" title="分享">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#28303D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.5M8 7.5L12 3.5l4 4M5.5 12.5H5a1.5 1.5 0 0 0-1.5 1.5v5A1.5 1.5 0 0 0 5 20.5h14a1.5 1.5 0 0 0 1.5-1.5v-5a1.5 1.5 0 0 0-1.5-1.5H19"/></svg>
+            </div>
+            <div class="rbtn" title="开赛提醒">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#28303D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10 19.5a2.2 2.2 0 0 0 4 0"/></svg>
+            </div>
+          </div>
+        </div>
+        <div class="content">
+          <div class="score-card">
+            <div class="league-lbl">NBA常规赛 · 12月27日 周六</div>
+            <div class="match-row">
+              <div class="team"><img src="assets/nba_lal.png"><span>湖人</span></div>
+              <div style="text-align:center"><div class="mid-score">06:00</div><span class="status-pill">未开始</span></div>
+              <div class="team"><img src="assets/nba_phi.png"><span>76人</span></div>
+            </div>
+          </div>
+          <div class="card2">
+            <div class="seg" style="margin-top:0"><div class="on">比赛前瞻</div><div>球员数据</div><div>文字直播</div></div>
+          </div>
+          <div class="card2">
+            <div class="card2-h"><span>赛前模型预测</span><small>仅供参考</small></div>
+            <div class="prob-row"><span class="prob-big red">54.2%</span><span style="font-size:13px;color:#616975">主客胜率预测</span><span class="prob-big">45.8%</span></div>
+            <div class="bar"><i style="width:54.2%"></i></div>
+          </div>
+          <div class="card2">
+            <div class="card2-h"><span>赛季数据王</span></div>
+            <div style="margin-top:14px;color:#616975;font-size:13px">得分 / 篮板 / 助攻 对比数据卡…</div>
+          </div>
+        </div>
+      </div>
+      <div class="callout"><b>顶栏不拥挤：</b>双圆钮总宽 98dp，二级页顶栏本就会按右侧宽度对称预留空间，「比赛详情」标题仍屏幕居中，左右按钮之间、与标题之间不重叠。</div>
+    </div>
+
+    <!-- 屏 2 -->
+    <div class="col">
+      <div class="col-cap">
+        <div class="col-title"><span class="num">2</span>点击分享 · 底部玻璃操作面板</div>
+        <div class="col-desc">三个选择足够清楚：出分享图（主推荐）、复制纯文字赛程、取消。不做外部赛事链接跳转猜测。</div>
+      </div>
+      <div class="phone">
+        <div class="sbar"><span>05:30</span><span>5G ▰</span></div>
+        <div class="tbar">
+          <div class="backbtn">‹</div>
+          <div class="tbar-title">比赛详情</div>
+          <div class="r-btns">
+            <div class="rbtn"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#28303D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.5M8 7.5L12 3.5l4 4M5.5 12.5H5a1.5 1.5 0 0 0-1.5 1.5v5A1.5 1.5 0 0 0 5 20.5h14a1.5 1.5 0 0 0 1.5-1.5v-5a1.5 1.5 0 0 0-1.5-1.5H19"/></svg></div>
+            <div class="rbtn"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#28303D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M10 19.5a2.2 2.2 0 0 0 4 0"/></svg></div>
+          </div>
+        </div>
+        <div class="content" style="filter:blur(0px)">
+          <div class="score-card" style="opacity:.85">
+            <div class="league-lbl">NBA常规赛 · 12月27日 周六</div>
+            <div class="match-row">
+              <div class="team"><img src="assets/nba_lal.png"><span>湖人</span></div>
+              <div style="text-align:center"><div class="mid-score">06:00</div><span class="status-pill">未开始</span></div>
+              <div class="team"><img src="assets/nba_phi.png"><span>76人</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="overlay">
+          <div class="sheet">
+            <div class="grab"></div>
+            <div class="sheet-body">
+              <div class="sheet-title">分享本场比赛</div>
+              <div class="sheet-sub">湖人 vs 76人 · 12月27日 06:00</div>
+            </div>
+            <div class="pill-btn p-primary" style="margin-top:22px">生成比分分享图</div>
+            <div class="pill-btn p-secondary">复制文字赛程信息</div>
+            <div class="pill-btn p-secondary">取消</div>
+          </div>
+        </div>
+      </div>
+      <div class="callout"><b>「复制文字赛程信息」</b>直接复制本地拼好的纯文本（如「NBA常规赛 · 湖人 vs 76人 · 12月27日 06:00（北京时间） · 来自一域」）到剪贴板并弹轻提示「已复制赛程信息」，稳定零外链风险。</div>
+    </div>
+
+    <!-- 屏 3 -->
+    <div class="col">
+      <div class="col-cap">
+        <div class="col-title"><span class="num">3</span>生成后进入全屏「分享图片」页</div>
+        <div class="col-desc">海报大图看得清细节，底部固定「保存图片」和「分享图片」两个大按钮；保存到相册无需存储权限。</div>
+      </div>
+      <div class="phone">
+        <div class="sbar"><span>05:30</span><span>5G ▰</span></div>
+        <div class="tbar">
+          <div class="backbtn">‹</div>
+          <div class="tbar-title">分享图片</div>
+          <div class="r-btns" style="width:44px"></div>
+        </div>
+        <div class="content">
+          <div class="poster-wrap">
+            <div class="poster-mini">
+              <div class="pm-card">
+                <div class="pm-top"><span class="pm-pill">NBA常规赛</span><span>12月27日 周六</span></div>
+                <div class="pm-match">
+                  <div class="pm-team"><img src="assets/nba_lal.png"><span>湖人</span></div>
+                  <div style="text-align:center"><div class="pm-score">06:00</div><span style="font-size:9px;background:#F1F3F7;padding:2px 7px;border-radius:99px;color:#616975">未开始</span></div>
+                  <div class="pm-team"><img src="assets/nba_phi.png"><span>76人</span></div>
+                </div>
+                <div class="pm-box">
+                  <div class="pm-box-cap"><span>赛前模型胜率</span><span>仅供参考</span></div>
+                  <div class="pm-nums"><span class="red">54.2%</span><span>45.8%</span></div>
+                  <div class="bar" style="height:6px;margin-top:6px"><i style="width:54.2%"></i></div>
+                </div>
+                <div class="pm-foot"><span class="pm-brand"><img src="assets/ic_brand_logo.png">一域 ONEFIELD</span><span>不止于比赛</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="save-note">1080 × 1440 px · PNG 高清图 · 本地生成不上传</div>
+          <div style="margin-top:16px;background:rgba(255,255,255,.96);border:1px solid #D7DFEA;border-radius:22px;padding:14px 16px;font-size:13px;line-height:1.6;color:#5A6069">
+            <b style="color:#171A21">保存到相册：</b>通过系统 MediaStore 直接写入「图片/ONEFIELD」相册，Android 10 及以上<b style="color:#171A21">无需申请存储权限</b>。<br>
+            <b style="color:#171A21">分享图片：</b>调起系统原生分享面板，可直接发微信、虎扑或保存到其它应用。
+          </div>
+        </div>
+        <div class="bottom-btns">
+          <div class="pill-btn p-secondary">保存图片</div>
+          <div class="pill-btn p-primary">分享图片</div>
+        </div>
+      </div>
+      <div class="callout"><b>保存反馈走界面内轻提示：</b>保存成功弹 Toast「已保存到相册」，保存按钮短暂显示「已保存 ✓」；失败提示「保存失败，请检查相册权限」，不用 Alert 打断。</div>
+    </div>
+  </div>
+</body>
+</html>

@@ -39,7 +39,7 @@ fun AccentTextButton(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(percent = 50))
-            .background(colors.accent, RoundedCornerShape(percent = 50))
+            .background(colors.accentFill, RoundedCornerShape(percent = 50))
             .liquidButtonPress(onClick = onClick)
             .padding(horizontal = 20.dp)
             .heightIn(min = 44.dp),

@@ -58,6 +58,7 @@ data class LiquidGlassColors(
     val badgeRed: Color,
     val cardBlurDp: Dp,
     val glassLevel: Int,
+    val accentFill: Color = accent,
 ) {
     val l1Sheen: Brush
         get() = Brush.linearGradient(
@@ -72,6 +73,7 @@ data class LiquidGlassColors(
 fun buildLiquidColors(dark: Boolean, accentIndex: Int, glassLevel: Int): LiquidGlassColors {
     val accent = AccentPresets.getOrElse(accentIndex) { AccentPresets[0] }.color
     val accentText = Color(AccentTextColors.forAccent(dark, accentIndex))
+    val accentFill = Color(AccentFillColors.forAccent(accentIndex))
     val level = glassLevel.coerceIn(0, 4)
     val l1AlphaLight = floatArrayOf(0.80f, 0.88f, 0.96f, 0.98f, 1.0f)[level]
     val l1AlphaDark = floatArrayOf(0.52f, 0.66f, 0.80f, 0.90f, 0.97f)[level]
@@ -109,6 +111,7 @@ fun buildLiquidColors(dark: Boolean, accentIndex: Int, glassLevel: Int): LiquidG
             badgeRed = Color(0xFFFF3B30),
             cardBlurDp = l1Blurs[level].dp,
             glassLevel = level,
+            accentFill = accentFill,
         )
     } else {
         LiquidGlassColors(
@@ -140,6 +143,7 @@ fun buildLiquidColors(dark: Boolean, accentIndex: Int, glassLevel: Int): LiquidG
             badgeRed = Color(0xFFFF3B30),
             cardBlurDp = l1Blurs[level].dp,
             glassLevel = level,
+            accentFill = accentFill,
         )
     }
 }
@@ -148,6 +152,7 @@ val LocalLiquidColors = staticCompositionLocalOf { buildLiquidColors(false, 0, 2
 val LocalContentBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 val LocalChromeBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 val LocalMotionReduced = staticCompositionLocalOf { false }
+val LocalHapticsEnabled = staticCompositionLocalOf { true }
 
 object LiquidTheme {
     val colors: LiquidGlassColors
@@ -166,6 +171,7 @@ fun LiquidGlassTheme(
     accentIndex: Int,
     glassLevel: Int,
     motionReduced: Boolean = false,
+    hapticsEnabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -195,6 +201,7 @@ fun LiquidGlassTheme(
     CompositionLocalProvider(
         LocalLiquidColors provides colors,
         LocalMotionReduced provides motionReduced,
+        LocalHapticsEnabled provides hapticsEnabled,
         content = content,
     )
 }

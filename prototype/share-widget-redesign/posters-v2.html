@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>分享海报 v2 动态高度预览</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1640px; background: #ECEEF4; color: #171A21;
+    font-family: "PingFang SC", "MiSans", "Microsoft YaHei", sans-serif; padding: 34px 40px 38px;
+  }
+  h1 { font-size: 33px; font-weight: 800; }
+  .sub { margin-top: 10px; font-size: 17px; color: #556070; line-height: 1.5; }
+  .grid { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-top: 26px; }
+  .col { width: 375px; display: flex; flex-direction: column; }
+  .col-h { margin-bottom: 12px; min-height: 66px; }
+  .col-t { font-size: 20px; font-weight: 800; }
+  .col-d { font-size: 14px; color: #5A6474; margin-top: 4px; line-height: 1.4; }
+  .cv-wrap { width: 375px; background: transparent; }
+  canvas { display: block; width: 375px; border-radius: 14px; box-shadow: 0 10px 24px rgba(20,30,50,.10); }
+  .dim { margin-top: 10px; text-align: center; font-size: 15px; font-weight: 800; color: #28303D; }
+  .dim span { font-weight: 500; color: #616975; font-size: 13px; }
+  .notes { margin-top: 26px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .nb { background: #FFFFFF; border: 1px solid #DCE2EC; border-radius: 18px; padding: 16px 20px; font-size: 15px; line-height: 1.55; color: #333B49; }
+</style>
+</head>
+<body>
+  <h1>分享海报 v2：新增伤病模块 + 高度随内容自动伸缩（固定品牌珊瑚红）</h1>
+  <div class="sub">以下 4 张由同一套 Canvas 像素公式实时绘制（宽固定 <b>1080 px</b>，高度按实际渲染模块动态计算，直接等比缩到 375px 展示）。没有胜率就不画胜率块、没有伤病就不画伤病块，品牌行永远紧贴最后一个模块，底部只留固定内边距。</div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="notes">
+    <div class="nb"><b>伤病模块展示规则（零新增网络请求）：</b>直接取详情页已缓存的 <b>summary.injuries</b>。排序把「命中赛季数据王 athleteId 的核心球员」优先放前，再按「缺阵 &gt; 大概率缺阵 &gt; 出战成疑 &gt; 其它」排；每队最多取 <b>3 人</b>，避免十几人长名单把海报拉成裹脚布。球员名超过 7 字截断省略，状态用白底小胶囊（缺阵红字、成疑深琥珀字，均满足浅底 ≥4.5）。</div>
+    <div class="nb"><b>只画有的模块（高度精确累加）：</b>顶部信息行与对阵区固定；下面依次按条件挂载「胜率模块（非完赛且有胜率）」「核心数据模块（完赛且有缓存命中率/篮板/助攻）」「伤病模块（有任一伤病条目）」。模块之间恒定 32px 间距，最后跟 36px 间距 + 品牌行（76px）+ 28px 底部内边距。队名超过列宽时 Canvas 字号自动递减保证永不折行。</div>
+    <div class="nb"><b>颜色固定不随主题变：</b>海报是独立传播物料，无论用户在 App 里选琥珀橙还是翡翠绿主题，海报统一用固定色板：背景 <b>#F2F2F7</b>、白卡 <b>#FFFFFF</b>、深墨色字 <b>#10141F</b>、固定品牌深红 <b>#C11010</b>（胜率主字与比例条，浅底对比度 &gt;6:1）与装饰红点 <b>#F04444</b>。底部小 Logo 用品牌图标「一域 ONEFIELD · 不止于比赛」。</div>
+  </div>
+
+<script>
+const ASSETS = {};
+const FILES = { brand: 'assets/ic_brand_logo.png', lal: 'assets/nba_lal.png', phi: 'assets/nba_phi.png', bos: 'assets/nba_bos.png', nyk: 'assets/nba_nyk.png', den: 'assets/nba_den.png', min: 'assets/nba_min.png' };
+let loaded = 0;
+for (const k in FILES) {
+  ASSETS[k] = new Image();
+  ASSETS[k].onload = () => { if (++loaded === Object.keys(FILES).length) renderAll(); };
+  ASSETS[k].src = FILES[k];
+}
+
+const COL = {
+  bg: '#F2F2F7', card: '#FFFFFF', ring: '#CFD8E4', ink: '#10141F', sub: '#616975', text2: '#5A6069',
+  red: '#C11010', redDot: '#F04444', amber: '#8A5200', inner: '#F4F6F9', track: '#DEE4EE', hair: '#EAEFF5', pill: '#F1F3F7'
+};
+
+function roundRect(ctx, x, y, w, h, r, fill, stroke) {
+  if (w <= 0 || h <= 0) return;
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+}
+
+function fitTextSize(ctx, text, maxW, baseSize, minSize, weight = 'bold') {
+  let s = baseSize;
+  while (s > minSize) {
+    ctx.font = `${weight} ${s}px "PingFang SC","Microsoft YaHei",sans-serif`;
+    if (ctx.measureText(text).width <= maxW) return s;
+    s -= 1;
+  }
+  return minSize;
+}
+
+function drawFitImage(ctx, img, x, y, w, h, radius = 0) {
+  if (!img || !img.naturalWidth) return;
+  ctx.save();
+  if (radius > 0) { roundRect(ctx, x, y, w, h, radius, '#FFFFFF', null); ctx.clip(); }
+  const sc = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+  const dw = img.naturalWidth * sc, dh = img.naturalHeight * sc;
+  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+  ctx.restore();
+}
+
+function statusColor(st) {
+  if (st === '缺阵') return COL.red;
+  if (st === '出战成疑' || st === '大概率缺阵') return COL.amber;
+  return COL.text2;
+}
+
+// Pure layout mirror: exact pixels for 1080-wide poster
+function computeLayout(hasProb, statCount, injHomeN, injAwayN) {
+  const W = 1080, outer = 36, cardTop = 36, cardHpad = 44, innerL = outer + cardHpad, innerW = W - (outer + cardHpad) * 2;
+  let y = cardTop + cardHpad;
+  const topBox = { x: innerL, y, w: innerW, h: 52 }; y += 52 + 48;
+  const matchBox = { x: innerL, y, w: innerW, h: 272 }; y += 272 + 36;
+  let probBox = null, statBox = null, injBox = null;
+  if (hasProb) { probBox = { x: innerL, y, w: innerW, h: 236 }; y += 236; }
+  if (statCount > 0) {
+    if (probBox) y += 32;
+    const bh = 40 + statCount * 64;
+    statBox = { x: innerL, y, w: innerW, h: bh }; y += bh;
+  }
+  if (injHomeN > 0 || injAwayN > 0) {
+    if (probBox || statBox) y += 32;
+    const rows = Math.max(injHomeN, injAwayN, 1);
+    const bh = 24 + 38 + 14 + 44 + rows * 62 + 20;
+    injBox = { x: innerL, y, w: innerW, h: bh, rows }; y += bh;
+  }
+  const footY = y + 36;
+  const cardBottom = footY + 76 + 28;
+  const H = cardBottom + outer;
+  return { W, H, card: { x: outer, y: cardTop, w: W - outer * 2, h: cardBottom - cardTop }, innerL, innerW, topBox, matchBox, probBox, statBox, injBox, footY };
+}
+
+function drawPoster(canvas, d) {
+  const L = computeLayout(d.prob != null, d.stats.length, d.injH.length, d.injA.length);
+  canvas.width = L.W; canvas.height = L.H;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = COL.bg; ctx.fillRect(0, 0, L.W, L.H);
+  roundRect(ctx, L.card.x, L.card.y, L.card.w, L.card.h, 56, COL.card, COL.ring);
+
+  // Top row
+  ctx.textBaseline = 'middle';
+  ctx.font = '600 28px "PingFang SC","Microsoft YaHei",sans-serif';
+  const lgW = ctx.measureText(d.league).width + 48;
+  roundRect(ctx, L.innerL, L.topBox.y, lgW, 52, 26, COL.pill, null);
+  ctx.fillStyle = '#3E4653'; ctx.textAlign = 'left'; ctx.fillText(d.league, L.innerL + 24, L.topBox.y + 27);
+  ctx.font = '500 28px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.fillStyle = COL.sub; ctx.textAlign = 'right';
+  ctx.fillText(d.date, L.innerL + L.innerW, L.topBox.y + 27);
+
+  // Match row
+  const my = L.matchBox.y, mxC = L.W / 2;
+  const leftCx = L.innerL + 110, rightCx = L.innerL + L.innerW - 110;
+  drawFitImage(ctx, ASSETS[d.homeImg], leftCx - 75, my, 150, 150);
+  drawFitImage(ctx, ASSETS[d.awayImg], rightCx - 75, my, 150, 150);
+  ctx.textAlign = 'center';
+  for (const [cx, name, rec] of [[leftCx, d.homeName, d.homeRec || '主队'], [rightCx, d.awayName, d.awayRec || '客队']]) {
+    const fs = fitTextSize(ctx, name, 220, name.length > 4 ? 38 : 44, 26);
+    ctx.font = `bold ${fs}px "PingFang SC","Microsoft YaHei",sans-serif`; ctx.fillStyle = COL.ink;
+    ctx.fillText(name, cx, my + 180);
+    ctx.font = '400 28px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.fillStyle = COL.sub;
+    ctx.fillText(rec, cx, my + 236);
+  }
+  if (d.midTime) {
+    ctx.font = 'bold 94px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.fillStyle = COL.ink;
+    ctx.fillText(d.midTime, mxC, my + 82);
+    ctx.font = '600 26px "PingFang SC","Microsoft YaHei",sans-serif';
+    const pw = ctx.measureText(d.statusText).width + 44;
+    roundRect(ctx, mxC - pw / 2, my + 146, pw, 46, 23, COL.pill, null);
+    ctx.fillStyle = COL.text2; ctx.fillText(d.statusText, mxC, my + 169);
+  } else {
+    const sText = d.scoreText;
+    ctx.font = `bold ${sText.length > 6 ? 76 : 88}px "PingFang SC","Microsoft YaHei",sans-serif`; ctx.fillStyle = COL.ink;
+    ctx.fillText(sText, mxC, my + 82);
+    if (d.isLive) {
+      ctx.font = 'bold 28px "PingFang SC","Microsoft YaHei",sans-serif';
+      const tw = ctx.measureText(d.statusText).width, totalW = tw + 28;
+      ctx.fillStyle = COL.redDot; ctx.beginPath(); ctx.arc(mxC - totalW / 2 + 7, my + 169, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = COL.red; ctx.textAlign = 'left'; ctx.fillText(d.statusText, mxC - totalW / 2 + 24, my + 169); ctx.textAlign = 'center';
+    } else {
+      ctx.font = '600 26px "PingFang SC","Microsoft YaHei",sans-serif';
+      const pw = ctx.measureText(d.statusText).width + 44;
+      roundRect(ctx, mxC - pw / 2, my + 146, pw, 46, 23, COL.pill, null);
+      ctx.fillStyle = COL.text2; ctx.fillText(d.statusText, mxC, my + 169);
+    }
+  }
+
+  // Prob module
+  if (L.probBox) {
+    const b = L.probBox;
+    roundRect(ctx, b.x, b.y, b.w, b.h, 36, COL.inner, null);
+    ctx.textAlign = 'left'; ctx.font = '500 28px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.fillStyle = COL.sub;
+    ctx.fillText(d.probTitle, b.x + 32, b.y + 45);
+    ctx.textAlign = 'right'; ctx.font = '400 26px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText('仅供参考', b.x + b.w - 32, b.y + 45);
+    ctx.font = 'bold 78px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.textAlign = 'left'; ctx.fillStyle = COL.red; ctx.fillText(d.probL, b.x + 32, b.y + 124);
+    ctx.textAlign = 'right'; ctx.fillStyle = COL.ink; ctx.fillText(d.probR, b.x + b.w - 32, b.y + 124);
+    const barX = b.x + 32, barW = b.w - 64, barY = b.y + 186;
+    roundRect(ctx, barX, barY, barW, 20, 10, COL.track, null);
+    roundRect(ctx, barX, barY, barW * d.probFrac, 20, 10, COL.red, null);
+  }
+
+  // Stats module
+  if (L.statBox) {
+    const b = L.statBox;
+    roundRect(ctx, b.x, b.y, b.w, b.h, 36, COL.inner, null);
+    for (let i = 0; i < d.stats.length; i++) {
+      const cy = b.y + 20 + i * 64 + 32;
+      if (i > 0) { ctx.fillStyle = '#E6EBF2'; ctx.fillRect(b.x + 24, b.y + 20 + i * 64, b.w - 48, 1.5); }
+      ctx.font = 'bold 34px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.fillStyle = COL.ink;
+      ctx.textAlign = 'left'; ctx.fillText(d.stats[i][1], b.x + 32, cy);
+      ctx.textAlign = 'right'; ctx.fillText(d.stats[i][2], b.x + b.w - 32, cy);
+      ctx.font = '500 28px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.fillStyle = COL.text2; ctx.textAlign = 'center';
+      ctx.fillText(d.stats[i][0], b.x + b.w / 2, cy);
+    }
+  }
+
+  // Injury module
+  if (L.injBox) {
+    const b = L.injBox;
+    roundRect(ctx, b.x, b.y, b.w, b.h, 36, COL.inner, null);
+    ctx.textAlign = 'left'; ctx.font = '600 28px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.fillStyle = COL.text2;
+    ctx.fillText('伤病报告', b.x + 28, b.y + 24 + 19);
+    ctx.textAlign = 'right'; ctx.font = '400 25px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.fillStyle = COL.sub;
+    ctx.fillText('主要伤停 · 仅供参考', b.x + b.w - 28, b.y + 24 + 19);
+    const colW = (b.w - 56 - 36) / 2;
+    const xL = b.x + 28, xR = xL + colW + 36;
+    const hy = b.y + 24 + 38 + 14 + 22;
+    ctx.font = 'bold 30px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.fillStyle = COL.ink;
+    ctx.textAlign = 'left'; ctx.fillText(d.homeName + ' · 伤停', xL, hy);
+    ctx.fillText(d.awayName + ' · 伤停', xR, hy);
+    // subtle vertical divider
+    ctx.fillStyle = '#E2E7EF'; ctx.fillRect(xL + colW + 17, hy - 18, 1.5, b.h - (hy - b.y) - 36);
+
+    const drawInjList = (list, cx0) => {
+      if (list.length === 0) {
+        ctx.font = '400 28px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.fillStyle = COL.sub; ctx.textAlign = 'left';
+        ctx.fillText('暂无伤停', cx0, hy + 22 + 31);
+        return;
+      }
+      for (let i = 0; i < list.length; i++) {
+        const [nm, st] = list[i];
+        const ry = hy + 22 + i * 62 + 31;
+        ctx.font = '500 31px "PingFang SC","Microsoft YaHei",sans-serif';
+        ctx.fillStyle = COL.ink; ctx.textAlign = 'left';
+        ctx.fillText(nm, cx0, ry);
+        const nw = ctx.measureText(nm).width;
+        ctx.font = '600 24px "PingFang SC","Microsoft YaHei",sans-serif';
+        const sw = ctx.measureText(st).width + 26;
+        roundRect(ctx, cx0 + nw + 16, ry - 21, sw, 42, 21, '#FFFFFF', null);
+        ctx.fillStyle = statusColor(st); ctx.textAlign = 'center';
+        ctx.fillText(st, cx0 + nw + 16 + sw / 2, ry + 1);
+      }
+    };
+    drawInjList(d.injH, xL);
+    drawInjList(d.injA, xR);
+  }
+
+  // Footer
+  ctx.fillStyle = COL.hair; ctx.fillRect(L.innerL, L.footY, L.innerW, 2);
+  drawFitImage(ctx, ASSETS.brand, L.innerL, L.footY + 24, 44, 44, 10);
+  ctx.font = 'bold 30px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.fillStyle = '#28303D'; ctx.textAlign = 'left';
+  ctx.fillText('一域 ONEFIELD', L.innerL + 60, L.footY + 47);
+  ctx.font = '400 26px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.fillStyle = COL.sub; ctx.textAlign = 'right';
+  ctx.fillText('不止于比赛', L.innerL + L.innerW, L.footY + 47);
+
+  return L.H;
+}
+
+function renderAll() {
+  const cases = [
+    { t: 'A · 未开赛 + 胜率 + 伤病', desc: '含赛前胜率模块与两队各 2 名主要伤员，信息最全、高度最高', league: 'NBA常规赛', date: '12月27日 周六', homeImg: 'lal', awayImg: 'phi', homeName: '湖人', awayName: '76人', homeRec: '东部第 3', awayRec: '东部第 5', midTime: '06:00', statusText: '未开始', prob: 54.2, probL: '54.2%', probR: '45.8%', probTitle: '赛前模型胜率', probFrac: 0.542, stats: [], injH: [['东契奇', '出战成疑'], ['里夫斯', '每日观察']], injA: [['恩比德', '缺阵'], ['乔治', '出战成疑']] },
+    { t: 'B · 进行中 + 实时胜率（无伤病）', desc: 'summary 无伤病条目时伤病整块不渲染，高度自动减少', league: 'NBA常规赛', date: '12月27日 周六', homeImg: 'bos', awayImg: 'nyk', homeName: '凯尔特人', awayName: '尼克斯', homeRec: '主场', awayRec: '客场', scoreText: '112:108', isLive: true, statusText: '第4节 · 05:12', prob: 72, probL: '72%', probR: '28%', probTitle: '实时胜率模型', probFrac: 0.72, stats: [], injH: [], injA: [] },
+    { t: 'C · 完赛 + 核心数据 + 少量伤病', desc: '完赛不显示胜率，改为 3 行数据对比；伤病按实际行数撑开高度', league: 'NBA常规赛', date: '12月27日 周六', homeImg: 'den', awayImg: 'min', homeName: '掘金', awayName: '森林狼', homeRec: '主场', awayRec: '客场', scoreText: '112:108', statusText: '完赛', prob: null, stats: [['投篮命中率', '48%', '45%'], ['篮板', '46', '41'], ['助攻', '29', '25']], injH: [], injA: [['戈贝尔', '缺阵']] },
+    { t: 'D · 无胜率无伤病兜底纯比分', desc: '最极端精简情况：比分区下方紧跟品牌行，底部没有任何大空白', league: '足球 · 英超', date: '12月27日 周六', homeImg: 'lal', awayImg: 'phi', homeName: '主队', awayName: '客队', homeRec: '', awayRec: '', scoreText: '2:1', statusText: '完赛', prob: null, stats: [], injH: [], injA: [] }
+  ];
+  const grid = document.getElementById('grid');
+  for (const c of cases) {
+    const col = document.createElement('div'); col.className = 'col';
+    col.innerHTML = `<div class="col-h"><div class="col-t">${c.t}</div><div class="col-d">${c.desc}</div></div><div class="cv-wrap"><canvas></canvas></div><div class="dim"></div>`;
+    grid.appendChild(col);
+    const h = drawPoster(col.querySelector('canvas'), c);
+    col.querySelector('.dim').innerHTML = `1080 × ${h} px <span>（固定 1440 的空白已消除）</span>`;
+  }
+}
+</script>
+</body>
+</html>

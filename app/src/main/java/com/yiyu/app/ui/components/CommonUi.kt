@@ -71,6 +71,10 @@ import com.yiyu.app.ui.festival.rememberFestivalClock
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.glassCard
+import com.yiyu.app.ui.navigation.ThreadRoute
+import com.yiyu.app.ui.navigation.matchExpansionRoute
+import com.yiyu.app.ui.navigation.matchExpansionSourceKey
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -106,13 +110,32 @@ fun CompactFeedCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     motionReduced: Boolean = false,
+    expansionRoute: ThreadRoute? = null,
 ) {
     val colors = LiquidTheme.colors
     val hasImg = !item.coverUrl.isNullOrBlank()
+    val threadRoute = expansionRoute ?: ThreadRoute(item.tid)
+    val threadSourceColor = run {
+        val l1 = colors.l1Bg
+        val bg = colors.bgBase
+        val a = l1.alpha.coerceIn(0f, 1f)
+        Color(
+            red = l1.red * a + bg.red * (1f - a),
+            green = l1.green * a + bg.green * (1f - a),
+            blue = l1.blue * a + bg.blue * (1f - a),
+            alpha = 1f,
+        )
+    }
 
     Row(
         modifier = modifier
             .pressScaleFeedback(targetScale = 0.98f, enabled = !motionReduced)
+            .navTransitionSource(
+                route = threadRoute,
+                cornerRadius = 16.dp,
+                containerColor = threadSourceColor,
+                sourceKey = "thread_${item.tid}",
+            )
             .fillMaxWidth()
             .glassCard(cornerRadius = 16.dp)
             .clickable(
@@ -351,6 +374,19 @@ fun MatchHorizontalCard(
     val colors = LiquidTheme.colors
     val started = (match.status == MatchStatus.LIVE || match.status == MatchStatus.FINISHED) &&
         match.home.score != null && match.away.score != null
+    val expansionRoute = remember(match, espn) { matchExpansionRoute(match, espn) }
+    val expansionSourceKey = remember(match.matchId) { matchExpansionSourceKey(match.matchId) }
+    val expansionContainerColor = run {
+        val l1 = colors.l1Bg
+        val bg = colors.bgBase
+        val a = l1.alpha.coerceIn(0f, 1f)
+        Color(
+            red = l1.red * a + bg.red * (1f - a),
+            green = l1.green * a + bg.green * (1f - a),
+            blue = l1.blue * a + bg.blue * (1f - a),
+            alpha = 1f,
+        )
+    }
     val centerMain = if (started) "${match.home.score} : ${match.away.score}" else timeText
     val centerIsScore = started
 
@@ -370,6 +406,12 @@ fun MatchHorizontalCard(
     Box(
         modifier = modifier
             .pressScaleFeedback(targetScale = 0.98f, enabled = !motionReduced)
+            .navTransitionSource(
+                route = expansionRoute,
+                cornerRadius = 20.dp,
+                containerColor = expansionContainerColor,
+                sourceKey = expansionSourceKey,
+            )
             .fillMaxWidth()
             .glassCard(cornerRadius = 20.dp)
             .clip(RoundedCornerShape(20.dp))

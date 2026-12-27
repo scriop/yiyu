@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>球队赛季名片 · 内容与布局优化对比</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #E9ECF2; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="board"></canvas>
+<script>
+const PC_LIGHT = {
+  BG:'#F2F2F7', CARD:'#FFFFFF', RING:'#CFD8E4', INK:'#10141F', SUB:'#616975', TEXT2:'#5A6069',
+  RED:'#C11010', RED_DOT:'#F04444', GREEN_DOT:'#2E9E5B', AMBER:'#8A5200', INNER:'#F4F6F9', TRACK:'#DEE4EE',
+  HAIR:'#EAEFF5', PILL:'#F1F3F7', PILL_INK:'#3E4653', BRAND_INK:'#28303D', ROW_LINE:'#E6EBF2'
+};
+const PC_DARK = {
+  BG:'#111418', CARD:'#1A1D22', RING:'#353D49', INK:'#F2F4F8', SUB:'#A8B1BE', TEXT2:'#B9C2CE',
+  RED:'#F66666', RED_DOT:'#F04444', GREEN_DOT:'#3BC47A', AMBER:'#E8AC42', INNER:'#232832', TRACK:'#394350',
+  HAIR:'#2D3440', PILL:'#2B323D', PILL_INK:'#DDE3EC', BRAND_INK:'#E8ECF2', ROW_LINE:'#2D3440'
+};
+const TEAM_W_BG = '#E8F5EC', TEAM_W_FG = '#1F7A45', TEAM_L_BG = '#ECEFF4';
+const FONT = '"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif';
+
+function setFont(ctx, size, weight) {
+  ctx.font = (weight || 400) + ' ' + size + 'px ' + FONT;
+}
+function fitSize(ctx, text, maxW, size, minSize, weight) {
+  let s = size;
+  setFont(ctx, s, weight || 400);
+  while (s > minSize && ctx.measureText(text).width > maxW) {
+    s -= 1;
+    setFont(ctx, s, weight || 400);
+  }
+  return s;
+}
+function txt(ctx, text, x, cy, size, color, weight, align, maxW, minSize) {
+  weight = weight || 400;
+  align = align || 'center';
+  if (maxW) fitSize(ctx, text, maxW, size, minSize || Math.max(18, size * 0.65), weight);
+  else setFont(ctx, size, weight);
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, cy);
+}
+function roundRect(ctx, l, t, w, h, r, fill, stroke, sw) {
+  ctx.beginPath();
+  ctx.roundRect(l, t, w, h, r);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = sw || 2; ctx.stroke(); }
+}
+function hair(ctx, x1, x2, y, color, h) {
+  ctx.fillStyle = color; ctx.fillRect(x1, y, x2 - x1, h || 2);
+}
+function drawFit(ctx, img, cx, topY, boxW, boxH) {
+  if (!img) return;
+  const s = Math.min(boxW / img.width, boxH / img.height);
+  const dw = img.width * s, dh = img.height * s;
+  ctx.drawImage(img, cx - dw / 2, topY + (boxH - dh) / 2, dw, dh);
+}
+function drawTeamLogo(ctx, img, name, cx, topY, boxSize, pc) {
+  if (img) { drawFit(ctx, img, cx, topY, boxSize, boxSize); return; }
+  ctx.beginPath(); ctx.arc(cx, topY + boxSize / 2, boxSize / 2, 0, Math.PI * 2);
+  ctx.fillStyle = pc.PILL; ctx.fill();
+  txt(ctx, (name || '队').trim().slice(0, 1), cx, topY + boxSize / 2, boxSize * 0.45, pc.SUB, 500, 'center', boxSize - 8, 16);
+}
+function drawAvatarCrop(ctx, img, cx, cy, d, fallbackName, pc) {
+  const r = d / 2;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = pc.CARD; ctx.fill();
+  ctx.clip();
+  if (img) {
+    const s = Math.max(d / img.width, d / img.height);
+    const dw = img.width * s, dh = img.height * s;
+    ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+  } else {
+    txt(ctx, (fallbackName || '球').slice(0, 1), cx, cy, 32, pc.SUB, 500);
+  }
+  ctx.restore();
+}
+function computePosterStack(left, width, startY, sectionHeights, gapPx, footerGapPx, footerH, cardBottomPadPx, outerBottomPx) {
+  gapPx = gapPx == null ? 32 : gapPx;
+  footerGapPx = footerGapPx == null ? 36 : footerGapPx;
+  footerH = footerH == null ? 76 : footerH;
+  cardBottomPadPx = cardBottomPadPx == null ? 28 : cardBottomPadPx;
+  outerBottomPx = outerBottomPx == null ? 36 : outerBottomPx;
+  const boxes = [];
+  let top = startY;
+  sectionHeights.forEach((h, i) => {
+    if (i > 0) top += gapPx;
+    const b = { left, top, width, height: h, right: left + width, bottom: top + h };
+    boxes.push(b);
+    top = b.bottom;
+  });
+  const lastBottom = boxes.length ? boxes[boxes.length - 1].bottom : startY;
+  const footerY = lastBottom + footerGapPx;
+  const cardBottom = footerY + footerH + cardBottomPadPx;
+  return { boxes, footerY, cardBottom, canvasHeight: cardBottom + outerBottomPx };
+}
+function drawBase(ctx, H, pc) {
+  ctx.fillStyle = pc.BG; ctx.fillRect(0, 0, 1080, H);
+  roundRect(ctx, 36, 36, 972, H - 72, 56, pc.CARD, pc.RING, 2);
+}
+function drawTopBar(ctx, leagueTag, pc) {
+  setFont(ctx, 28, 700);
+  const text = '球队赛季名片';
+  const w = ctx.measureText(text).width + 48;
+  roundRect(ctx, 80, 80, w, 52, 26, pc.PILL);
+  txt(ctx, text, 80 + w / 2, 106, 28, pc.PILL_INK, 700);
+  txt(ctx, leagueTag, 1000, 106, 26, pc.SUB, 400, 'right', 480, 20);
+}
+function drawFooter(ctx, footerY, brandImg, pc) {
+  hair(ctx, 80, 1000, footerY, pc.HAIR, 2);
+  if (brandImg) {
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(80, footerY + 24, 44, 44, 10); ctx.clip();
+    ctx.drawImage(brandImg, 80, footerY + 24, 44, 44);
+    ctx.restore();
+  }
+  txt(ctx, '一域 ONEFIELD', 140, footerY + 46, 30, pc.BRAND_INK, 700, 'left');
+  txt(ctx, '不止于比赛', 1000, footerY + 46, 26, pc.SUB, 400, 'right');
+}
+function wlColors(tag, dark, pc) {
+  if (tag === 'W') return dark ? ['#1E3D2B', '#4EE38A'] : [TEAM_W_BG, TEAM_W_FG];
+  if (tag === 'D') return [pc.PILL, dark ? pc.TEXT2 : pc.SUB];
+  return dark ? ['#363D48', '#B9C2CE'] : [TEAM_L_BG, '#5A6069'];
+}
+function drawWlPill(ctx, tag, cx, top, w, h, dark, pc, fontSize) {
+  const [bg, fg] = wlColors(tag, dark, pc);
+  roundRect(ctx, cx - w / 2, top, w, h, h / 2, bg);
+  txt(ctx, tag, cx, top + h / 2, fontSize || 23, fg, 700);
+}
+
+// 0. 现状（严格按当前 TeamPosterRenderer.kt）
+function renderCurrent(imgs) {
+  const pc = PC_LIGHT;
+  const cells = [
+    ['场均得分', '117.8'], ['场均失分', '112.3'], ['投篮命中率', '49%'],
+    ['场均篮板', '45.2'], ['场均助攻', '28.0'], ['场均抢断', '7.7'],
+  ].map(([label, valueText]) => ({ label, valueText }));
+  const L = computeTeamLayoutCurrent(cells.length, 5);
+  const c = document.createElement('canvas'); c.width = 1080; c.height = L.canvasHeight;
+  const ctx = c.getContext('2d');
+  drawBase(ctx, L.canvasHeight, pc);
+  drawTopBar(ctx, '球队赛季表现', pc);
+
+  const hy = L.headBox.top;
+  drawTeamLogo(ctx, imgs.lal, '湖人', 80 + 92, hy + 14, 168, pc);
+  txt(ctx, '湖人', 296, hy + 58, 62, pc.INK, 700, 'left', 670, 36);
+  const recText = '西部第 3 · 22胜8负';
+  setFont(ctx, 28, 700);
+  const recPillW = ctx.measureText(recText).width + 56;
+  roundRect(ctx, 296, hy + 112, recPillW, 56, 28, pc.PILL);
+  txt(ctx, recText, 296 + recPillW / 2, hy + 112 + 28, 28, pc.PILL_INK, 700);
+
+  const b = L.gridBox;
+  roundRect(ctx, b.left, b.top, b.width, b.height, 36, pc.INNER);
+  const cw = (b.width - 64) / 3;
+  for (let i = 0; i < 6; i++) {
+    const r = Math.floor(i / 3), col = i % 3;
+    const cx = b.left + 32 + cw * (col + 0.5);
+    const rTop = b.top + 16 + r * 140;
+    txt(ctx, cells[i].label, cx, rTop + 34, 26, pc.SUB, 400, 'center', cw - 12, 20);
+    txt(ctx, cells[i].valueText, cx, rTop + 94, 44, pc.INK, 700, 'center', cw - 20, 28);
+  }
+  hair(ctx, b.left + 32, b.right - 32, b.top + 152, pc.ROW_LINE);
+
+  const w = L.wlBox;
+  roundRect(ctx, w.left, w.top, w.width, w.height, 36, pc.INNER);
+  txt(ctx, '近 5 场', w.left + 32, w.top + 56, 28, pc.TEXT2, 500, 'left');
+  const tags = ['W', 'W', 'L', 'W', 'L'];
+  const bw = 108, gap = 16, totalW = 5 * bw + 4 * gap, sx = w.right - 32 - totalW;
+  tags.forEach((t, i) => {
+    const left = sx + i * (bw + gap), top = w.top + 28;
+    const [bg, fg] = wlColors(t, false, pc);
+    roundRect(ctx, left, top, bw, 56, 14, bg);
+    txt(ctx, t, left + bw / 2, top + 28, 32, fg, 700);
+  });
+
+  drawFooter(ctx, L.footerY, imgs.brand, pc);
+  return c;
+}
+function computeTeamLayoutCurrent(cellCount, wlCount) {
+  const topBox = { left: 80, top: 80, width: 920, height: 52, right: 1000, bottom: 132 };
+  const headBox = { left: 80, top: 172, width: 920, height: 196, right: 1000, bottom: 368 };
+  const heights = [];
+  if (cellCount > 0) heights.push(24 + Math.ceil(cellCount / 3) * 140);
+  if (wlCount > 0) heights.push(112);
+  const stack = computePosterStack(80, 920, 404, heights);
+  let gridBox = null, wlBox = null, idx = 0;
+  if (cellCount > 0) gridBox = stack.boxes[idx++];
+  if (wlCount > 0) wlBox = stack.boxes[idx++];
+  return { canvasHeight: stack.canvasHeight, topBox, headBox, gridBox, wlBox, footerY: stack.footerY };
+}
+
+const CELLS6 = [
+  { label: '场均得分', valueText: '117.8' }, { label: '场均失分', valueText: '112.3' }, { label: '投篮命中率', valueText: '49%' },
+  { label: '场均篮板', valueText: '45.2' }, { label: '场均助攻', valueText: '28.4' }, { label: '场均抢断', valueText: '7.7' },
+];
+const GAMES5 = [
+  { result: 'W', scoreText: '118:110', isHome: true, oppName: '勇士', key: 'gsw' },
+  { result: 'L', scoreText: '104:112', isHome: false, oppName: '掘金', key: 'den' },
+  { result: 'W', scoreText: '121:115', isHome: false, oppName: '凯尔特人', key: 'bos' },
+  { result: 'W', scoreText: '115:102', isHome: true, oppName: '火箭', key: 'hou' },
+  { result: 'L', scoreText: '108:114', isHome: true, oppName: '勇士', key: 'gsw' },
+];
+
+function drawNewHeader(ctx, imgs, opt, pc, withWinPct) {
+  drawTeamLogo(ctx, imgs.lal, '湖人', 166, 176, 164, pc);
+  txt(ctx, '湖人', 288, 220, 58, pc.INK, 700, 'left', 680, 34);
+  const recText = '西部第 3 · 22胜8负';
+  const recSize = fitSize(ctx, recText, 520, 26, 20, 700);
+  setFont(ctx, recSize, 700);
+  const recPillW = ctx.measureText(recText).width + 52;
+  roundRect(ctx, 288, 268, recPillW, 52, 26, pc.PILL);
+  txt(ctx, recText, 288 + recPillW / 2, 294, recSize, pc.PILL_INK, 700);
+
+  const divMaxW = withWinPct ? (800 - (288 + recPillW + 22)) : (1000 - (288 + recPillW + 22));
+  if (divMaxW > 60) txt(ctx, '太平洋赛区', 288 + recPillW + 22, 294, 25, pc.SUB, 400, 'left', divMaxW, 20);
+
+  if (withWinPct) {
+    txt(ctx, '73%', 912, 220, 64, pc.INK, 700, 'center', 190, 44);
+    txt(ctx, '胜率', 912, 286, 23, pc.SUB, 400, 'center');
+  }
+}
+
+// 6 格宫格（A/B 共用）
+function drawGrid6(ctx, b, opt, pc) {
+  roundRect(ctx, b.left, b.top, b.width, b.height, 36, pc.INNER);
+  const rows = Math.ceil(CELLS6.length / 3);
+  const cw = (b.width - 64) / 3;
+  for (let i = 0; i < CELLS6.length; i++) {
+    const r = Math.floor(i / 3), col = i % 3;
+    const cx = b.left + 32 + cw * (col + 0.5);
+    const rTop = b.top + 20 + r * 164;
+    txt(ctx, CELLS6[i].label, cx, rTop + 26, 26, pc.SUB, 400, 'center', cw - 16, 20);
+    txt(ctx, CELLS6[i].valueText, cx, rTop + 84, 52, pc.INK, 700, 'center', cw - 16, 34);
+    if (i === 0) txt(ctx, '联盟第 4', cx, rTop + 124, 23, pc.RED, 700);
+    if (i === 1) txt(ctx, '联盟第 11', cx, rTop + 124, 23, pc.SUB, 400);
+  }
+  if (rows >= 2) hair(ctx, b.left + 32, b.right - 32, b.top + 168, pc.ROW_LINE, 2);
+}
+
+// 近 5 场明细 5 列（A/B 共用，wlH=216）
+function drawWlDetail5(ctx, b, imgs, pc, dark) {
+  roundRect(ctx, b.left, b.top, b.width, b.height, 36, pc.INNER);
+  txt(ctx, '近 5 场', b.left + 32, b.top + 40, 28, pc.INK, 700, 'left');
+  txt(ctx, '3胜2负', b.right - 32, b.top + 40, 24, pc.SUB, 400, 'right');
+  const cw = (b.width - 64) / 5;
+  GAMES5.forEach((g, i) => {
+    const cx = b.left + 32 + cw * (i + 0.5);
+    const wCol = g.result === 'W' ? pc.GREEN_DOT : (g.result === 'L' ? pc.RED : pc.SUB);
+    txt(ctx, g.result, cx, b.top + 82, 28, wCol, 700);
+    txt(ctx, g.scoreText, cx, b.top + 130, 26, pc.INK, 700, 'center', cw - 12, 20);
+    // 主/客 + 小对手徽 + 对手短名 组合居中
+    const side = g.isHome ? '主' : '客';
+    setFont(ctx, 20, 400);
+    const sw = ctx.measureText(side).width;
+    setFont(ctx, 22, 400);
+    const fitW = Math.min(ctx.measureText(g.oppName).width, 96);
+    const groupW = sw + 8 + 26 + 8 + fitW;
+    let x = cx - groupW / 2;
+    txt(ctx, side, x, b.top + 180, 20, pc.SUB, 400, 'left');
+    x += sw + 8;
+    drawTeamLogo(ctx, imgs[g.key], g.oppName, x + 13, b.top + 180 - 13, 26, pc);
+    x += 26 + 8;
+    txt(ctx, g.oppName, x, b.top + 180, 22, pc.TEXT2, 400, 'left', 96, 18);
+  });
+}
+
+function drawLeadersBox(ctx, b, imgs, pc) {
+  roundRect(ctx, b.left, b.top, b.width, b.height, 36, pc.INNER);
+  txt(ctx, '赛季数据王', b.left + 32, b.top + 40, 28, pc.INK, 700, 'left');
+  txt(ctx, '常规赛场均', b.right - 32, b.top + 40, 23, pc.SUB, 400, 'right');
+  const items = [
+    { label: '得分', value: '27.4', name: '詹姆斯', img: imgs.lebron, fb: '詹' },
+    { label: '篮板', value: '10.8', name: '艾顿', img: null, fb: '艾' },
+    { label: '助攻', value: '7.9', name: '里夫斯', img: imgs.reaves, fb: '里' },
+  ];
+  const cw = (b.width - 64) / 3;
+  items.forEach((it, i) => {
+    const cx = b.left + 32 + cw * (i + 0.5);
+    txt(ctx, it.label, cx, b.top + 86, 23, pc.SUB, 400);
+    drawAvatarCrop(ctx, it.img, cx, b.top + 148, 80, it.fb, pc);
+    txt(ctx, it.value, cx, b.top + 222, 38, pc.INK, 700, 'center', cw - 16, 28);
+    txt(ctx, it.name, cx, b.top + 266, 25, pc.TEXT2, 400, 'center', cw - 20, 20);
+  });
+}
+
+// 方案 A：6 格带联盟排名 + 数据王 + 近 5 场明细
+function renderA(imgs, dark) {
+  const pc = dark ? PC_DARK : PC_LIGHT;
+  const stack = computePosterStack(80, 920, 380, [336, 292, 216]);
+  const H = stack.canvasHeight;
+  const c = document.createElement('canvas'); c.width = 1080; c.height = H;
+  const ctx = c.getContext('2d');
+  drawBase(ctx, H, pc);
+  drawTopBar(ctx, 'NBA 常规赛', pc);
+  drawNewHeader(ctx, imgs, {}, pc, false);
+  drawGrid6(ctx, stack.boxes[0], {}, pc);
+  drawLeadersBox(ctx, stack.boxes[1], imgs, pc);
+  drawWlDetail5(ctx, stack.boxes[2], imgs, pc, dark);
+  drawFooter(ctx, stack.footerY, imgs.brand, pc);
+  return c;
+}
+
+// 方案 B：A 去掉数据王模块
+function renderB(imgs) {
+  const pc = PC_LIGHT;
+  const stack = computePosterStack(80, 920, 380, [336, 216]);
+  const H = stack.canvasHeight;
+  const c = document.createElement('canvas'); c.width = 1080; c.height = H;
+  const ctx = c.getContext('2d');
+  drawBase(ctx, H, pc);
+  drawTopBar(ctx, 'NBA 常规赛', pc);
+  drawNewHeader(ctx, imgs, {}, pc, false);
+  drawGrid6(ctx, stack.boxes[0], {}, pc);
+  drawWlDetail5(ctx, stack.boxes[1], imgs, pc, false);
+  drawFooter(ctx, stack.footerY, imgs.brand, pc);
+  return c;
+}
+
+// 方案 C：胜率大数字 + 三大核心 + 四小项全量（含盖帽） + 近 5 场明细
+function renderC(imgs, dark) {
+  const pc = dark ? PC_DARK : PC_LIGHT;
+  const stack = computePosterStack(80, 920, 380, [204, 112, 216]);
+  const H = stack.canvasHeight;
+  const c = document.createElement('canvas'); c.width = 1080; c.height = H;
+  const ctx = c.getContext('2d');
+  drawBase(ctx, H, pc);
+  drawTopBar(ctx, 'NBA 常规赛', pc);
+  drawNewHeader(ctx, imgs, {}, pc, true);
+
+  // 三大核心
+  const b0 = stack.boxes[0];
+  roundRect(ctx, b0.left, b0.top, b0.width, b0.height, 36, pc.INNER);
+  const core = [
+    { label: '场均得分', v: '117.8', color: pc.RED, sub: '联盟第 4', subColor: pc.RED },
+    { label: '场均失分', v: '112.3', color: pc.INK, sub: '联盟第 11', subColor: pc.SUB },
+    { label: '投篮命中率', v: '49%', color: pc.INK, sub: '', subColor: pc.SUB },
+  ];
+  const cw3 = (b0.width - 64) / 3;
+  core.forEach((it, i) => {
+    const cx = b0.left + 32 + cw3 * (i + 0.5);
+    txt(ctx, it.label, cx, b0.top + 42, 26, pc.SUB, 400, 'center', cw3 - 16, 20);
+    txt(ctx, it.v, cx, b0.top + 110, 56, it.color, 700, 'center', cw3 - 16, 36);
+    if (it.sub) txt(ctx, it.sub, cx, b0.top + 164, 23, it.subColor, it.subColor === pc.RED ? 700 : 400);
+  });
+
+  // 四小项（含盖帽）
+  const b1 = stack.boxes[1];
+  roundRect(ctx, b1.left, b1.top, b1.width, b1.height, 36, pc.INNER);
+  const sub4 = [['场均篮板', '45.2'], ['场均助攻', '28.4'], ['场均抢断', '7.7'], ['场均盖帽', '5.4']];
+  const cw4 = (b1.width - 64) / 4;
+  sub4.forEach(([l, v], i) => {
+    const cx = b1.left + 32 + cw4 * (i + 0.5);
+    txt(ctx, l, cx, b1.top + 34, 22, pc.SUB, 400, 'center', cw4 - 12, 18);
+    txt(ctx, v, cx, b1.top + 80, 34, pc.INK, 700, 'center', cw4 - 16, 24);
+  });
+
+  // 近 5 场与 A/B 共用（W 绿字 L 红字无底块）
+  drawWlDetail5(ctx, stack.boxes[2], imgs, pc, dark);
+
+  drawFooter(ctx, stack.footerY, imgs.brand, pc);
+  return c;
+}
+
+const IMGS = {};
+function loadImg(key, src) {
+  return new Promise((resolve) => {
+    const im = new Image();
+    im.onload = () => { IMGS[key] = im; resolve(); };
+    im.onerror = () => { IMGS[key] = null; resolve(); };
+    im.src = src;
+  });
+}
+
+Promise.all([
+  loadImg('brand', 'assets/ic_brand_logo.png'),
+  loadImg('lal', 'assets/nba_lal.png'),
+  loadImg('gsw', 'assets/nba_gsw.png'),
+  loadImg('den', 'assets/nba_den.png'),
+  loadImg('bos', 'assets/nba_bos.png'),
+  loadImg('hou', 'assets/nba_hou.png'),
+  loadImg('lebron', 'assets/player_lebron.png'),
+  loadImg('reaves', 'assets/player_reaves.png'),
+]).then(() => {
+  const posters = [
+    { title: '现状（已落地代码）', badge: '1080×1028', badgeBg: '#E8EBF0', badgeFg: '#4E5664', canvas: renderCurrent(IMGS) },
+    { title: '方案 A · 全信息名片', badge: '多「赛季数据王」模块', badgeBg: '#FCE8E8', badgeFg: '#C11010', canvas: renderA(IMGS, false) },
+    { title: '方案 B · 轻量微调', badge: '不加新模块只修现有', badgeBg: '#EEF0F4', badgeFg: '#3E4653', canvas: renderB(IMGS) },
+    { title: '方案 C · 7 项分层 + 胜率', badge: '推荐 · 盖帽不丢/胜率锤', badgeBg: '#E8F1FC', badgeFg: '#245EA8', canvas: renderC(IMGS, false) },
+  ];
+
+  const W = 1920;
+  const s1 = 0.36;
+  const pw1 = Math.round(1080 * s1); // 389
+  const gap1 = 48;
+  const startX1 = (W - (pw1 * 4 + gap1 * 3)) / 2;
+  const row1LabelY = 214;
+  const row1Top = 262;
+  const row1MaxBottom = row1Top + Math.ceil(Math.max(...posters.map(p => p.canvas.height)) * s1);
+  const dimYMax = row1MaxBottom + 24;
+
+  const summaryTop = dimYMax + 28;
+  const summaryH = 272;
+
+  const sec2TitleY = summaryTop + summaryH + 76;
+  const sec2Top = sec2TitleY + 28;
+  const s2 = 0.30;
+  const pw2 = Math.round(1080 * s2); // 324
+  const darkA = renderA(IMGS, true);
+  const darkC = renderC(IMGS, true);
+  const imgBoxH = Math.ceil(Math.max(darkA.height, darkC.height) * s2);
+  const noteCardX = startX1 + (pw2 * 2 + 44) + 64;
+  const noteCardW = (W - 60) - noteCardX;
+  const noteRows = [
+    ['联赛标签 leagueTag', '调用方传 "NBA 常规赛"（vm 固定加载 basketball/nba），替换写死的「球队赛季表现」。'],
+    ['赛区 divisionLabel', 'vm.divisionLabel（球队资料已有，如「太平洋赛区」）；为空则不画，右移自动收起。'],
+    ['胜率 winPctText', 'vm.standing?.winPct 解析后已是 0–100（如 73.4），直接复用 formatTeamMetric(winPct, true) 得 "73%"。'],
+    ['联盟排名 scoreRank/paRank', '直接复用详情页同款纯函数 TeamDetailLogic.leaguePointRanks(vm.leagueStandings, vm.espnTeamId)。'],
+    ['7 项全量（仅方案 C）', 'teamProfile 已有得分/失分/投篮命中率/篮板/助攻/抢断/盖帽 7 个 Double 字段（avgPoints 等），无新增模型字段。'],
+    ['排名范围（实测结论）', 'ESPN standings 接口只有场均得分/失分，无命中率/篮板/助攻；虎扑球队榜有字体加密不可解析。故只给得分/失分标联盟排名，其余留空占位（同详情页）。'],
+    ['近 5 场明细与配色', '与 buildTeamLastFive 同一过滤、主客匹配与升序 takeLast(5)；W 用 pc.GREEN_DOT 绿字、L 用 pc.RED 红字无底块；比分用本队:对手（对齐详情页）。'],
+    ['头像与队徽加载', '队徽、数据王头像、对手队徽统一一次 loadAllImages 并发预载（2.4s 超时、allowHardware(false)、失败首字兜底），不 recycle()。'],
+  ];
+  const maxTextW = noteCardW - 60 - 316;
+  const measureCtx = document.createElement('canvas').getContext('2d');
+  let preY = sec2Top + 96;
+  const rowHeights = noteRows.map(([, v]) => {
+    const lines = measureLines(measureCtx, v, maxTextW, 21);
+    const rh = Math.max(40, lines * 32 + 14);
+    preY += rh;
+    return rh;
+  });
+  const noteContentBottom = preY + 52;
+  const noteCardH = Math.max(imgBoxH + 44, noteContentBottom - sec2Top);
+  const H = Math.ceil(sec2Top + Math.max(imgBoxH + 50, noteCardH) + 40);
+
+  const board = document.getElementById('board');
+  board.width = W; board.height = H;
+  board.style.width = W + 'px'; board.style.height = H + 'px';
+  const ctx = board.getContext('2d');
+  ctx.fillStyle = '#E9ECF2'; ctx.fillRect(0, 0, W, H);
+
+  txt(ctx, '球队赛季名片（球队分享卡片）· 内容与布局优化对比', 48, 50, 40, '#10141F', 700, 'left');
+  txt(ctx, '现状按当前 TeamPosterRenderer.kt 真实像素绘制（示例湖人，数值/数据王人名为排版示意；A 中篮板王特意演示无头像时的首字兜底）。', 48, 104, 23, '#4E5664', 400, 'left', 1824, 20);
+  txt(ctx, '所有新数据均已在 TeamDetailViewModel 内存中，零新增网络请求；沿用 PosterColors 深浅色板与固定品牌红；严格不展示或编造三分命中率。', 48, 142, 21, '#78808E', 400, 'left', 1824, 18);
+
+  posters.forEach((p, i) => {
+    const x = startX1 + i * (pw1 + gap1);
+    txt(ctx, p.title, x + pw1 / 2, row1LabelY - 22, 27, '#10141F', 700);
+    setFont(ctx, 18, 700);
+    const bw = ctx.measureText(p.badge).width + 28;
+    roundRect(ctx, x + (pw1 - bw) / 2, row1LabelY + 2, bw, 34, 17, p.badgeBg);
+    txt(ctx, p.badge, x + pw1 / 2, row1LabelY + 19, 18, p.badgeFg, 700);
+    const dh = Math.round(p.canvas.height * s1);
+    ctx.save();
+    ctx.shadowColor = 'rgba(16,24,32,0.12)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
+    ctx.drawImage(p.canvas, x, row1Top, pw1, dh);
+    ctx.restore();
+    txt(ctx, '1080 × ' + p.canvas.height + ' px', x + pw1 / 2, row1Top + dh + 22, 18, '#616975', 500);
+  });
+
+  const cards = [
+    { h: '现状的 4 个短板', color: '#4E5664', lines: [
+      '· 右上写死「球队赛季表现」，无联赛信息',
+      '· 6 格数值 44px 偏小，丢了「联盟第 X」',
+      '· 7 项指标固定截掉第 7 项场均盖帽',
+      '· 近 5 场只有 W/L 字母，无对手与比分',
+    ]},
+    { h: 'A：信息最全，适合晒球星+球队', color: '#C11010', lines: [
+      '· 右上改「NBA 常规赛」，头区补赛区标签',
+      '· 6 格放大至 52px，得分/失分带联盟排名',
+      '· 新增「赛季数据王」三席（头像+值+短姓）',
+      '· 近 5 场每场给 W/L、比分、主客与对手徽',
+      '· 缺数据王时整块自动隐藏，高度收 324px',
+    ]},
+    { h: 'B：最克制的原结构修补', color: '#3E4653', lines: [
+      '· 结构与现在完全一致，只升级三块质量',
+      '· 头区补联赛与赛区，6 格放大带联盟排名',
+      '· 近 5 场换成 A 同款 5 列明细（有比分对手）',
+      '· 高度 1140（仅比现在高 112px）',
+      '· 盖帽依然不进卡（沿用详情页 6 项口径）',
+    ]},
+    { h: 'C · 推荐：层次和完整度双赢', color: '#245EA8', lines: [
+      '· 头区右侧加 64px「73%」胜率大数字视觉锤',
+      '· 上 3 大格（得分红+排名）+ 下 4 小格放满',
+      '· 篮板/助攻/抢断/盖帽全齐，7 项一项不丢',
+      '· 近 5 场 W 绿字 / L 红字，与 App 页一致',
+      '· 总高 1152，与轻量版 B（1140）几乎同长',
+    ]},
+  ];
+  cards.forEach((c, i) => {
+    const x = startX1 + i * (pw1 + gap1);
+    roundRect(ctx, x, summaryTop, pw1, summaryH, 20, '#FFFFFF', '#D6DDE8', 1.5);
+    txt(ctx, c.h, x + 20, summaryTop + 34, 21, c.color, 700, 'left', pw1 - 40, 16);
+    c.lines.forEach((ln, j) => {
+      txt(ctx, ln, x + 20, summaryTop + 78 + j * 38, 17, '#333B48', 400, 'left', pw1 - 38, 14);
+    });
+  });
+
+  // 第二部分：深色验证 + 数据映射说明
+  txt(ctx, '深色主题验证（A 与 C，沿用 PosterColors 深色系；W 用 pc.GREEN_DOT 绿字、L 用 pc.RED 红字）', 48, sec2TitleY, 28, '#10141F', 700, 'left');
+  // 给两个深色海报上方加小标签
+  ctx.fillStyle = '#E9ECF2';
+  [darkA, darkC].forEach((bmp, i) => {
+    const x = startX1 + i * (pw2 + 44);
+    const dh = Math.round(bmp.height * s2);
+    ctx.save();
+    ctx.shadowColor = 'rgba(16,24,32,0.18)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+    ctx.drawImage(bmp, x, sec2Top, pw2, dh);
+    ctx.restore();
+    txt(ctx, i === 0 ? 'A 深色 · 1080×1464' : 'C 深色 · 1080×1152', x + pw2 / 2, sec2Top + dh + 24, 18, '#4E5664', 500);
+  });
+
+  function pcBoxFill() { return '#22262E'; }
+
+  // 右侧说明卡
+  roundRect(ctx, noteCardX, sec2Top, noteCardW, noteCardH, 22, '#FFFFFF', '#D6DDE8', 1.5);
+  txt(ctx, '数据全部现成（来自 TeamDetailViewModel，不新增接口）', noteCardX + 30, sec2Top + 42, 27, '#10141F', 700, 'left', noteCardW - 60, 22);
+
+  let ry = sec2Top + 96;
+  noteRows.forEach(([k, v], i) => {
+    txt(ctx, k, noteCardX + 30, ry, 22, '#C11010', 700, 'left', 300, 18);
+    wrapDraw(ctx, v, noteCardX + 346, ry, maxTextW, 21, 32, '#333B48');
+    ry += rowHeights[i];
+  });
+
+  txt(ctx, '底线不变：无评分/赔率字样 · 不展示三分命中率 · 不改 Models/缓存/LegalCopy · 页脚永远紧贴最后模块下方。', noteCardX + 30, ry + 18, 21, '#4E5664', 700, 'left', noteCardW - 60, 18);
+
+  document.title = 'READY';
+});
+
+function wrapTokens(text) {
+  return text.match(/[A-Za-z0-9_.?:]+|./gu) || [];
+}
+function measureLines(ctx, text, maxW, size) {
+  setFont(ctx, size, 400);
+  let line = '', n = 1;
+  for (const t of wrapTokens(text)) {
+    if (ctx.measureText(line + t).width > maxW && line) { n++; line = t.trimStart(); }
+    else line += t;
+  }
+  return n;
+}
+function wrapDraw(ctx, text, x, y, maxW, size, lh, color) {
+  setFont(ctx, size, 400);
+  let line = '', cy = y;
+  for (const t of wrapTokens(text)) {
+    if (ctx.measureText(line + t).width > maxW && line) {
+      txt(ctx, line, x, cy, size, color, 400, 'left');
+      cy += lh; line = t.trimStart();
+    } else line += t;
+  }
+  if (line) txt(ctx, line, x, cy, size, color, 400, 'left');
+}
+</script>
+</body>
+</html>

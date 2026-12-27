@@ -51,7 +51,13 @@ import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.MainTabHeaderBar
 import com.yiyu.app.ui.liquidglass.glassCard
+import com.yiyu.app.ui.navigation.AboutRoute
+import com.yiyu.app.ui.navigation.AppearanceRoute
+import com.yiyu.app.ui.navigation.FollowHubRoute
+import com.yiyu.app.ui.navigation.RecentHistoryRoute
 import com.yiyu.app.ui.navigation.TeamDetailRoute
+import com.yiyu.app.ui.navigation.UsagePrefsRoute
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
 private fun meText(color: Color, sp: Int, lh: Int, weight: FontWeight = FontWeight.Normal, align: TextAlign = TextAlign.Start): TextStyle =
     TextStyle(
@@ -79,6 +85,17 @@ fun MeContent(
     onOpenRecentHistory: () -> Unit = {},
 ) {
     val colors = LiquidTheme.colors
+    val meSourceColor = run {
+        val l1 = colors.l1Bg
+        val bg = colors.bgBase
+        val a = l1.alpha.coerceIn(0f, 1f)
+        androidx.compose.ui.graphics.Color(
+            red = l1.red * a + bg.red * (1f - a),
+            green = l1.green * a + bg.green * (1f - a),
+            blue = l1.blue * a + bg.blue * (1f - a),
+            alpha = 1f,
+        )
+    }
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val settings = if (settingsStore != null) settingsStore.settings.collectAsStateWithLifecycle().value else null
@@ -149,7 +166,11 @@ fun MeContent(
 
         if (totalRecentCount > 0) {
             item(key = "recent_entry", contentType = "nav") {
-                Box(modifier = Modifier.fillMaxWidth().glassCard(26.dp)) {
+                Box(
+                    modifier = Modifier.fillMaxWidth()
+                        .navTransitionSource(route = RecentHistoryRoute, cornerRadius = 26.dp, containerColor = meSourceColor, sourceKey = "me_recent")
+                        .glassCard(26.dp),
+                ) {
                     MeNavRow(title = "最近浏览", detail = "$totalRecentCount 项", showDivider = false, onClick = onOpenRecentHistory)
                 }
             }
@@ -159,8 +180,14 @@ fun MeContent(
             Column(modifier = Modifier.fillMaxWidth()) {
                 GroupCaption("比赛与赛程")
                 Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp)) {
-                    MeNavRow("我的关注", followSummary, true, onOpenFollowHub)
-                    MeNavRow("使用偏好", null, false, onOpenUsagePrefs)
+                    MeNavRow(
+                        "我的关注", followSummary, true, onOpenFollowHub,
+                        modifier = Modifier.navTransitionSource(route = FollowHubRoute, cornerRadius = 16.dp, containerColor = meSourceColor, sourceKey = "me_follow"),
+                    )
+                    MeNavRow(
+                        "使用偏好", null, false, onOpenUsagePrefs,
+                        modifier = Modifier.navTransitionSource(route = UsagePrefsRoute, cornerRadius = 16.dp, containerColor = meSourceColor, sourceKey = "me_prefs"),
+                    )
                 }
             }
         }
@@ -168,7 +195,11 @@ fun MeContent(
         item(key = "group_appearance", contentType = "group") {
             Column(modifier = Modifier.fillMaxWidth()) {
                 GroupCaption("外观")
-                Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .navTransitionSource(route = AppearanceRoute, cornerRadius = 26.dp, containerColor = meSourceColor, sourceKey = "me_appearance")
+                        .glassCard(26.dp),
+                ) {
                     MeNavRow("外观与液态玻璃", themeLabel, false, onOpenAppearance)
                 }
             }
@@ -177,7 +208,11 @@ fun MeContent(
         item(key = "group_about", contentType = "group") {
             Column(modifier = Modifier.fillMaxWidth()) {
                 GroupCaption("关于")
-                Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .navTransitionSource(route = AboutRoute, cornerRadius = 26.dp, containerColor = meSourceColor, sourceKey = "me_about")
+                        .glassCard(26.dp),
+                ) {
                     MeNavRow("关于", null, false, onOpenAbout)
                 }
                 Box(
@@ -205,9 +240,10 @@ private fun MeNavRow(
     detail: String? = null,
     showDivider: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = LiquidTheme.colors
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

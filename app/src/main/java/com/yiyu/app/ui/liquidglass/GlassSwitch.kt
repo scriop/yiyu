@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -94,6 +95,8 @@ fun GlassSwitch(
     val currentChecked by rememberUpdatedState(checked)
     val currentOnChange by rememberUpdatedState(onCheckedChange)
     val currentReduceMotion by rememberUpdatedState(reduceMotion)
+    val currentHapticsEnabled by rememberUpdatedState(LocalHapticsEnabled.current)
+    val view = LocalView.current
 
     fun startPressAnim(toPressed: Boolean) {
         pressJobHolder[0]?.cancel()
@@ -185,6 +188,7 @@ fun GlassSwitch(
                                 if (!cancelled) {
                                     val targetBool = switchTargetChecked(dragged, currentFrac, currentChecked)
                                     if (targetBool != currentChecked) {
+                                        if (currentHapticsEnabled) view.performHapticFeedback(AppHapticLogic.constantForToggle())
                                         currentOnChange(targetBool)
                                     }
                                     val targetFrac = if (targetBool) 1f else 0f

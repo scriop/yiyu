@@ -1,4 +1,5 @@
 package com.yiyu.app.ui.screens
+import com.yiyu.app.ui.navigation.ThreadRoute
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -94,7 +95,7 @@ fun BoardFeedScreen(
                         }
                     }
                     items(items = ui.items, key = { it.tid }, contentType = { "feed" }) { item ->
-                        CompactFeedCard(item = item, onClick = { onOpenThread(item.tid, boardName) })
+                        CompactFeedCard(item = item, onClick = { onOpenThread(item.tid, boardName) }, expansionRoute = ThreadRoute(item.tid, boardName))
                     }
                 }
             }

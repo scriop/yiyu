@@ -201,15 +201,16 @@ class AccentTextContrastTest {
         assertTrue(playerSrc.contains("drawCircle(colors.accent, radius = 3.2.dp.toPx()"))
 
         val dialogShellLines = readMainSource("com/yiyu/app/ui/components/LiquidDialogShell.kt").lines().map { it.trim() }
-        assertTrue(dialogShellLines.contains("primary -> colors.accent"))
+        assertTrue(dialogShellLines.contains("primary -> colors.accentFill"))
         assertTrue(dialogShellLines.contains("destructive -> colors.accentText"))
 
         val stateCardsSrc = readMainSource("com/yiyu/app/ui/components/StateCards.kt")
-        assertTrue(stateCardsSrc.contains(".background(colors.accent"))
+        assertTrue(stateCardsSrc.contains(".background(colors.accentFill"))
 
         val updateSrc = readMainSource("com/yiyu/app/ui/components/UpdateDialog.kt")
-        assertTrue(updateSrc.contains("backgroundColor = colors.accent"))
-        assertTrue(updateSrc.contains("backgroundColor == LiquidTheme.colors.accent"))
+        assertTrue(updateSrc.contains("backgroundColor = colors.accentFill"))
+        assertTrue(updateSrc.contains("backgroundColor == LiquidTheme.colors.accentFill"))
+        assertFalse(updateSrc.contains("backgroundColor = colors.accent,"))
         assertTrue(updateSrc.lines().map { it.trim() }.any { it == "color = colors.accentText," })
 
         val threadSrc = readMainSource("com/yiyu/app/ui/screens/ThreadDetailScreen.kt")

@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -56,11 +57,13 @@ import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.components.liquidButtonPress
 import com.yiyu.app.ui.components.liquidRowPress
+import com.yiyu.app.ui.liquidglass.AppHapticLogic
 import com.yiyu.app.ui.liquidglass.GlassSwitch
 import com.yiyu.app.ui.liquidglass.LargeSegmentedControl
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.LocalContentBackdrop
+import com.yiyu.app.ui.liquidglass.LocalHapticsEnabled
 import com.yiyu.app.ui.liquidglass.LocalMotionReduced
 import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.liquidglass.solidGlassButton
@@ -112,6 +115,8 @@ private fun UNavRow(title: String, value: String, onClick: () -> Unit) {
 @Composable
 private fun USwitchRow(title: String, checked: Boolean, subtitle: String? = null, onChecked: (Boolean) -> Unit) {
     val colors = LiquidTheme.colors
+    val view = LocalView.current
+    val hapticsEnabled = LocalHapticsEnabled.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -121,7 +126,7 @@ private fun USwitchRow(title: String, checked: Boolean, subtitle: String? = null
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 role = Role.Switch,
-                onValueChange = onChecked,
+                onValueChange = { v -> if (hapticsEnabled) view.performHapticFeedback(AppHapticLogic.constantForToggle()); onChecked(v) },
             )
             .padding(horizontal = 16.dp, vertical = if (subtitle != null) 8.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,

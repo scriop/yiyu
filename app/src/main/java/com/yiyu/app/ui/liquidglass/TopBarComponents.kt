@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -335,6 +336,8 @@ fun GlassChannelBar(
     val density = LocalDensity.current
     val count = items.size.coerceAtLeast(1)
     val targetIdx = selectedIndex.coerceIn(0, count - 1)
+    val view = LocalView.current
+    val hapticsEnabled = LocalHapticsEnabled.current
     val slotAnim = remember { Animatable(targetIdx.toFloat(), Float.VectorConverter) }
 
     LaunchedEffect(selectedIndex, items.size, reduceMotion) {
@@ -392,7 +395,7 @@ fun GlassChannelBar(
                                 this.selected = active
                             }
                             .clip(Capsule())
-                            .clickable(role = Role.Tab, onClick = { onSelected(i) }),
+                            .clickable(role = Role.Tab, onClick = { if (AppHapticLogic.shouldPlay(hapticsEnabled, i != targetIdx)) view.performHapticFeedback(AppHapticLogic.constantForSelection()); onSelected(i) }),
                         contentAlignment = Alignment.Center,
                     ) {
                         BasicText(

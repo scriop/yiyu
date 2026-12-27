@@ -58,8 +58,10 @@ class NbaPlayerTeamDetailTest {
         val expectedKeys = setOf(
             "gamesPlayed", "avgPoints", "avgRebounds", "avgAssists", "avgSteals",
             "avgBlocks", "fieldGoalPct", "threePointFieldGoalPct", "freeThrowPct", "avgMinutes",
+            "avgTurnovers",
         )
         assertEquals(expectedKeys, av.stats.keys.toSet())
+        assertEquals("4.8", av.stats["avgTurnovers"])
 
         val p = EspnParser.parseNbaPlayerProfile(fixture("espn_nba_player_base_snippet.json"))
         val games = EspnParser.parseNbaPlayerGameLog(fixture("espn_nba_player_gamelog_snippet.json"))

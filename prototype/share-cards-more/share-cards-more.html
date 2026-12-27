@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>剩余分享海报 下：今日战报、球队名片、神帖海报</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1680px; background: #ECEEF4; color: #171A21; font-family: "PingFang SC","MiSans","Microsoft YaHei",sans-serif; padding: 34px 40px 40px; }
+  h1 { font-size: 34px; font-weight: 800; }
+  .sub { margin-top: 10px; font-size: 17px; color: #556070; line-height: 1.5; }
+  .row { display: flex; justify-content: space-between; gap: 30px; margin-top: 28px; align-items: flex-start; }
+  .col { width: 500px; display: flex; flex-direction: column; }
+  .ch { min-height: 74px; margin-bottom: 12px; }
+  .ct { font-size: 23px; font-weight: 800; }
+  .cd { font-size: 15px; color: #5A6474; margin-top: 5px; line-height: 1.45; }
+  canvas { display: block; width: 500px; height: auto; border-radius: 18px; box-shadow: 0 12px 28px rgba(20,30,50,.10); }
+  .dim { margin-top: 12px; text-align: center; font-size: 16px; font-weight: 800; color: #28303D; }
+  .dim span { font-size: 14px; color: #616975; font-weight: 500; }
+  .nb { margin-top: 12px; background: #FFFFFF; border: 1px solid #DCE2EC; border-radius: 16px; padding: 14px 18px; font-size: 14px; line-height: 1.55; color: #333B49; }
+</style>
+</head>
+<body>
+  <h1>剩余分享卡片设计（下）· 今日战报长图 &amp; 球队名片 &amp; 神帖海报</h1>
+  <div class="sub">同样走通用海报底座：宽固定 <b>1080 px</b>、行数与文字行数决定最终高度（下面三张高度各不相同，全是实际内容高度）、固定品牌红强调、统一品牌页脚。下图数值为排版示意。</div>
+
+  <div class="row">
+    <!-- 3 今日战报 -->
+    <div class="col">
+      <div class="ch"><div class="ct">③ 今日赛程 / 赛果战报长图</div><div class="cd">按场次行数自动撑高，最多精选 8 场，混排完赛/直播/未开赛</div></div>
+      <div id="c3"></div>
+      <div class="nb"><b>数据来源与入口（零新增接口）：</b>直接用比赛页已加载的 <b>allMatches</b> 按当前选中日过滤、应用当前运动/球队筛选后的列表取前 8 场（先排直播中、再未开赛按时间、后已完赛）。入口：比赛页「球队筛选」页或日期工具行加「分享当日战报图」文字入口（不占顶栏圆钮）。标题写清「精选 X 场 · 共 N 场」，避免 24 场全堆成超长图。</div>
+    </div>
+
+    <!-- 4 球队名片 -->
+    <div class="col">
+      <div class="ch"><div class="ct">④ 球队赛季名片海报</div><div class="cd">大队标 + 队名与战绩排名胶囊 + 6 宫格赛季数据 + 近 5 场 W/L 色块</div></div>
+      <div id="c4"></div>
+      <div class="nb"><b>数据来源与入口（零新增接口）：</b>取球队详情已加载的排名战绩（homeRecord/standings 文本）、赛季 6 项核心数据（seasonProfiles 缓存）与近 5 场结果（last5Games）。某块缺失时该模块整块不画、高度自动收缩。入口：球队详情右上分享面板加「生成球队赛季名片」。</div>
+    </div>
+
+    <!-- 5 神帖 -->
+    <div class="col">
+      <div class="ch"><div class="ct">⑤ 虎扑神帖 / 热帖分享海报</div><div class="cd">板块胶囊 + 标题（最多 2 行）+ 正文摘要（最多 5 行）+ 点亮回复数 + 来源声明</div></div>
+      <div id="c5"></div>
+      <div class="nb"><b>排版与合规细节：</b>标题和正文分别限最多 2 行、5 行（原生 Android Canvas 用 <b>StaticLayout</b> 自动折行并以「…」收尾），高度按<b>实际折行数</b>精确计算，短帖不会留白。底部明确标注「内容来自虎扑社区…非官方客户端」，不放二维码不引新库。入口：帖子详情右上「分享」底部面板新增「生成帖子图片卡片」选项（保留原纯文字分享）。</div>
+    </div>
+  </div>
+
+<script src="poster-common.js"></script>
+<script>
+loadAllImages(() => {
+  // 3. Daily report
+  {
+    const rows = [
+      { l: 'lal', ln: '湖人', r: 'phi', rn: '76人', mid: '118:112', st: '完赛', live: false },
+      { l: 'bos', ln: '凯尔特人', r: 'nyk', rn: '尼克斯', mid: '112:108', st: '第4节', live: true },
+      { l: 'den', ln: '掘金', r: 'min', rn: '森林狼', mid: '09:30', st: '未开始', live: false },
+      { l: 'liv', ln: '利物浦', r: 'ars', rn: '阿森纳', mid: '2:1', st: '完赛', live: false },
+      { l: 'mci', ln: '曼城', r: 'che', rn: '切尔西', mid: '23:30', st: '未开始', live: false },
+      { l: 'mil', ln: '雄鹿', r: 'phi', rn: '76人', mid: '98:95', st: '第3节', live: true }
+    ];
+    const W = 1080, innerL = 80, innerW = 920;
+    const H = calcDailyHeight(rows.length);
+    const c = newCanvas(W, H);
+    const ctx = c.getContext('2d');
+    paintBase(ctx, W, H - 36);
+    drawText(ctx, '今日赛程与战报', innerL, 80 + 26, 40, PAL.ink, 'bold', 'left');
+    drawText(ctx, '12月27日 周日', innerL + innerW, 80 + 26, 28, PAL.sub, 'normal', 'right');
+    drawText(ctx, `共 24 场 · 精选 ${rows.length} 场焦点比赛（按当前筛选）`, innerL, 152 + 20, 26, PAL.sub, 'normal', 'left');
+
+    const listY = 152 + 40 + 28;
+    const listH = 32 + rows.length * 116;
+    rr(ctx, innerL, listY, innerW, listH, 36, PAL.inner, null);
+    rows.forEach((m, i) => {
+      const cy = listY + 16 + i * 116 + 58;
+      if (i > 0) { ctx.fillStyle = PAL.rowLine; ctx.fillRect(innerL + 24, cy - 58, innerW - 48, 1.5); }
+      drawFitImage(ctx, IMGS[m.l], innerL + 28, cy - 26, 52, 52);
+      drawText(ctx, m.ln, innerL + 94, cy, 33, PAL.ink, 'bold', 'left', 215);
+
+      drawFitImage(ctx, IMGS[m.r], innerL + innerW - 28 - 52, cy - 26, 52, 52);
+      drawText(ctx, m.rn, innerL + innerW - 28 - 52 - 14, cy, 33, PAL.ink, 'bold', 'right', 215);
+
+      drawText(ctx, m.st, innerL + innerW / 2, cy - 28, 23, m.live ? PAL.red : PAL.sub, m.live ? 'bold' : 'normal', 'center');
+      drawText(ctx, m.mid, innerL + innerW / 2, cy + 14, 40, PAL.ink, 'bold', 'center');
+    });
+
+    drawBrandFooter(ctx, listY + listH + 36, innerL, innerW);
+    document.getElementById('c3').appendChild(c);
+    document.getElementById('c3').insertAdjacentHTML('afterend', `<div class="dim">1080 × ${H} px <span>6 场时的高度，场次越多越高（上限 8 场）</span></div>`);
+  }
+
+  // 4. Team season card
+  {
+    const W = 1080, innerL = 80, innerW = 920;
+    const H = calcTeamSeasonHeight();
+    const c = newCanvas(W, H);
+    const ctx = c.getContext('2d');
+    paintBase(ctx, W, H - 36);
+    pillWithText(ctx, innerL, 80, 52, '球队赛季名片', 28, PAL.pill, PAL.pillInk);
+    drawText(ctx, 'NBA · 2026-27 赛季', innerL + innerW, 80 + 26, 28, PAL.sub, 'normal', 'right');
+
+    const hy = 172;
+    drawFitImage(ctx, IMGS.lal, innerL + 8, hy + 14, 168, 168);
+    drawText(ctx, '湖人', innerL + 216, hy + 60, 66, PAL.ink, 'bold', 'left', 420);
+    pillWithText(ctx, innerL + 216, hy + 116, 56, '西部第 3 · 23胜12负', 30, PAL.pill, PAL.pillInk, 620);
+
+    const gy = 404;
+    rr(ctx, innerL, gy, innerW, 296, 36, PAL.inner, null);
+    const cw = (innerW - 64) / 3;
+    const cells = [
+      ['场均得分', '117.8'], ['场均失分', '113.2'], ['投篮命中率', '49.2%'],
+      ['三分命中率', '38.6%'], ['场均篮板', '44.3'], ['场均助攻', '28.7']
+    ];
+    ctx.fillStyle = PAL.rowLine; ctx.fillRect(innerL + 32, gy + 148, innerW - 64, 2);
+    cells.forEach((it, i) => {
+      const row = Math.floor(i / 3), col = i % 3;
+      const cx = innerL + 32 + cw * (col + 0.5);
+      drawText(ctx, it[0], cx, gy + 46 + row * 148, 26, PAL.sub, 'normal', 'center');
+      drawText(ctx, it[1], cx, gy + 104 + row * 148, 46, PAL.ink, 'bold', 'center');
+    });
+
+    const fy = gy + 296 + 32;
+    rr(ctx, innerL, fy, innerW, 112, 36, PAL.inner, null);
+    drawText(ctx, '近 5 场', innerL + 32, fy + 56, 30, PAL.text2, 'normal', 'left');
+    const wl = ['W', 'W', 'L', 'W', 'W'];
+    const bw = 108, gap = 16, totalW = wl.length * bw + (wl.length - 1) * gap;
+    let sx = innerL + innerW - 32 - totalW;
+    wl.forEach((w, i) => {
+      const win = w === 'W';
+      rr(ctx, sx + i * (bw + gap), fy + 28, bw, 56, 18, win ? PAL.winBg : PAL.loseBg, null);
+      drawText(ctx, w, sx + i * (bw + gap) + bw / 2, fy + 56, 32, win ? PAL.winInk : PAL.loseInk, 'bold', 'center');
+    });
+    // balance left label and right blocks vertically: label on same row? Reposition label to top-center-left cleanly:
+    // (drawn above label at fy+38, blocks at fy+62..122 -> overlap? Check: label center fy+38 size26 -> bottom fy+51; block top fy+62 -> gap 11px, no overlap.)
+
+    drawBrandFooter(ctx, fy + 112 + 36, innerL, innerW);
+    document.getElementById('c4').appendChild(c);
+    document.getElementById('c4').insertAdjacentHTML('afterend', `<div class="dim">1080 × ${H} px <span>动态高度自适应</span></div>`);
+  }
+
+  // 5. Thread share poster
+  {
+    const title = '这赛季看到现在，湖人的防守轮转真的脱胎换骨了';
+    const bodyText = '以前一遇到对手高位挡拆就漏底角，这场下半场明显看到弱侧收缩快了一拍。第三节末那波连续三次防成 24 秒，主场气氛直接起来了。当然样本还小，接下来连续客场打掘金和凯尔特人，才是真正的试金石，希望保持健康别浪。';
+    const c0 = newCanvas(10, 10); const ctx0 = c0.getContext('2d');
+    const tLines = wrapLines(ctx0, title, 920, 2, 48, 'bold');
+    const bLines = wrapLines(ctx0, bodyText, 920 - 64, 5, 34, 'normal');
+    const H = calcThreadHeight(tLines.length, bLines.length);
+
+    const W = 1080, innerL = 80, innerW = 920;
+    const c = newCanvas(W, H);
+    const ctx = c.getContext('2d');
+    paintBase(ctx, W, H - 36);
+    pillWithText(ctx, innerL, 80, 52, '湖人专区', 28, PAL.pill, PAL.pillInk);
+    drawText(ctx, '虎扑社区 · 热帖精选', innerL + innerW, 80 + 26, 28, PAL.sub, 'normal', 'right');
+
+    let y = 80 + 52 + 32;
+    drawLeftLines(ctx, tLines, innerL, y, 48, 64, PAL.ink, 'bold');
+    y += tLines.length * 64 + 24;
+    drawText(ctx, '楼主：洛杉矶小铁匠（示意）', innerL, y + 18, 26, PAL.sub, 'normal', 'left');
+    drawText(ctx, '12月27日 12:20', innerL + innerW, y + 18, 26, PAL.sub, 'normal', 'right');
+    y += 36 + 28;
+
+    const bH = 32 + bLines.length * 54 + 28;
+    rr(ctx, innerL, y, innerW, bH, 32, PAL.inner, null);
+    drawLeftLines(ctx, bLines, innerL + 32, y + 32, 34, 54, PAL.ink, 'normal');
+    y += bH + 32;
+
+    drawText(ctx, '点亮 2,418   ·   回复 856', innerL, y + 22, 30, PAL.text2, 'bold', 'left');
+    drawText(ctx, 'bbs.hupu.com', innerL + innerW, y + 22, 26, PAL.sub, 'normal', 'right');
+    y += 44 + 24;
+
+    drawText(ctx, '内容来自虎扑社区，版权归原作者所有 · 非官方客户端', innerL, y + 18, 26, PAL.sub, 'normal', 'left', innerW);
+    const footerY = y + 36 + 28;
+    drawBrandFooter(ctx, footerY, innerL, innerW);
+
+    document.getElementById('c5').appendChild(c);
+    document.getElementById('c5').insertAdjacentHTML('afterend', `<div class="dim">1080 × ${H} px <span>标题 ${tLines.length} 行 + 正文 ${bLines.length} 行时的高度</span></div>`);
+  }
+});
+</script>
+</body>
+</html>

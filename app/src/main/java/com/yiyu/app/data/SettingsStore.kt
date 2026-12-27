@@ -145,6 +145,7 @@ data class AppSettings(
     val remindPermGuideShown: Boolean = false,
     val homeVisibleChannelIds: String = "",
     val homeDefaultChannelId: String = "recommend",
+    val hapticsEnabled: Boolean = true,
 )
 
 class SettingsStore(context: Context) {
@@ -179,6 +180,7 @@ class SettingsStore(context: Context) {
         remindPermGuideShown = prefs.getBoolean("remindPermGuideShown", false),
         homeVisibleChannelIds = prefs.getString("homeVisibleChannelIds", "") ?: "",
         homeDefaultChannelId = prefs.getString("homeDefaultChannelId", "recommend") ?: "recommend",
+        hapticsEnabled = prefs.getBoolean("hapticsEnabled", true),
     )
 
     private fun update(block: (AppSettings) -> AppSettings) {
@@ -210,6 +212,7 @@ class SettingsStore(context: Context) {
             .putBoolean("remindPermGuideShown", next.remindPermGuideShown)
             .putString("homeVisibleChannelIds", next.homeVisibleChannelIds)
             .putString("homeDefaultChannelId", next.homeDefaultChannelId)
+            .putBoolean("hapticsEnabled", next.hapticsEnabled)
             .apply()
     }
 
@@ -219,6 +222,7 @@ class SettingsStore(context: Context) {
     fun setAccentIndex(index: Int) = update { it.copy(accentIndex = index.coerceIn(0, 4)) }
     fun setGlassLevel(level: Int) = update { it.copy(glassLevel = level.coerceIn(0, 4)) }
     fun setMotionReduced(reduced: Boolean) = update { it.copy(motionReduced = reduced) }
+    fun setHapticsEnabled(enabled: Boolean) = update { it.copy(hapticsEnabled = enabled) }
     fun setMatchTeamFilter(keys: Set<String>) = update { it.copy(matchTeamFilter = keys.toSet()) }
     fun acceptDisclaimer() = update { it.copy(disclaimerAccepted = true) }
     fun setAutoCheckUpdate(enabled: Boolean) = update { it.copy(autoCheckUpdate = enabled) }

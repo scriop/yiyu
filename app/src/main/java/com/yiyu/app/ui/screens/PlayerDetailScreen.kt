@@ -1,5 +1,6 @@
 package com.yiyu.app.ui.screens
 
+import android.graphics.Bitmap
 import android.graphics.Paint
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -29,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +55,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -74,11 +77,14 @@ import com.yiyu.app.data.ShotPoint
 import com.yiyu.app.data.TeamDirectory
 import com.yiyu.app.data.decodeRecentEntries
 import com.yiyu.app.data.playerGameLogToMatchRoute
+import com.yiyu.app.poster.buildPlayerSeasonData
+import com.yiyu.app.poster.renderPlayerSeasonPoster
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ErrorRetryCard
 import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.components.MatchTeamBadge
+import com.yiyu.app.ui.components.PosterPreviewDialog
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
@@ -210,17 +216,86 @@ fun PlayerDetailScreen(
     val appSettings = if (s != null) s.settings.collectAsStateWithLifecycle().value else null
     val followedPlayers = remember(appSettings?.followedPlayersJson) { decodeRecentEntries(appSettings?.followedPlayersJson) }
     val listState = rememberLazyListState()
+    val context = LocalContext.current
+    var showSeasonPoster by remember { mutableStateOf(false) }
+    var sBmp by remember { mutableStateOf<Bitmap?>(null) }
+    var sLoading by remember { mutableStateOf(false) }
+    var sErr by remember { mutableStateOf(false) }
+    var sTick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(showSeasonPoster, sTick) {
+        val cur = vm.detail
+        if (showSeasonPoster && cur != null && sBmp == null) {
+            sLoading = true
+            sErr = false
+            try {
+                val spec = buildPlayerSeasonData(
+                    profile = cur.profile,
+                    averages = cur.averages,
+                    displayName = cur.profile?.let { vm.displayName(it.nameEn) }.orEmpty(),
+                )
+                sBmp = renderPlayerSeasonPoster(context, spec, dark = colors.isDark)
+                sLoading = false
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                android.util.Log.w("PosterRender", "renderPlayerSeasonPoster failed", e)
+                sErr = true
+                sLoading = false
+            }
+        }
+    }
+
+    if (showSeasonPoster) {
+        val cur = d
+        val plName = cur?.profile?.let { p -> vm.displayName(p.nameEn).ifBlank { p.nameEn } } ?: "球员"
+        PosterPreviewDialog(
+            title = "球员赛季名片",
+            bitmap = sBmp,
+            loading = sLoading,
+            error = sErr,
+            fileNameHint = "${plName}_赛季名片",
+            onRetry = {
+                sBmp = null
+                sLoading = true
+                sTick++
+            },
+            onDismiss = { showSeasonPoster = false },
+        )
+    }
 
     SubPageScaffold(
         title = d?.profile?.let { vm.displayName(it.nameEn) }?.ifBlank { "球员" } ?: "球员",
         onBack = onBack,
         rightAction = { bd ->
-            TopBarIconButton(
-                iconPath = AppIcons.Refresh,
-                contentDescription = "刷新数据",
-                onClick = { vm.refresh() },
-                backdrop = bd,
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TopBarIconButton(
+                    iconPath = AppIcons.Share,
+                    contentDescription = "分享球员数据",
+                    onClick = {
+                        val cur = vm.detail
+                        if (cur == null || cur.averages.stats.isEmpty()) {
+                            LiquidToastBus.show("球员数据加载中，请稍后再试")
+                        } else {
+                            sBmp = null
+                            sErr = false
+                            sLoading = true
+                            sTick++
+                            showSeasonPoster = true
+                        }
+                    },
+                    backdrop = bd,
+                )
+                TopBarIconButton(
+                    iconPath = AppIcons.Refresh,
+                    contentDescription = "刷新数据",
+                    onClick = { vm.refresh() },
+                    backdrop = bd,
+                )
+            }
         },
     ) { pad ->
         Box(modifier = Modifier.fillMaxSize().background(colors.bgBase)) {

@@ -906,9 +906,14 @@ class MatchDetailViewModel(
     private val hasEspnSummarySource: Boolean =
         (route.eventId != null && route.leaguePath == "basketball/nba") || (route.isNba && route.leaguePath.isNullOrBlank())
 
-    var summary by mutableStateOfNullable(WinProbSummary::class.java)
+    private val initialSummary: WinProbSummary? = run {
+        val eid = route.eventId
+        val lp = if (route.isNba) "basketball/nba" else route.leaguePath
+        if (!eid.isNullOrBlank() && !lp.isNullOrBlank()) repo.peekCachedMatchSummary(eid, lp, route.status == MatchStatus.FINISHED.name) else null
+    }
+    var summary by androidx.compose.runtime.mutableStateOf<WinProbSummary?>(initialSummary)
         private set
-    var summaryLoading by mutableStateOfBool(hasEspnSummarySource)
+    var summaryLoading by mutableStateOfBool(initialSummaryLoading(summary != null, hasEspnSummarySource))
         private set
 
     var playByPlay by androidx.compose.runtime.mutableStateOf<com.yiyu.app.data.HupuPlayByPlay?>(null)
@@ -918,22 +923,45 @@ class MatchDetailViewModel(
     var playByPlayError by mutableStateOfNullable(String::class.java)
         private set
 
-    var selectedIndex by mutableIntStateOfInitial(0)
+    var selectedIndex by mutableIntStateOfInitial(
+        initialSummary?.points?.takeIf { it.isNotEmpty() }?.let { WinProbMath.defaultReplayIndex(it) } ?: 0,
+    )
     private var userScrubbed = false
 
-    var seasonLeadersHome by androidx.compose.runtime.mutableStateOf<TeamSeasonLeaders?>(null)
+    private val initialTeamIds: Pair<String, String>? = initialSummary?.let { s ->
+        val hid = s.homeTeamEspnId.ifBlank { s.playerBoxes.firstOrNull { b -> b.homeAway == "home" }?.teamEspnId.orEmpty() }
+        val aid = s.awayTeamEspnId.ifBlank { s.playerBoxes.firstOrNull { b -> b.homeAway == "away" }?.teamEspnId.orEmpty() }
+        if (hid.isNotBlank() && aid.isNotBlank()) hid to aid else null
+    }
+    private val initialLeadersPair = initialTeamIds?.let { repo.peekCachedTeamSeasonLeaders(it.first, it.second) }
+    private val initialProfilesPair = initialTeamIds?.let { repo.peekCachedTeamSeasonProfiles(it.first, it.second) }
+
+    var seasonLeadersHome by androidx.compose.runtime.mutableStateOf<TeamSeasonLeaders?>(initialLeadersPair?.first)
         private set
-    var seasonLeadersAway by androidx.compose.runtime.mutableStateOf<TeamSeasonLeaders?>(null)
+    var seasonLeadersAway by androidx.compose.runtime.mutableStateOf<TeamSeasonLeaders?>(initialLeadersPair?.second)
         private set
-    var seasonProfilesHome by androidx.compose.runtime.mutableStateOf<TeamSeasonProfileStats?>(null)
+    var seasonProfilesHome by androidx.compose.runtime.mutableStateOf<TeamSeasonProfileStats?>(initialProfilesPair?.first)
         private set
-    var seasonProfilesAway by androidx.compose.runtime.mutableStateOf<TeamSeasonProfileStats?>(null)
+    var seasonProfilesAway by androidx.compose.runtime.mutableStateOf<TeamSeasonProfileStats?>(initialProfilesPair?.second)
         private set
-    var last5GamesHome by androidx.compose.runtime.mutableStateOf<List<TeamRecentGame>>(emptyList())
+    var last5GamesHome by androidx.compose.runtime.mutableStateOf<List<TeamRecentGame>>(
+        initialTeamIds?.let { repo.peekCachedTeamLastGames(it.first) }.orEmpty(),
+    )
         private set
-    var last5GamesAway by androidx.compose.runtime.mutableStateOf<List<TeamRecentGame>>(emptyList())
+    var last5GamesAway by androidx.compose.runtime.mutableStateOf<List<TeamRecentGame>>(
+        initialTeamIds?.let { repo.peekCachedTeamLastGames(it.second) }.orEmpty(),
+    )
         private set
     var previewExtraLoading by mutableStateOfBool(false)
+        private set
+    var insightsReady by mutableStateOfBool(
+        initialInsightsReady(
+            isNba = route.isNba,
+            leadersSeeded = initialLeadersPair?.let { !it.first.isEmpty || !it.second.isEmpty } == true,
+            profilesSeeded = initialProfilesPair?.let { it.first.hasAny || it.second.hasAny } == true,
+            last5Count = maxOf(last5GamesHome.size, last5GamesAway.size),
+        ),
+    )
         private set
     private var previewExtrasKey: String = ""
 
@@ -959,8 +987,15 @@ class MatchDetailViewModel(
 
     init {
         viewModelScope.launch { refreshMatchMetaNow(force = false) }
+        if (route.isNba) {
+            initialTeamIds?.let { loadPreviewExtras(it.first, it.second, force = false) }
+            viewModelScope.launch {
+                delay(3_500L)
+                insightsReady = true
+            }
+        }
         if (hasEspnSummarySource) {
-            loadSummary()
+            loadSummary(silent = summary != null)
             viewModelScope.launch {
                 while (isActive) {
                     delay(20_000L)
@@ -1150,7 +1185,8 @@ class MatchDetailViewModel(
         if (!force && previewExtrasKey == key) return
         previewExtrasKey = key
         viewModelScope.launch {
-            previewExtraLoading = true
+            val hasPreviewOnScreen = seasonLeadersHome != null || seasonProfilesHome?.hasAny == true || last5GamesHome.isNotEmpty() || last5GamesAway.isNotEmpty()
+            if (!hasPreviewOnScreen) previewExtraLoading = true
             try {
                 val result = coroutineScope {
                     val a1 = async { runCatching { repo.loadTeamSeasonLeaders(homeId, awayId, force) }.getOrNull() }
@@ -1161,20 +1197,33 @@ class MatchDetailViewModel(
                 }
                 if (!isActive) return@launch
                 result.first?.let {
-                    seasonLeadersHome = it.first
-                    seasonLeadersAway = it.second
+                    val fetchedContent = !it.first.isEmpty || !it.second.isEmpty
+                    if (shouldReplaceLeadersOrProfiles(seasonLeadersHome != null || seasonLeadersAway != null, fetchedContent)) {
+                        seasonLeadersHome = it.first
+                        seasonLeadersAway = it.second
+                    }
                 }
                 result.second?.let {
-                    seasonProfilesHome = it.first
-                    seasonProfilesAway = it.second
+                    val fetchedContent = it.first.hasAny || it.second.hasAny
+                    if (shouldReplaceLeadersOrProfiles(seasonProfilesHome?.hasAny == true || seasonProfilesAway?.hasAny == true, fetchedContent)) {
+                        seasonProfilesHome = it.first
+                        seasonProfilesAway = it.second
+                    }
                 }
-                last5GamesHome = result.third.first
-                last5GamesAway = result.third.second
+                if (shouldReplaceLast5Games(last5GamesHome.size, result.third.first.size)) {
+                    last5GamesHome = result.third.first
+                }
+                if (shouldReplaceLast5Games(last5GamesAway.size, result.third.second.size)) {
+                    last5GamesAway = result.third.second
+                }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (_: Exception) {
             } finally {
-                if (currentCoroutineContext().isActive) previewExtraLoading = false
+                if (currentCoroutineContext().isActive) {
+                    previewExtraLoading = false
+                    insightsReady = true
+                }
             }
         }
     }

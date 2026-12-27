@@ -118,6 +118,7 @@ fun MainShell(
     onOpenTeamRoute: (TeamDetailRoute) -> Unit = {},
     onOpenFollowHub: () -> Unit = {},
     onOpenRecentHistory: () -> Unit = {},
+    onShareReport: (String, String) -> Unit = { _, _ -> },
 ) {
     val settings by settingsStore.settings.collectAsStateWithLifecycle()
     val colors = LiquidTheme.colors
@@ -255,6 +256,7 @@ fun MainShell(
                         onOpenData = { handleTabClick(2) },
                         motionReduced = settings.motionReduced,
                         onOpenFilter = onOpenMatchFilter,
+                        onShareReport = onShareReport,
                     )
                     2 -> {
                         val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()

@@ -1,6 +1,6 @@
 package com.yiyu.app.ui.navigation
 
-import androidx.navigation3.runtime.NavKey
+import top.yukonga.miuix.kmp.nav.core.NavKey
 import com.yiyu.app.data.MatchEspnOverlay
 import com.yiyu.app.data.MatchItem
 import com.yiyu.app.data.MatchStatus
@@ -9,58 +9,64 @@ import com.yiyu.app.data.SportKind
 import kotlinx.serialization.Serializable
 
 @Serializable
-data object MainShellRoute : NavKey
+sealed interface YiyuNavRoute : NavKey
 
 @Serializable
-data class ThreadRoute(val tid: String, val boardName: String = "") : NavKey
+data object MainShellRoute : YiyuNavRoute
 
 @Serializable
-data class BoardFeedRoute(val url: String, val name: String) : NavKey
+data class ThreadRoute(val tid: String, val boardName: String = "") : YiyuNavRoute
 
 @Serializable
-data object SearchRoute : NavKey
+data class BoardFeedRoute(val url: String, val name: String) : YiyuNavRoute
 
 @Serializable
-data object AppearanceRoute : NavKey
+data object SearchRoute : YiyuNavRoute
 
 @Serializable
-data object UsagePrefsRoute : NavKey
+data object AppearanceRoute : YiyuNavRoute
 
 @Serializable
-data object HomeChannelsRoute : NavKey
+data object UsagePrefsRoute : YiyuNavRoute
 
 @Serializable
-data class UsageOptionRoute(val kind: String) : NavKey
+data object HomeChannelsRoute : YiyuNavRoute
 
 @Serializable
-data object MatchRemindersRoute : NavKey
+data class UsageOptionRoute(val kind: String) : YiyuNavRoute
 
 @Serializable
-data object FollowHubRoute : NavKey
+data object MatchRemindersRoute : YiyuNavRoute
 
 @Serializable
-data object RecentHistoryRoute : NavKey
+data class MatchReportRoute(val day: String, val matchIdsCsv: String = "") : YiyuNavRoute
 
 @Serializable
-data object AboutRoute : NavKey
+data object FollowHubRoute : YiyuNavRoute
 
 @Serializable
-data object DataSourcesRoute : NavKey
+data object RecentHistoryRoute : YiyuNavRoute
 
 @Serializable
-data class LegalDetailRoute(val title: String) : NavKey
+data object AboutRoute : YiyuNavRoute
 
 @Serializable
-data object LoginRoute : NavKey
+data object DataSourcesRoute : YiyuNavRoute
 
 @Serializable
-data object TeamFilterRoute : NavKey
+data class LegalDetailRoute(val title: String) : YiyuNavRoute
 
 @Serializable
-data class PlayerDetailRoute(val athleteId: String) : NavKey
+data object LoginRoute : YiyuNavRoute
 
 @Serializable
-data class TeamDetailRoute(val espnTeamId: String, val nameCn: String, val logoUrl: String? = null) : NavKey
+data object TeamFilterRoute : YiyuNavRoute
+
+@Serializable
+data class PlayerDetailRoute(val athleteId: String) : YiyuNavRoute
+
+@Serializable
+data class TeamDetailRoute(val espnTeamId: String, val nameCn: String, val logoUrl: String? = null) : YiyuNavRoute
 
 @Serializable
 data class MatchDetailRoute(
@@ -88,7 +94,7 @@ data class MatchDetailRoute(
     val isNba: Boolean = false,
     val homeLinescores: List<Int> = emptyList(),
     val awayLinescores: List<Int> = emptyList(),
-) : NavKey {
+) : YiyuNavRoute {
     fun toMatchItem(): MatchItem {
         val st = runCatching { MatchStatus.valueOf(status) }.getOrDefault(MatchStatus.NOT_STARTED)
         val sport = runCatching { SportKind.valueOf(sportKind) }.getOrDefault(SportKind.BASKETBALL)

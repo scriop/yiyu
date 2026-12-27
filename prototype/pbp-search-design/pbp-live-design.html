@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>文字直播自动更新 + 按节筛选（精简版）· 设计稿</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #E9ECF2; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: #10141F; }
+  #board { width: 1960px; padding: 40px 48px 36px; background: #E9ECF2; }
+  .h-title { font-size: 38px; font-weight: 700; }
+  .h-sub { font-size: 22px; color: #4E5664; margin-top: 12px; }
+  .h-sub2 { font-size: 20px; color: #78808E; margin-top: 8px; }
+  .row { display: flex; gap: 44px; margin-top: 30px; justify-content: center; }
+  .col { width: 392px; flex: none; }
+  .col-title { text-align: center; font-size: 24px; font-weight: 700; margin-bottom: 8px; height: 34px; line-height: 34px; white-space: nowrap; }
+  .col-badge { margin: 0 auto 16px; width: fit-content; padding: 5px 14px; border-radius: 17px; font-size: 16px; font-weight: 600; }
+  .phone {
+    width: 392px; height: 826px; border-radius: 46px; position: relative; overflow: hidden;
+    background: radial-gradient(circle at 15% 6%, rgba(255,236,224,0.65), transparent 45%),
+                radial-gradient(circle at 88% 14%, rgba(218,232,255,0.75), transparent 48%), #EEF1F6;
+    border: 3px solid #1B2230;
+    box-shadow: 0 18px 40px rgba(16,24,32,0.13), inset 0 0 0 1px rgba(255,255,255,0.6);
+  }
+  .statusbar { height: 32px; display: flex; align-items: center; justify-content: space-between; padding: 4px 24px 0; font-size: 13px; font-weight: 700; }
+  .status-icons { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; }
+  .battery { width: 24px; height: 12px; border: 1.5px solid #10141F; border-radius: 3px; position: relative; }
+  .battery:after { content: ''; position: absolute; left: 1.5px; top: 1.5px; bottom: 1.5px; width: 15px; background: #10141F; border-radius: 1px; }
+  .topbar { height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+  .glass-circle {
+    width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.88);
+    border: 1px solid rgba(18,28,45,0.08); box-shadow: 0 2px 8px rgba(16,24,32,0.05);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .topbar-title { font-size: 16px; font-weight: 700; }
+  .content { padding: 2px 14px 0; }
+  .card {
+    background: rgba(255,255,255,0.88); border: 1px solid rgba(18,28,45,0.065);
+    box-shadow: 0 4px 14px rgba(16,24,32,0.045), inset 0 1px 0 rgba(255,255,255,0.9);
+    border-radius: 20px;
+  }
+  .scoreboard { border-radius: 26px; padding: 11px 14px 12px; }
+  .sb-league { text-align: center; font-size: 11px; color: #5A6069; margin-bottom: 10px; }
+  .sb-row { display: flex; align-items: center; justify-content: space-between; }
+  .sb-team { display: flex; flex-direction: column; align-items: center; width: 96px; }
+  .sb-team img { width: 42px; height: 42px; object-fit: contain; }
+  .sb-team span { font-size: 13px; font-weight: 700; margin-top: 4px; }
+  .sb-center { display: flex; flex-direction: center; flex-direction: column; align-items: center; }
+  .sb-score { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0; line-height: 34px; white-space: nowrap; }
+  .sb-badge { margin-top: 5px; background: rgba(224,49,49,0.10); color: #E03131; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 8px; display: flex; align-items: center; gap: 4px; }
+  .sb-badge.grey { background: rgba(120,128,140,0.13); color: #5A6069; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: #E03131; display: inline-block; flex: none; }
+  .dot.grey { background: #8A919E; }
+  .dot.amber { background: #C98A00; }
+  .seg {
+    margin-top: 10px; background: rgba(120,130,150,0.13); border-radius: 18px; padding: 3px;
+    height: 38px; display: flex;
+  }
+  .seg-item { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #4E5664; border-radius: 15px; font-weight: 500; }
+  .seg-item.on { background: #FFFFFF; color: #E03131; font-weight: 700; box-shadow: 0 1px 4px rgba(16,24,32,0.10); }
+
+  .pbp-head { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding: 0 4px; height: 30px; }
+  .pbp-status { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: #10141F; }
+  .pbp-status.finished { color: #5A6069; font-weight: 600; }
+  .pbp-actions { display: flex; align-items: center; gap: 12px; font-size: 12.5px; font-weight: 500; color: #E03131; flex: none; }
+  .chip-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; height: 36px; overflow: hidden; }
+  .chip {
+    flex: none; height: 33px; padding: 0 13px; border-radius: 16.5px; font-size: 12.5px; font-weight: 500;
+    display: flex; align-items: center; gap: 5px; color: #1B2230;
+    background: rgba(255,255,255,0.64); border: 1px solid rgba(20,30,50,0.10); white-space: nowrap;
+  }
+  .chip.on {
+    background: #FAFBFE; border: 1px solid #C4D0E2; color: #E03131; font-weight: 700;
+    box-shadow: 0 2px 6px rgba(16,24,32,0.07);
+  }
+  .chip .mini-dot { width: 5px; height: 5px; border-radius: 50%; background: #E03131; }
+  .list-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding: 0 4px 8px; font-size: 12px; color: #5A6069; font-weight: 600; }
+  .list-meta span.r { font-weight: 400; color: #8A919E; }
+
+  .list-area { position: relative; margin-top: 6px; height: 468px; overflow: hidden; }
+  .play-col { display: flex; flex-direction: column; gap: 9px; }
+  .play-row { display: flex; gap: 12px; padding: 10px 12px; align-items: flex-start; border-radius: 20px; }
+  .play-left { width: 44px; flex: none; text-align: center; padding-top: 1px; }
+  .play-clock { font-size: 12px; font-weight: 700; color: #E03131; font-variant-numeric: tabular-nums; line-height: 16px; }
+  .play-team { font-size: 10.5px; color: #8A919E; margin-top: 2px; line-height: 13px; }
+  .play-body { flex: 1; min-width: 0; }
+  .play-text { font-size: 13.5px; line-height: 19px; color: #10141F; }
+  .play-text.imp { font-weight: 600; }
+  .play-score { font-size: 11.5px; color: #8A919E; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .note-pill { background: rgba(120,130,150,0.12); border-radius: 14px; padding: 8px 12px; text-align: center; font-size: 12px; color: #5A6069; font-weight: 600; }
+  .top-fade { position: absolute; left: 0; right: 0; top: 0; height: 24px; background: linear-gradient(to bottom, #F3F5F9, rgba(243,245,249,0)); z-index: 3; pointer-events: none; border-radius: 8px; }
+  .float-pill {
+    position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 5;
+    height: 40px; padding: 0 16px; border-radius: 20px; white-space: nowrap;
+    background: rgba(255,255,255,0.96); border: 1px solid rgba(196,208,226,0.9);
+    box-shadow: 0 6px 20px rgba(16,24,32,0.14);
+    display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: #E03131;
+  }
+  .home-indicator { position: absolute; bottom: 9px; left: 50%; transform: translateX(-50%); width: 112px; height: 4.5px; border-radius: 3px; background: rgba(16,24,32,0.30); z-index: 9; }
+
+  .summary-row { display: flex; gap: 44px; margin-top: 28px; justify-content: center; }
+  .sum-card { width: 392px; background: #FFFFFF; border: 1.5px solid #D6DDE8; border-radius: 20px; padding: 20px 22px; }
+  .sum-title { font-size: 20px; font-weight: 700; margin-bottom: 12px; }
+  .sum-line { font-size: 15.5px; color: #2C3442; line-height: 24px; margin-top: 6px; }
+  .foot { text-align: center; margin-top: 24px; font-size: 16px; color: #78808E; }
+</style>
+</head>
+<body>
+<div id="board">
+  <div class="h-title">文字直播「自动跟着直播更新」+ 按节筛选（精简版）· 高保真设计</div>
+  <div class="h-sub">已按你的决定砍掉事件类型筛选框：只保留「节次胶囊」一个筛选维度（「全部」胶囊即一键恢复），自动更新、正/倒序与手动刷新原样保留；列表内的事件类型完全不动。</div>
+  <div class="h-sub2">前 3 张头部对阵与比分为排版示意，回合文案取自项目真实虎扑文字实录测试 fixture；第 4 张使用 fixture 真实完赛比分（猛龙 102 : 109 奇才）与队标。</div>
+
+  <div class="row" id="phonesRow"></div>
+  <div class="summary-row">
+    <div class="sum-card">
+      <div class="sum-title" style="color:#E03131">① 自动更新（复用现有 VM 节流）</div>
+      <div class="sum-line">· 条件：停留在「文字直播」页签 且 比赛 status == LIVE 且 生命周期 RESUMED</div>
+      <div class="sum-line">· UI 每 5 秒调一次 <b>vm.loadPlayByPlay(false)</b>，靠 VM 内置 <b>30 秒 TTL</b> 自动节流（30 秒最多真拉 1 次，无需改 VM）</div>
+      <div class="sum-line">· 已有数据时静默刷新，不清空列表、不弹全屏骨架；切 Tab / 切后台 / 完赛立即停，回前台立即补拉一次</div>
+      <div class="sum-line">· 手动「刷新」按钮仍走 forceRefresh = true 立即强刷</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#E03131">② 节次胶囊时机（一开局就有，不等人得分）</div>
+      <div class="sum-line">· 唯一筛选状态：<b>selectedQuarter: Int?</b>（null = 全部节，rememberSaveable 按 matchId 记忆）</div>
+      <div class="sum-line">· 胶囊候选集双保险并集：① <b>全部 plays 的 quarter</b>（<b>严禁加 !note 过滤</b>，防止「第4节开始」是单格提示行被漏掉）② LIVE 时从 liveStageText（如「第4节 · 12:00」）解析出的当前节号</div>
+      <div class="sum-line">· 效果：<b>第 4 节一开始第4节胶囊立即出现</b>（无需有人得分，实录延迟也有比分牌保底）；中场休息无节号不提前冒下一节</div>
+      <div class="sum-line">· 排序升序去重、标题沿用 periodTitle；过滤只按 p.quarter == selectedQuarter，得分/篮板/未中/换人/暂停灰条全保留，再调原 buildPlayByPlayList</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#E03131">③ 计数小字与新动态浮胶囊</div>
+      <div class="sum-line">· 选中具体节次时，列表上方一行小字：<b>「第 4 节 · 共 12 条」</b>；选「全部」时不加这行，保持干净</div>
+      <div class="sum-line">· 唯一可能 0 行的窗口：比分牌已跳到第4节但实录还没写入任何第4节行——显示轻提示「第 4 节刚开始，实录即将更新…」，下轮自动补上</div>
+      <div class="sum-line">· 自动更新时：用户在底部附近自动平滑跟到最新；往上翻历史时不抢位置，底部浮「有 N 条新实录 · 查看最新」胶囊（≥44dp 热区），点击平滑滚到最新</div>
+      <div class="sum-line">· 切换节次或正/倒序时回到列表起始位置并清空待看计数</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#E03131">④ 失败兜底与非直播状态</div>
+      <div class="sum-line">· 自动拉取失败：旧实录列表原样保留，不闪全屏错误卡；仅状态行短暂变成「自动更新 · 本次未成功」（图③琥珀点），下次到点自动再试</div>
+      <div class="sum-line">· 首次进 Tab 仍无缓存时沿用原骨架/错误重试卡/「暂无文字直播记录（比赛开始后更新）」逻辑</div>
+      <div class="sum-line">· 完赛：不自动轮询，状态行显示「文字实录 · 共 N 条」（灰字无红点，图④）；未开赛不轮询</div>
+      <div class="sum-line">· 行卡 100% 沿用现有 HupuLivePlayRow，不改样式、不新增任何解析字段</div>
+    </div>
+  </div>
+  <div class="foot">节次胶囊沿用「选中奶白底 + 细环 + 主题色文字、背景不染色」规范 · 砍掉了第二行类型筛选后列表纵向多露出一整行实录</div>
+</div>
+
+<script>
+function playRow(clock, team, text, score, imp) {
+  return `<div class="card play-row">
+    <div class="play-left">${clock ? `<div class="play-clock">${clock}</div>` : ''}${team ? `<div class="play-team">${team}</div>` : ''}</div>
+    <div class="play-body"><div class="play-text ${imp ? 'imp' : ''}">${text}</div>${score ? `<div class="play-score">比分 ${score}</div>` : ''}</div>
+  </div>`;
+}
+function sbLive(homeName, homeLogo, awayName, awayLogo, score, badge) {
+  return `<div class="sb-row">
+    <div class="sb-team"><img src="${homeLogo}"><span>${homeName}</span></div>
+    <div class="sb-center"><div class="sb-score">${score}</div><div class="sb-badge"><span class="dot"></span>${badge}</div></div>
+    <div class="sb-team"><img src="${awayLogo}"><span>${awayName}</span></div>
+  </div>`;
+}
+
+const phones = [
+  {
+    title: '① 第4节刚开局（还没人得分）',
+    badge: '第4节胶囊立即已出现', bg: '#FCE8E8', fg: '#E03131',
+    sbLeague: 'NBA常规赛 · 第 4 节刚刚开始（排版示意）',
+    sb: sbLive('湖人', 'assets/nba_lal.png', '勇士', 'assets/nba_gsw.png', '98 : 95', '第4节 11:58'),
+    status: `<span class="dot"></span>直播中 · 自动更新`,
+    chips: `<div class="chip on">全部</div><div class="chip">第1节</div><div class="chip">第2节</div><div class="chip">第3节</div><div class="chip">第4节 <span class="mini-dot"></span></div>`,
+    listMeta: `<div class="list-meta"><span style="color:#E03131;font-weight:500">第 4 节胶囊已就位（liveStageText + 开始行双保险）</span></div>`,
+    listHtml: `<div class="play-col">
+      <div class="note-pill">第 4 节开始</div>
+      ${playRow('11:58', '湖人', '基肖恩·乔治跳球获得球权，第4节开始争夺', '95-98', false)}
+      ${playRow('11:52', '勇士', '凯肖恩-乔治两分跳投不中', '95-98', false)}
+      ${playRow('11:49', '湖人', '伊曼纽尔-奎克利防守篮板', '95-98', false)}
+    </div>`,
+    foot: '第4节刚开始胶囊就有 · 「全部」保持选中',
+  },
+  {
+    title: '② 选中第 4 节 · 上翻历史时',
+    badge: '按节过滤 · 事件原样混排', bg: '#FCE8E8', fg: '#E03131',
+    sbLeague: 'NBA常规赛 · 示例对阵排版',
+    sb: sbLive('湖人', 'assets/nba_lal.png', '勇士', 'assets/nba_gsw.png', '99 : 95', '第4节 10:42'),
+    status: `<span class="dot"></span>直播中 · 自动更新`,
+    chips: `<div class="chip">全部</div><div class="chip">第1节</div><div class="chip">第2节</div><div class="chip">第3节</div><div class="chip on">第4节 <span class="mini-dot"></span></div>`,
+    listMeta: `<div class="list-meta"><span>第 4 节 · 共 12 条</span><span class="r">正序</span></div>`,
+    listHtml: `<div class="list-area" style="margin-top:0"><div class="top-fade"></div><div class="play-col">
+      ${playRow('11:52', '勇士', 'AJ-迪班萨罚球命中第1罚（1罚中2）', '95-96', true)}
+      ${playRow('11:40', '湖人', '科林-默里-博伊尔斯两分浮空跳投不中', '95-96', false)}
+      ${playRow('11:38', '湖人', 'RJ-巴雷特进攻篮板', '95-96', false)}
+      <div class="note-pill">湖人请求暂停</div>
+      ${playRow('11:20', '湖人', '科林-默里-博伊尔斯跑动扣篮命中（贾科比-沃尔特助攻）', '97-96', true)}
+    </div><div class="float-pill">↓ 3 条新实录 · 查看最新</div></div>`,
+    foot: '得分/未中/篮板/暂停全保留 · 新动态不抢滚动',
+  },
+  {
+    title: '③ 网络波动 · 本次自动更新未成功',
+    badge: '保留旧实录 · 下轮自动重试', bg: '#FFF4E0', fg: '#8A5200',
+    sbLeague: 'NBA常规赛 · 示例对阵排版',
+    sb: sbLive('湖人', 'assets/nba_lal.png', '勇士', 'assets/nba_gsw.png', '6 : 14', '第2节 08:51'),
+    status: `<span class="dot amber"></span><span style="color:#8A5200;font-weight:500">自动更新 · 本次未成功</span>`,
+    chips: `<div class="chip">全部</div><div class="chip">第1节</div><div class="chip on">第2节</div><div class="chip">第3节 <span class="mini-dot"></span></div>`,
+    listMeta: `<div class="list-meta"><span>第 2 节 · 共 12 条</span><span class="r">显示上次已加载内容</span></div>`,
+    listHtml: `<div class="play-col">
+      ${playRow('8:51', '湖人', '亚历克斯-萨尔突破上篮命中（AJ-迪班萨助攻）', '2-10', true)}
+      ${playRow('8:31', '湖人', '科林·穆雷-博伊尔斯两分浮空跳投不中', '2-10', false)}
+      ${playRow('8:30', '湖人', 'RJ-巴雷特进攻篮板', '2-10', false)}
+      ${playRow('8:24', '湖人', '科林-默里-博伊尔斯上篮命中（RJ-巴雷特助攻）', '4-10', true)}
+      ${playRow('8:12', '勇士', '特雷-杨传球失误，科林-默里-博伊尔斯抢断', '4-10', false)}
+    </div>`,
+    foot: '保留旧列表不闪错误页 · 手动刷新可立即重试',
+  },
+  {
+    title: '④ 已完赛 · 节次胶囊完整展开',
+    badge: '停止轮询 · 手动刷新保留', bg: '#EEF0F4', fg: '#3E4653',
+    sbLeague: 'NBA常规赛 · 12月23日（fixture 真实完赛比分）',
+    sb: `<div class="sb-row">
+      <div class="sb-team"><img src="assets/nba_tor.png"><span>猛龙</span></div>
+      <div class="sb-center"><div class="sb-score">102 : 109</div><div class="sb-badge grey">已完赛</div></div>
+      <div class="sb-team"><img src="assets/nba_wsh.png"><span>奇才</span></div>
+    </div>`,
+    status: `文字实录 · 共 312 条`, finishedStatus: true,
+    chips: `<div class="chip">全部</div><div class="chip">第1节</div><div class="chip">第2节</div><div class="chip">第3节</div><div class="chip on">第4节</div>`,
+    listMeta: `<div class="list-meta"><span>第 4 节 · 共 64 条</span><span class="r">正序 · 事件全保留</span></div>`,
+    listHtml: `<div class="play-col">
+      ${playRow('11:45', '猛龙', '基肖恩-乔治突破上篮命中（AJ-迪班萨助攻）', '94-98', true)}
+      ${playRow('11:30', '奇才', '科林-默里-博伊尔斯防守篮板', '94-98', false)}
+      ${playRow('11:12', '猛龙', '伊曼纽尔-奎克利三分跳投命中', '97-98', true)}
+      ${playRow('10:58', '奇才', '凯肖恩-乔治两分跳投命中（特雷-杨助攻）', '97-100', true)}
+    </div>`,
+    foot: '状态行无红点不轮询 · 加时赛也会自动多出对应节胶囊',
+  },
+];
+
+let html = '';
+for (const p of phones) {
+  html += `<div class="col">
+    <div class="col-title">${p.title}</div>
+    <div class="col-badge" style="background:${p.bg};color:${p.fg}">${p.badge}</div>
+    <div class="phone">
+      <div class="statusbar"><span>17:43</span><div class="status-icons"><span>5G</span><div class="battery"></div></div></div>
+      <div class="topbar">
+        <div class="glass-circle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></div>
+        <div class="topbar-title">比赛详情</div>
+        <div class="glass-circle"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0-12L8 7m4-4l4 4"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg></div>
+      </div>
+      <div class="content">
+        <div class="card scoreboard"><div class="sb-league">${p.sbLeague}</div>${p.sb}</div>
+        <div class="seg"><div class="seg-item">比赛前瞻</div><div class="seg-item">球员数据</div><div class="seg-item on">文字直播</div></div>
+        <div class="pbp-head">
+          <div class="pbp-status ${p.finishedStatus ? 'finished' : ''}">${p.status}</div>
+          <div class="pbp-actions"><span>${p.sortText || '排序：正序'}</span><span>刷新</span></div>
+        </div>
+        <div class="chip-row">${p.chips}</div>
+        ${p.listMeta || ''}
+        ${p.listHtml}
+      </div>
+      <div class="home-indicator"></div>
+    </div>
+    <div style="text-align:center;font-size:16px;color:#5A6069;margin-top:16px;font-weight:500">${p.foot}</div>
+  </div>`;
+}
+document.getElementById('phonesRow').innerHTML = html;
+document.title = 'READY';
+</script>
+</body>
+</html>

@@ -7,10 +7,15 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,9 +28,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,7 +42,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,14 +59,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.remind.MatchReminderManager
 import com.yiyu.app.remind.MatchReminderItem
+import com.yiyu.app.ui.liquidglass.AppHapticLogic
 import com.yiyu.app.ui.liquidglass.LargeSegmentedControl
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
+import com.yiyu.app.ui.liquidglass.LocalHapticsEnabled
+import com.yiyu.app.ui.liquidglass.LocalMotionReduced
 import com.yiyu.app.ui.navigation.MatchDetailRoute
+import kotlin.math.abs
 
 private fun sText(color: androidx.compose.ui.graphics.Color, sp: Int, lh: Int, weight: FontWeight = FontWeight.Normal) = TextStyle(
     color = color,
@@ -148,6 +171,19 @@ fun MatchReminderSheetDialog(
         }
     }
 
+    val reduceMotion = LocalMotionReduced.current
+    val view = LocalView.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+    val density = LocalDensity.current
+    val dragY = remember { Animatable(0f, Float.VectorConverter) }
+    var panelHeightPx by remember { mutableIntStateOf(600) }
+    val fadeRangePx = with(density) { 320.dp.toPx() }
+    val thresholdPx = with(density) { 96.dp.toPx() }
+    val minFlingOffsetPx = with(density) { 24.dp.toPx() }
+    val minFlingVelPx = with(density) { 1100.dp.toPx() }
+    val slideExtraPx = with(density) { 120.dp.toPx() }
+    LaunchedEffect(stage) { if (stage != "main") dragY.snapTo(0f) }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -156,6 +192,7 @@ fun MatchReminderSheetDialog(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .graphicsLayer { alpha = (1f - (dragY.value / fadeRangePx).coerceIn(0f, 1f) * 0.85f).coerceIn(0f, 1f) }
                     .background(LiquidDialogOverlayColor(colors.isDark))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -170,88 +207,212 @@ fun MatchReminderSheetDialog(
                         .padding(start = 16.dp, end = 16.dp, bottom = 20.dp)
                         .fillMaxWidth(),
                 ) {
-                    LiquidDialogPanel(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Column(modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
-                                BasicText("比赛开赛提醒", style = sText(colors.text1, 17, 22, FontWeight.SemiBold), maxLines = 1)
-                                Spacer(Modifier.height(10.dp))
-                                BasicText(
-                                    "${homeName} vs ${awayName} · ${formatFullDateTime(startTimeMs)}",
-                                    style = sText(colors.text2, 15, 22, FontWeight.Normal),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (existing != null) {
-                                    Spacer(Modifier.height(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer { translationY = dragY.value }
+                            .onSizeChanged { panelHeightPx = it.height }
+                            .pointerInput(stage, reduceMotion) {
+                                val touchSlop = viewConfiguration.touchSlop
+                                while (true) {
+                                    val down = awaitPointerEventScope { awaitFirstDown(requireUnconsumed = false) }
+                                    val velocityTracker = VelocityTracker()
+                                    velocityTracker.addPosition(down.uptimeMillis, down.position)
+                                    var accDx = 0f
+                                    var accDy = 0f
+                                    var dragging = false
+                                    var aboveThreshold = false
+                                    var aborted = false
+                                    try {
+                                        while (true) {
+                                            val event = awaitPointerEventScope { awaitPointerEvent() }
+                                            val primary = event.changes.firstOrNull { it.pressed }
+                                            if (primary != null) {
+                                                velocityTracker.addPosition(primary.uptimeMillis, primary.position)
+                                            }
+                                            if (primary == null) break
+                                            if (!dragging) {
+                                                val d = primary.positionChange()
+                                                accDx += d.x
+                                                accDy += d.y
+                                                if (abs(accDx) > touchSlop && abs(accDx) >= abs(accDy)) {
+                                                    aborted = true
+                                                    break
+                                                }
+                                                if (accDy > touchSlop && accDy > abs(accDx) * 1.2f) {
+                                                    dragging = true
+                                                    dragY.snapTo((dragY.value + accDy).coerceAtLeast(0f))
+                                                    for (c in event.changes) {
+                                                        if (c.pressed) c.consume()
+                                                    }
+                                                    if (nextHapticThresholdFlag(dragY.value, thresholdPx, aboveThreshold)) {
+                                                        aboveThreshold = true
+                                                        if (AppHapticLogic.shouldPlay(hapticsEnabled, true)) {
+                                                            view.performHapticFeedback(AppHapticLogic.constantForSelection())
+                                                        }
+                                                    }
+                                                }
+                                            } else {
+                                                var sumDy = 0f
+                                                for (c in event.changes) {
+                                                    if (!c.pressed) continue
+                                                    val d = c.positionChange()
+                                                    sumDy += d.y
+                                                    if (d.x != 0f || d.y != 0f) c.consume()
+                                                }
+                                                if (sumDy != 0f) {
+                                                    dragY.snapTo((dragY.value + sumDy).coerceAtLeast(0f))
+                                                }
+                                                val aboveNow = nextHapticThresholdFlag(dragY.value, thresholdPx, aboveThreshold)
+                                                if (aboveNow && !aboveThreshold) {
+                                                    if (AppHapticLogic.shouldPlay(hapticsEnabled, true)) {
+                                                        view.performHapticFeedback(AppHapticLogic.constantForSelection())
+                                                    }
+                                                }
+                                                aboveThreshold = aboveNow
+                                            }
+                                        }
+                                        if (!aborted && dragging) {
+                                            val velY = velocityTracker.calculateVelocity().y
+                                            val shouldClose = shouldDismissSheetByDrag(
+                                                dragY.value,
+                                                velY,
+                                                thresholdPx,
+                                                minFlingOffsetPx,
+                                                minFlingVelPx,
+                                            )
+                                            if (shouldClose) {
+                                                if (reduceMotion) {
+                                                    dragY.snapTo(0f)
+                                                    onDismiss()
+                                                } else {
+                                                    dragY.animateTo(
+                                                        targetValue = panelHeightPx.toFloat() + slideExtraPx,
+                                                        animationSpec = tween(durationMillis = 200, easing = LinearEasing),
+                                                    )
+                                                    onDismiss()
+                                                }
+                                            } else {
+                                                if (reduceMotion) {
+                                                    dragY.snapTo(0f)
+                                                } else {
+                                                    dragY.animateTo(
+                                                        0f,
+                                                        spring(dampingRatio = 1f, stiffness = 520f, visibilityThreshold = 0.5f),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    } finally {
+                                        velocityTracker.resetTracking()
+                                    }
+                                }
+                            },
+                    ) {
+                        LiquidDialogPanel(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp)
+                                    .padding(bottom = 14.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(28.dp)
+                                        .padding(top = 8.dp),
+                                    contentAlignment = Alignment.TopCenter,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(36.dp)
+                                            .height(5.dp)
+                                            .clip(RoundedCornerShape(percent = 50))
+                                            .background(if (colors.isDark) Color(0xFF636366) else Color(0xFFC7C7CC)),
+                                    )
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Column(modifier = Modifier.padding(start = 8.dp, end = 8.dp)) {
+                                    BasicText("比赛开赛提醒", style = sText(colors.text1, 17, 22, FontWeight.SemiBold), maxLines = 1)
+                                    Spacer(Modifier.height(10.dp))
                                     BasicText(
-                                        "已开启本机提醒 · ${formatClockHm(existing.triggerAtMs)} 通知",
-                                        style = sText(colors.text2, 13, 18, FontWeight.Normal),
+                                        "${homeName} vs ${awayName} · ${formatFullDateTime(startTimeMs)}",
+                                        style = sText(colors.text2, 15, 22, FontWeight.Normal),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
+                                    if (existing != null) {
+                                        Spacer(Modifier.height(4.dp))
+                                        BasicText(
+                                            "已开启本机提醒 · ${formatClockHm(existing.triggerAtMs)} 通知",
+                                            style = sText(colors.text2, 13, 18, FontWeight.Normal),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
-                            }
-                            Spacer(Modifier.height(24.dp))
-                            LargeSegmentedControl(
-                                options = listOf("15 分钟", "30 分钟", "1 小时"),
-                                selectedIndex = listOf(15, 30, 60).indexOf(selectedLead).coerceAtLeast(0),
-                                onSelected = onSegmentChange,
-                                modifier = Modifier.fillMaxWidth(),
-                                backdrop = null,
-                            )
-                            Spacer(Modifier.height(14.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                if (isEnabled) {
-                                    LiquidDialogButton(
-                                        text = "关闭本机提醒",
-                                        primary = false,
-                                        destructive = true,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        onClick = {
-                                            MatchReminderManager.cancel(context, settingsStore, reminderId)
-                                            onDismiss()
-                                            LiquidToastBus.show("已关闭本机提醒")
-                                        },
-                                    )
-                                } else {
-                                    LiquidDialogButton(
-                                        text = "开启本机提醒",
-                                        primary = true,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        onClick = {
-                                            if (MatchReminderManager.triggerAtMs(startTimeMs, selectedLead, System.currentTimeMillis()) == null) {
-                                                LiquidToastBus.show("比赛已开始，无需设置提醒")
-                                            } else if (canNotifyNow()) {
-                                                doSchedule(selectedLead)
-                                            } else if (!settings.remindPermGuideShown) {
-                                                settingsStore.setRemindPermGuideShown(true)
-                                                stage = "perm"
-                                            } else {
-                                                if (permanentlyDenied || !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-                                                    openSystemNotificationSettings(context)
-                                                    LiquidToastBus.show("请在系统设置中开启通知权限")
+                                Spacer(Modifier.height(24.dp))
+                                LargeSegmentedControl(
+                                    options = listOf("15 分钟", "30 分钟", "1 小时"),
+                                    selectedIndex = listOf(15, 30, 60).indexOf(selectedLead).coerceAtLeast(0),
+                                    onSelected = onSegmentChange,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    backdrop = null,
+                                )
+                                Spacer(Modifier.height(14.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    if (isEnabled) {
+                                        LiquidDialogButton(
+                                            text = "关闭本机提醒",
+                                            primary = false,
+                                            destructive = true,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            onClick = {
+                                                MatchReminderManager.cancel(context, settingsStore, reminderId)
+                                                onDismiss()
+                                                LiquidToastBus.show("已关闭本机提醒")
+                                            },
+                                        )
+                                    } else {
+                                        LiquidDialogButton(
+                                            text = "开启本机提醒",
+                                            primary = true,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            onClick = {
+                                                if (MatchReminderManager.triggerAtMs(startTimeMs, selectedLead, System.currentTimeMillis()) == null) {
+                                                    LiquidToastBus.show("比赛已开始，无需设置提醒")
+                                                } else if (canNotifyNow()) {
+                                                    doSchedule(selectedLead)
+                                                } else if (!settings.remindPermGuideShown) {
+                                                    settingsStore.setRemindPermGuideShown(true)
+                                                    stage = "perm"
                                                 } else {
-                                                    permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                                    if (permanentlyDenied || !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+                                                        openSystemNotificationSettings(context)
+                                                        LiquidToastBus.show("请在系统设置中开启通知权限")
+                                                    } else {
+                                                        permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                                    }
                                                 }
-                                            }
+                                            },
+                                        )
+                                    }
+                                    LiquidDialogButton(
+                                        text = "写入系统日历",
+                                        primary = false,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onClick = {
+                                            onDismiss()
+                                            onOpenCalendar()
                                         },
                                     )
+                                    LiquidDialogButton(
+                                        text = "取消",
+                                        primary = false,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onClick = onDismiss,
+                                    )
                                 }
-                                LiquidDialogButton(
-                                    text = "写入系统日历",
-                                    primary = false,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onClick = {
-                                        onDismiss()
-                                        onOpenCalendar()
-                                    },
-                                )
-                                LiquidDialogButton(
-                                    text = "取消",
-                                    primary = false,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onClick = onDismiss,
-                                )
                             }
                         }
                     }

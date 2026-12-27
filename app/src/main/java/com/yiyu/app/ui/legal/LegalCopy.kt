@@ -24,8 +24,8 @@ object LegalCopy {
         "一域主要在本机保存外观偏好（浅色/深色模式、主题色、玻璃通透度档位、减少动态效果开关）、首启免责声明同意状态、帖子与赛程的磁盘缓存，以及后续登录接管后的虎扑 Cookie。\n\n" +
             "网络请求清单：\n" +
             "· 帖子信息流、帖子详情、专区与搜索结果：请求虎扑公开网页与公开接口（bbs.hupu.com、m.hupu.com），请求中仅包含内容 ID、板块路径或您输入的搜索词等必要参数。\n" +
-            "· 比赛赛程：请求虎扑公开赛程接口（match-api.hupu.com）。\n" +
-            "· 胜率与模型预测数据：请求 ESPN 公开赛况接口（site.api.espn.com），请求中仅包含赛事日期或比赛 ID。\n" +
+            "· 比赛赛程、胜率模型预测及球队球员数据：请求虎扑公开赛程接口（match-api.hupu.com）与 ESPN 公开赛况接口（*.espn.com，含 site.api、site.web.api、sports.core.api 等子域名），请求中仅包含赛事日期、比赛或球队球员 ID。\n" +
+            "· 检查更新：匿名请求 Gitee 发布仓库（gitee.com/scrip_shr/release）的版本清单与安装包下载链接，不附带账号 Cookie 或个人数据；自动检查更新默认开启，可在「关于」页关闭。\n" +
             "· 图片与队徽：从虎扑图片 CDN（*.hoopchina.com.cn）及 ESPN CDN 加载。\n\n" +
             "本地功能与权限说明：\n· 通知权限：仅在您主动开启某场比赛的本机提醒时申请并用于发送赛前本地通知提醒，通知由本机系统定时触发，不经过推送服务器，不收集或上传您的个人信息；您可随时在系统设置或「我的 → 使用偏好」中关闭。\n· 本地偏好与记录：启动页与赛事筛选偏好、最近浏览记录及已设提醒的比赛信息仅保存在本机私有存储中。\n\n" +
             "本应用不包含广告 SDK，不包含任何第三方统计或分析埋点 SDK，不出售您的个人信息。Cookie 仅保存在本机并仅在访问虎扑域名时发送。您可以通过卸载应用或清除应用数据删除全部本地数据。"
@@ -35,7 +35,8 @@ object LegalCopy {
             "代码说明：本工程代码、UI 与状态管理为独立新写；虎扑接口的 URL、查询参数、请求头与字段位置参考了开源项目 Huzai（GPL-3.0）。在此保留对 Huzai 项目的鸣谢与许可证说明。\n\n" +
             "主要第三方开源组件及其许可证（各组件遵循其原有许可证）：\n" +
             "· Kyant Backdrop / shapes（io.github.kyant0:backdrop:2.0.2）：Apache-2.0\n" +
-            "· AndroidX / Jetpack Compose / Navigation 3：Apache-2.0\n" +
+            "· AndroidX / Jetpack Compose：Apache-2.0\n" +
+            "· Miuix miuix-nav（top.yukonga.miuix.kmp:miuix-nav:0.9.5-rc06）：Apache-2.0\n" +
             "· Coil（io.coil-kt.coil3:3.3.0）：Apache-2.0\n" +
             "· OkHttp（com.squareup.okhttp3:4.12.0）：Apache-2.0\n" +
             "· Jsoup（org.jsoup:jsoup:1.18.3）：MIT\n" +

@@ -2,6 +2,7 @@ package com.yiyu.app.ui.screens
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,6 +59,7 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -77,6 +79,10 @@ import coil3.compose.AsyncImage
 import com.kyant.shapes.Capsule
 import com.yiyu.app.data.ContentBlock
 import com.yiyu.app.data.ThreadDetail
+import com.yiyu.app.poster.ThreadPosterDrawSpec
+import com.yiyu.app.poster.posterImageUrls
+import com.yiyu.app.poster.posterPlainBody
+import com.yiyu.app.poster.renderThreadPoster
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ErrorRetryCard
 import com.yiyu.app.ui.components.LiquidDialogButton
@@ -85,6 +91,7 @@ import com.yiyu.app.ui.components.LiquidDialogPanel
 import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.components.LiquidToastHost
 import com.yiyu.app.ui.components.MatchTeamBadge
+import com.yiyu.app.ui.components.PosterPreviewDialog
 import com.yiyu.app.ui.components.RichTextContent
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.components.formatCompactCount
@@ -135,6 +142,12 @@ fun ThreadDetailScreen(
 
     var showJumpDialog by remember { mutableStateOf(false) }
     var viewerIndex by remember { mutableIntStateOf(-1) }
+    var showThreadShareSheet by remember { mutableStateOf(false) }
+    var showThreadPoster by remember { mutableStateOf(false) }
+    var tBmp by remember { mutableStateOf<Bitmap?>(null) }
+    var tLoading by remember { mutableStateOf(false) }
+    var tErr by remember { mutableStateOf(false) }
+    var tTick by remember { mutableIntStateOf(0) }
 
     val imageUrls = remember(d?.content, ui.replies, ui.floorCache) {
         val urls = ArrayList<String>()
@@ -169,6 +182,68 @@ fun ThreadDetailScreen(
         }
     }
 
+    val threadDetail = d
+    if (showThreadShareSheet && threadDetail != null) {
+        ThreadShareActionSheet(
+            d = threadDetail,
+            onGeneratePoster = {
+                tBmp = null
+                tErr = false
+                tLoading = true
+                tTick++
+                showThreadPoster = true
+            },
+            onDismiss = { showThreadShareSheet = false },
+        )
+    }
+
+    LaunchedEffect(showThreadPoster, tTick) {
+        val cur = d
+        if (showThreadPoster && cur != null && tBmp == null) {
+            tLoading = true
+            tErr = false
+            try {
+                val urls = posterImageUrls(cur.content)
+                val spec = ThreadPosterDrawSpec(
+                    boardName = cur.topicName.ifBlank { "虎扑" },
+                    title = cur.title,
+                    authorLine = "楼主 · " + cur.authorName,
+                    timeText = cur.createdAtText,
+                    bodyText = posterPlainBody(cur.content),
+                    lights = cur.lights,
+                    replies = cur.replyCount,
+                    tid = cur.tid,
+                    imageUrl = urls.firstOrNull(),
+                    totalImageCount = urls.size,
+                )
+                tBmp = renderThreadPoster(context, spec, dark = colors.isDark)
+                tLoading = false
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                android.util.Log.w("PosterRender", "renderThreadPoster failed", e)
+                tErr = true
+                tLoading = false
+            }
+        }
+    }
+
+    if (showThreadPoster) {
+        PosterPreviewDialog(
+            title = "帖子海报",
+            bitmap = tBmp,
+            loading = tLoading,
+            error = tErr,
+            fileNameHint = "帖子_${d?.tid ?: "hupu"}",
+            onRetry = {
+                tBmp = null
+                tLoading = true
+                tTick++
+            },
+            onDismiss = { showThreadPoster = false },
+        )
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         SubPageScaffold(
             title = d?.topicName ?: initialBoardName.ifBlank { "帖子详情" },
@@ -178,16 +253,7 @@ fun ThreadDetailScreen(
                     TopBarIconButton(
                         iconPath = AppIcons.Share,
                         contentDescription = "分享",
-                        onClick = {
-                            runCatching {
-                                val send = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, d.title)
-                                    putExtra(Intent.EXTRA_TEXT, "${d.title}\nhttps://bbs.hupu.com/${d.tid}.html")
-                                }
-                                context.startActivity(Intent.createChooser(send, "分享帖子"))
-                            }
-                        },
+                        onClick = { showThreadShareSheet = true },
                         backdrop = bd,
                     )
                 }
@@ -666,6 +732,8 @@ fun ContentBlocksView(
     onImageClick: (String) -> Unit = {},
 ) {
     val colors = LiquidTheme.colors
+    val context = LocalContext.current
+    val density = LocalDensity.current
     Column {
         for ((idx, b) in blocks.withIndex()) {
             when (b) {
@@ -678,8 +746,12 @@ fun ContentBlocksView(
                     )
                 }
                 is ContentBlock.Image -> {
+                    val decodeH = with(density) { imageMaxHeight.roundToPx() }.coerceAtLeast(240)
+                    val imageRequest = remember(b.url, decodeH) {
+                        coil3.request.ImageRequest.Builder(context).data(b.url).size(1080, decodeH).scale(coil3.size.Scale.FIT).build()
+                    }
                     AsyncImage(
-                        model = b.url,
+                        model = imageRequest,
                         contentDescription = null,
                         modifier = Modifier
                             .fillMaxWidth()

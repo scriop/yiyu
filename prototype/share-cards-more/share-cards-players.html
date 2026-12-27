@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>剩余分享海报 上：球员单场高光与球员赛季名片</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1560px; background: #ECEEF4; color: #171A21; font-family: "PingFang SC","MiSans","Microsoft YaHei",sans-serif; padding: 34px 44px 40px; }
+  h1 { font-size: 34px; font-weight: 800; }
+  .sub { margin-top: 10px; font-size: 17px; color: #556070; line-height: 1.5; }
+  .row { display: flex; gap: 56px; margin-top: 28px; justify-content: center; align-items: flex-start; }
+  .col { width: 440px; display: flex; flex-direction: column; }
+  .ch { min-height: 74px; margin-bottom: 12px; }
+  .ct { font-size: 23px; font-weight: 800; }
+  .cd { font-size: 15px; color: #5A6474; margin-top: 5px; line-height: 1.45; }
+  canvas { display: block; width: 440px; height: auto; border-radius: 16px; box-shadow: 0 12px 28px rgba(20,30,50,.10); }
+  .dim { margin-top: 12px; text-align: center; font-size: 16px; font-weight: 800; color: #28303D; }
+  .dim span { font-size: 14px; color: #616975; font-weight: 500; }
+  .nb { margin-top: 12px; background: #FFFFFF; border: 1px solid #DCE2EC; border-radius: 16px; padding: 14px 18px; font-size: 14px; line-height: 1.55; color: #333B49; }
+</style>
+</head>
+<body>
+  <h1>剩余分享卡片设计（上）· 球员单场高光海报 &amp; 球员赛季名片海报</h1>
+  <div class="sub">与比分海报共用同一套底座：宽固定 <b>1080 px</b>、高度按内容动态伸缩（不留底部大白空）、纯色浅灰底 + 白圆角卡 + 固定品牌珊瑚红强调 + 底部统一品牌行。下图由 Canvas 按最终像素公式绘制（数值为排版示意）。</div>
+
+  <div class="row">
+    <div class="col">
+      <div class="ch"><div class="ct">① 球员单场高光数据海报</div><div class="cd">头像 + 姓名队名 + 对阵比分 + 得分/篮板/助攻三大数字 + 投篮三项与出场/正负值</div></div>
+      <div id="c1"></div>
+      <div class="nb"><b>数据来源与入口（零新增接口）：</b>数据取比赛详情已加载的 <b>summary 球员技术统计</b>（得分/篮板/助攻/FG/三分/FT/上场时间/正负值均为现成字段，<b>不出现任何「评分」字样</b>）。入口：比赛详情「球员数据」页签里<b>长按某球员行</b>弹 iOS 上下文菜单「生成球员表现海报」，或在球员详情右上分享面板中加「分享本场表现」。未找到该球员数据时按钮置灰/Toast「本场暂无该球员数据」。</div>
+    </div>
+    <div class="col">
+      <div class="ch"><div class="ct">② 球员赛季个人名片海报</div><div class="cd">头像 + 队名位置 + 赛季场均三大数字 + 三项命中率 + 身高体重球龄资料行</div></div>
+      <div id="c2"></div>
+      <div class="nb"><b>数据来源与入口（零新增接口）：</b>直接取球员详情页已加载的赛季场均（points/rebounds/assists/命中率）与基本资料（身高/体重/年龄或球龄），不单独拉新数据。入口：球员详情右上「分享」面板新增「生成赛季数据名片」（可与「分享球员链接」并列）。赛季数据为空的非赛季期自动隐藏对应卡片只保留基本资料。</div>
+    </div>
+  </div>
+
+<script src="poster-common.js"></script>
+<script>
+loadAllImages(() => {
+  // 1. Single-game player highlight
+  {
+    const W = 1080, innerL = 80, innerW = 920;
+    const H = calcSinglePlayerHeight();
+    const c = newCanvas(W, H);
+    const ctx = c.getContext('2d');
+    paintBase(ctx, W, H - 36);
+    pillWithText(ctx, innerL, 80, 52, '单场表现', 28, PAL.pill, PAL.pillInk);
+    drawText(ctx, '12月27日 周日', innerL + innerW, 80 + 26, 28, PAL.sub, 'normal', 'right');
+
+    const hy = 172;
+    drawCircleAvatar(ctx, IMGS.lebron, innerL + 104, hy + 100, 96);
+    drawText(ctx, '勒布朗·詹姆斯', innerL + 244, hy + 50, 56, PAL.ink, 'bold', 'left', innerW - 260);
+    drawText(ctx, '湖人 #23 · 前锋', innerL + 244, hy + 118, 32, PAL.text2, 'normal', 'left', innerW - 260);
+    drawText(ctx, '湖人 118 : 112 勇士 · 胜', innerL + 244, hy + 172, 30, PAL.red, 'bold', 'left', innerW - 260);
+
+    const ty = 412;
+    rr(ctx, innerL, ty, innerW, 216, 36, PAL.inner, null);
+    const cw = (innerW - 64) / 3;
+    const cols = [['得分', '35', PAL.red], ['篮板', '9', PAL.ink], ['助攻', '12', PAL.ink]];
+    cols.forEach((it, i) => {
+      const cx = innerL + 32 + cw * (i + 0.5);
+      drawText(ctx, it[0], cx, ty + 50, 30, PAL.text2, 'normal', 'center');
+      drawText(ctx, it[1], cx, ty + 136, 88, it[2], 'bold', 'center');
+    });
+
+    const dy = 412 + 216 + 32;
+    rr(ctx, innerL, dy, innerW, 188, 36, PAL.inner, null);
+    const shoot = [['投篮命中', '13/22'], ['三分命中', '5/10'], ['罚球命中', '4/4']];
+    shoot.forEach((it, i) => {
+      const cx = innerL + 32 + cw * (i + 0.5);
+      drawText(ctx, it[0], cx, dy + 40, 26, PAL.sub, 'normal', 'center');
+      drawText(ctx, it[1], cx, dy + 92, 42, PAL.ink, 'bold', 'center');
+    });
+    ctx.fillStyle = PAL.rowLine; ctx.fillRect(innerL + 32, dy + 128, innerW - 64, 2);
+    drawText(ctx, '出场时间 38:00 · 正负值 +14', innerL + innerW / 2, dy + 160, 28, PAL.text2, 'normal', 'center');
+
+    drawBrandFooter(ctx, dy + 188 + 36, innerL, innerW);
+    document.getElementById('c1').appendChild(c);
+    document.getElementById('c1').insertAdjacentHTML('afterend', `<div class="dim">1080 × ${H} px <span>动态高度自适应</span></div>`);
+  }
+
+  // 2. Player season card
+  {
+    const W = 1080, innerL = 80, innerW = 920;
+    const H = calcSeasonPlayerHeight();
+    const c = newCanvas(W, H);
+    const ctx = c.getContext('2d');
+    paintBase(ctx, W, H - 36);
+    pillWithText(ctx, innerL, 80, 52, '本赛季常规赛', 28, PAL.pill, PAL.pillInk);
+    drawText(ctx, '截至 12月27日', innerL + innerW, 80 + 26, 28, PAL.sub, 'normal', 'right');
+
+    const hy = 172;
+    drawCircleAvatar(ctx, IMGS.curry, innerL + 98, hy + 92, 88);
+    drawText(ctx, '斯蒂芬·库里', innerL + 232, hy + 52, 56, PAL.ink, 'bold', 'left', innerW - 250);
+    drawText(ctx, '勇士 #30 · 控球后卫', innerL + 232, hy + 124, 32, PAL.text2, 'normal', 'left', innerW - 250);
+
+    const ty = 392;
+    rr(ctx, innerL, ty, innerW, 196, 36, PAL.inner, null);
+    const cw = (innerW - 64) / 3;
+    const cols = [['场均得分', '30.4', PAL.red], ['场均篮板', '5.8', PAL.ink], ['场均助攻', '6.6', PAL.ink]];
+    cols.forEach((it, i) => {
+      const cx = innerL + 32 + cw * (i + 0.5);
+      drawText(ctx, it[0], cx, ty + 50, 30, PAL.text2, 'normal', 'center');
+      drawText(ctx, it[1], cx, ty + 128, 72, it[2], 'bold', 'center');
+    });
+
+    const dy = ty + 196 + 32;
+    rr(ctx, innerL, dy, innerW, 236, 36, PAL.inner, null);
+    const eff = [['投篮命中率', '47.6%'], ['三分命中率', '41.8%'], ['罚球命中率', '93.1%']];
+    eff.forEach((it, i) => {
+      const cx = innerL + 32 + cw * (i + 0.5);
+      drawText(ctx, it[0], cx, dy + 46, 26, PAL.sub, 'normal', 'center');
+      drawText(ctx, it[1], cx, dy + 100, 44, PAL.ink, 'bold', 'center');
+    });
+    ctx.fillStyle = PAL.rowLine; ctx.fillRect(innerL + 32, dy + 140, innerW - 64, 2);
+    drawText(ctx, '身高 188cm · 体重 86kg · 球龄 17 年', innerL + innerW / 2, dy + 186, 28, PAL.text2, 'normal', 'center');
+
+    drawBrandFooter(ctx, dy + 236 + 36, innerL, innerW);
+    document.getElementById('c2').appendChild(c);
+    document.getElementById('c2').insertAdjacentHTML('afterend', `<div class="dim">1080 × ${H} px <span>动态高度自适应</span></div>`);
+  }
+});
+</script>
+</body>
+</html>

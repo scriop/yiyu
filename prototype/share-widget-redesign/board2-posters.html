@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>分享海报三款设计</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1560px; background: #ECEEF4; color: #171A21;
+    font-family: "PingFang SC", "MiSans", "Microsoft YaHei", sans-serif; padding: 36px 44px 40px;
+  }
+  h1 { font-size: 34px; font-weight: 800; }
+  .sub { margin-top: 10px; font-size: 18px; color: #556070; line-height: 1.5; }
+  .row { display: flex; justify-content: space-between; gap: 34px; margin-top: 30px; }
+  .col { flex: 1; display: flex; flex-direction: column; align-items: center; }
+  .cap { width: 420px; margin-bottom: 16px; }
+  .cap-t { font-size: 23px; font-weight: 800; }
+  .cap-d { font-size: 15px; color: #5A6474; margin-top: 6px; line-height: 1.5; }
+
+  .poster {
+    width: 420px; height: 560px; background: #F2F2F7; border-radius: 32px; padding: 16px;
+    border: 1px solid #D6DDE8; box-shadow: 0 14px 30px rgba(25,35,55,.10);
+    font-variant-numeric: tabular-nums;
+  }
+  .card { background: #FFFFFF; border-radius: 24px; height: 100%; border: 1px solid #E6EBF2; padding: 22px 22px 16px; display: flex; flex-direction: column; }
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  .tag { background: #F1F3F7; color: #3E4653; font-size: 13px; font-weight: 600; padding: 5px 11px; border-radius: 99px; }
+  .date { font-size: 14px; color: #616975; font-weight: 500; }
+
+  .match { display: flex; align-items: flex-start; justify-content: space-between; margin-top: 32px; }
+  .tm { width: 100px; flex: none; display: flex; flex-direction: column; align-items: center; }
+  .tm img { width: 72px; height: 72px; object-fit: contain; }
+  .tm-name { font-size: 19px; font-weight: 800; margin-top: 10px; color: #10141F; white-space: nowrap; line-height: 1.3; }
+  .tm-name.long { font-size: 17px; }
+  .tm-rec { font-size: 13px; color: #616975; margin-top: 4px; white-space: nowrap; }
+  .mid { display: flex; flex-direction: column; align-items: center; padding-top: 10px; flex: none; }
+  .big-score { font-size: 34px; font-weight: 800; letter-spacing: 0; color: #10141F; line-height: 1.15; white-space: nowrap; }
+  .big-time { font-size: 44px; font-weight: 800; letter-spacing: 0; color: #10141F; line-height: 1.15; white-space: nowrap; }
+  .st-pill { margin-top: 10px; font-size: 13px; font-weight: 600; padding: 4px 12px; border-radius: 99px; background: #F1F3F7; color: #5A6069; }
+  .st-live { margin-top: 10px; font-size: 14px; font-weight: 700; color: #D91111; display: flex; align-items: center; gap: 5px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #F04444; }
+
+  .mod { margin-top: 26px; background: #F4F6F9; border-radius: 20px; padding: 18px 18px 16px; }
+  .mod-cap { display: flex; justify-content: space-between; font-size: 13px; color: #616975; }
+  .mod-nums { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; }
+  .n-red { font-size: 36px; font-weight: 800; color: #D91111; }
+  .n-ink { font-size: 36px; font-weight: 800; color: #10141F; }
+  .mod-mid-lbl { font-size: 13px; color: #616975; }
+  .bar { margin-top: 12px; height: 10px; background: #DEE4EE; border-radius: 99px; overflow: hidden; display: flex; }
+  .bar i { display: block; height: 100%; background: #D91111; }
+
+  .stats { margin-top: 28px; background: #F4F6F9; border-radius: 20px; padding: 14px 18px; }
+  .srow { display: flex; align-items: center; justify-content: space-between; height: 44px; font-size: 15px; }
+  .srow + .srow { border-top: 1px solid #E6EBF2; }
+  .srow .l, .srow .r { font-size: 18px; font-weight: 800; color: #10141F; width: 72px; }
+  .srow .r { text-align: right; }
+  .srow .k { font-size: 13px; color: #5A6069; font-weight: 500; }
+
+  .foot { margin-top: auto; border-top: 1px solid #EAEFF5; padding-top: 14px; display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; color: #28303D; }
+  .brand img { width: 26px; height: 26px; border-radius: 6px; }
+  .slogan { font-size: 13px; color: #616975; }
+
+  .notes { width: 420px; margin-top: 18px; background: #FFFFFF; border: 1px solid #DCE2EC; border-radius: 18px; padding: 14px 18px; font-size: 15px; line-height: 1.55; color: #333B49; }
+</style>
+</head>
+<body>
+  <h1>分享海报原图设计（输出 1080 × 1440 px · 3:4 竖版 PNG）</h1>
+  <div class="sub">遵循项目底色规范：纯色分组浅灰底 <b>#F2F2F7</b> + 净白圆角卡 + 细边线，<b>无极光渐变、无光晕</b>；底部统一品牌行「一域 ONEFIELD · 不止于比赛」，无第三方角标。图上为 420×560 等比缩略展示。</div>
+
+  <div class="row">
+    <!-- A 未开赛 -->
+    <div class="col">
+      <div class="cap">
+        <div class="cap-t">海报 A · 未开赛版（含赛前胜率）</div>
+        <div class="cap-d">适合赛前转发热身：中央放开赛大时刻，胜率模块用主题红/主题 accent 大字展示（36px 大字满足 ≥3:1）。</div>
+      </div>
+      <div class="poster">
+        <div class="card">
+          <div class="top"><span class="tag">NBA常规赛</span><span class="date">12月27日 周六</span></div>
+          <div class="match">
+            <div class="tm"><img src="assets/nba_lal.png"><div class="tm-name">湖人</div><div class="tm-rec">东部第 3</div></div>
+            <div class="mid"><div class="big-time">06:00</div><span class="st-pill">未开始</span></div>
+            <div class="tm"><img src="assets/nba_phi.png"><div class="tm-name">76人</div><div class="tm-rec">东部第 5</div></div>
+          </div>
+          <div class="mod">
+            <div class="mod-cap"><span>赛前模型胜率</span><span>仅供参考</span></div>
+            <div class="mod-nums"><span class="n-red">54.2%</span><span class="n-ink">45.8%</span></div>
+            <div class="bar"><i style="width:54.2%"></i></div>
+          </div>
+          <div class="foot"><span class="brand"><img src="assets/ic_brand_logo.png">一域 ONEFIELD</span><span class="slogan">不止于比赛</span></div>
+        </div>
+      </div>
+      <div class="notes">胜率模块按球队颜色或主题色染左侧数字？<b>建议统一用珊瑚红/深主题红</b>（左 54.2%）配深墨色右数字，和 App 内现有胜率卡视觉一致、稳定可读。战绩数字仅为示例。无胜率数据时整模块自动隐藏，只保留比分大卡，卡片不留空槽。</div>
+    </div>
+
+    <!-- B 进行中 -->
+    <div class="col">
+      <div class="cap">
+        <div class="cap-t">海报 B · 进行中版（含实时胜率）</div>
+        <div class="cap-d">比赛正酣时分享比分，比分用 34px 大数字，节次时间用红色高亮，下方展示实时胜率比例。</div>
+      </div>
+      <div class="poster">
+        <div class="card">
+          <div class="top"><span class="tag">NBA常规赛</span><span class="date">12月27日 周六</span></div>
+          <div class="match">
+            <div class="tm"><img src="assets/nba_bos.png"><div class="tm-name">凯尔特人</div><div class="tm-rec">主场</div></div>
+            <div class="mid"><div class="big-score">112:108</div><div class="st-live"><span class="dot"></span>第4节 · 05:12</div></div>
+            <div class="tm"><img src="assets/nba_nyk.png"><div class="tm-name">尼克斯</div><div class="tm-rec">客场</div></div>
+          </div>
+          <div class="mod">
+            <div class="mod-cap"><span>实时胜率模型</span><span>仅供参考</span></div>
+            <div class="mod-nums"><span class="n-red">72.0%</span><span class="n-ink">28.0%</span></div>
+            <div class="bar"><i style="width:72%"></i></div>
+          </div>
+          <div class="foot"><span class="brand"><img src="assets/ic_brand_logo.png">一域 ONEFIELD</span><span class="slogan">不止于比赛</span></div>
+        </div>
+      </div>
+      <div class="notes"><b>长队名与多位比分防挤压规则：</b>左右队名槽固定最小宽 100px 且 <b>flex-shrink: 0</b>（永不被中间比分挤窄），队名超 4 字自动缩至 17px 单行显示；比分超过 6 个字符时字号从 42 降到 32，保证两边永不折行。</div>
+    </div>
+
+    <!-- C 完赛 -->
+    <div class="col">
+      <div class="cap">
+        <div class="cap-t">海报 C · 完赛版（含核心数据）</div>
+        <div class="cap-d">比赛结束后不再放胜率（已无意义），换成 3 行最直观的核心数据对比；没拿到 summary 就只显示纯比分。</div>
+      </div>
+      <div class="poster">
+        <div class="card">
+          <div class="top"><span class="tag">NBA常规赛</span><span class="date">12月27日 周六</span></div>
+          <div class="match">
+            <div class="tm"><img src="assets/nba_den.png"><div class="tm-name">掘金</div><div class="tm-rec">主场</div></div>
+            <div class="mid"><div class="big-score">112:108</div><span class="st-pill">完赛</span></div>
+            <div class="tm"><img src="assets/nba_min.png"><div class="tm-name">森林狼</div><div class="tm-rec">客场</div></div>
+          </div>
+          <div class="stats">
+            <div class="srow"><span class="l">48%</span><span class="k">投篮命中率</span><span class="r">45%</span></div>
+            <div class="srow"><span class="l">46</span><span class="k">篮板</span><span class="r">41</span></div>
+            <div class="srow"><span class="l">29</span><span class="k">助攻</span><span class="r">25</span></div>
+          </div>
+          <div class="foot"><span class="brand"><img src="assets/ic_brand_logo.png">一域 ONEFIELD</span><span class="slogan">不止于比赛</span></div>
+        </div>
+      </div>
+      <div class="notes">核心数据只取详情页已缓存的 <b>summary.teamStats</b>（命中率/篮板/助攻），<b>生成海报不额外发网络请求</b>（秒出图、弱网也能分享）；若缓存无这三项则模块自动隐藏、只留比分大卡。</div>
+    </div>
+  </div>
+</body>
+</html>

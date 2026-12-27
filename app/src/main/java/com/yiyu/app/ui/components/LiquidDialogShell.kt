@@ -54,7 +54,7 @@ fun LiquidDialogButton(
 ) {
     val colors = LiquidTheme.colors
     val bg = when {
-        primary -> colors.accent
+        primary -> colors.accentFill
         else -> if (colors.isDark) Color(0xFF767680).copy(alpha = 0.24f) else Color(0xFF767680).copy(alpha = 0.12f)
     }
     val fg = when {

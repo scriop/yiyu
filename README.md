@@ -1,14 +1,14 @@
-# 一域 ONEFIELD
+# 一域 OneField
 
 > 不止于比赛 —— 虎扑社区第三方 Android 客户端（非官方）
 
 - **包名**：`com.yiyu.app`（`applicationId`、`namespace` 与 Kotlin 根包一致）
-- **当前版本**：`1.0.4`（`versionCode = 5`）
+- **当前版本**：`1.0.5`（`versionCode = 6`）
 - **系统要求**：`minSdk 24` / `targetSdk 37` / `compileSdk` 37 minor `2`
-- **技术栈**：纯 Android + Kotlin + Jetpack Compose + Navigation 3 + Kyant Backdrop `2.0.2` 液态玻璃（不做 CMP/KMP，页面壳与主组件不使用 Material3/Miuix）
+- **技术栈**：纯 Android + Kotlin + Jetpack Compose + Miuix 自包含导航 `miuix-nav`（仅导航运行时，不含 Miuix UI）+ Kyant Backdrop `2.0.2` 液态玻璃（不做 CMP/KMP，页面壳与主组件不使用 Material3 或 Miuix UI 组件）
 - **开源协议**：本项目依据 [GPL-3.0](LICENSE) 开源发布（代码、UI 与状态管理为独立新写，虎扑接口的 URL、参数、请求头与字段位置参考了 GPL-3.0 开源项目 [Huzai](https://github.com/Kanezikiiu/Huzai)，在此保留鸣谢；部分玻璃交互参考蓝本遵循 Apache-2.0 并保留原版权头）
 
-## 当前功能清单（v1.0.4）
+## 当前功能清单（v1.0.5）
 
 底栏固定 5 个两字一级 Tab，顺序为 **首页 / 比赛 / 数据 / 专区 / 我的**（索引 0~4），不含「评分」模块与任何打分入口。
 
@@ -93,7 +93,7 @@
 - **视觉材质**：Kyant `backdrop:2.0.2` 实时玻璃 + Huzai 式纯色中性底（浅 `#F7F9FC` / 深 `#111418`）；卡片用外环 + 顶部高光细边非叠层玻璃；非采样按钮统一走 `solidGlassButton`（柔落影 + 实底 + 1dp 冷灰蓝外环）与 `tintedGlassButton`（主题淡色底 + 1dp 主题色环）。
 - **透镜与顶栏玻璃**：62dp 胶囊底栏、54dp 槽高、11sp 标签，透镜宽度严格等于单槽宽、用 `graphicsLayer` 平移，支持点选与按住滑动选中（按下不瞬移、不闪旧槽高光，松手连续弹簧过渡）；顶栏背后的 `TopSoftScrim` 为从状态栏顶端连续的 `blur(18.dp)` 真模糊层 + 竖向渐隐遮罩，无死白色块断层。
 - **系统栏沉浸**：状态栏与导航栏透明、关闭对比度遮罩，手势小白条与背景连续融合；列表 `contentPadding` 保证末项可完整滚出悬浮底栏。
-- **Navigation 3 与盖入式转场**：类型化 `NavKey` 路由；二级页 push 为 `280ms FastOutSlowInEasing` 全宽盖入（下层静止无视差）、pop 为 `280ms` 上层滑出、预测性返回提交收尾 `120ms`；点击底栏跨槽切 Tab 使用 `tween(280)` 连续切页。
+- **Miuix `miuix-nav` 导航与一镜到底转场**：类型化 `YiyuNavRoute` 路由；比赛卡片→比赛详情、首页/搜索/板块帖卡→帖子详情、「我的」页卡片→对应页面支持原生 Expansion 圆角窗口一镜到底（返回与预测性返回收缩回原卡片位置）；其余二级页为 `350ms` 对称视差滑动；开启「减少动态效果」时全部直接切换。
 - **按压反馈与比例条动效**：非透镜小胶囊/chip 按下缩至 `0.90`、信息流与比赛大卡最外层缩至 `0.97`（Initial pass 立即捕获、不消费事件、弹簧回弹、不干扰原点击与列表滑动，也不挂在透镜手势栏上）；开启「减少动态效果」后页面转场、按压缩放、比例条过渡与节日粒子全部直接到位/关闭。
 
 ### 9. 网络、缓存、合规与测试基线

@@ -5,8 +5,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -44,6 +48,7 @@ import com.yiyu.app.ui.components.LiquidToastHost
 import com.yiyu.app.ui.navigation.FollowHubRoute
 import com.yiyu.app.ui.navigation.HomeChannelsRoute
 import com.yiyu.app.ui.navigation.MatchRemindersRoute
+import com.yiyu.app.ui.navigation.MatchReportRoute
 import com.yiyu.app.ui.navigation.RecentHistoryRoute
 import com.yiyu.app.ui.navigation.UsageOptionRoute
 import com.yiyu.app.ui.navigation.UsagePrefsRoute
@@ -61,16 +66,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation3.runtime.NavKey
-import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.runtime.rememberNavBackStack
-import androidx.navigation3.ui.NavDisplay
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.yiyu.app.data.AppRepository
@@ -95,6 +97,15 @@ import com.yiyu.app.ui.navigation.TeamDetailRoute
 import com.yiyu.app.ui.navigation.SearchRoute
 import com.yiyu.app.ui.navigation.TeamFilterRoute
 import com.yiyu.app.ui.navigation.ThreadRoute
+import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
+import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
+import top.yukonga.miuix.kmp.nav.transition.NavMotion
+import top.yukonga.miuix.kmp.nav.transition.NavSettleSpec
+import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
+import top.yukonga.miuix.kmp.nav.transition.NavTransitions
+import top.yukonga.miuix.kmp.nav.transition.navGraphicsTransition
+import com.yiyu.app.ui.navigation.YiyuNavRoute
 import com.yiyu.app.ui.screens.AboutScreen
 import com.yiyu.app.ui.screens.AppearanceScreen
 import com.yiyu.app.ui.screens.BoardFeedScreen
@@ -102,6 +113,7 @@ import com.yiyu.app.ui.screens.DataSourcesScreen
 import com.yiyu.app.ui.screens.LegalDetailScreen
 import com.yiyu.app.ui.screens.LoginPlaceholderScreen
 import com.yiyu.app.ui.screens.MatchDetailScreen
+import com.yiyu.app.ui.screens.MatchReportPickScreen
 import com.yiyu.app.ui.screens.PlayerDetailScreen
 import com.yiyu.app.ui.screens.TeamDetailScreen
 import com.yiyu.app.ui.screens.SearchScreen
@@ -126,12 +138,33 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
         accentIndex = settings.accentIndex,
         glassLevel = settings.glassLevel,
         motionReduced = settings.motionReduced,
+        hapticsEnabled = settings.hapticsEnabled,
     ) {
         val colors = LiquidTheme.colors
         val bgBackdrop = rememberLayerBackdrop()
-        val backStack = rememberNavBackStack(MainShellRoute)
+        val backStack = rememberNavBackStack<YiyuNavRoute>(MainShellRoute)
         val pop: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
         val reduceMotion = settings.motionReduced
+        val detailExpansion = remember(colors.bgBase) { NavTransitions.expansion(containerColor = colors.bgBase) }
+        val slideTransition = remember {
+            navGraphicsTransition(
+                dismissDirection = NavSwipeDirection.None,
+                motion = NavMotion(
+                    programmatic = NavSettleSpec.Tween(
+                        durationMillis = 350,
+                        easing = CubicBezierEasing(0.32f, 0.72f, 0.0f, 1f),
+                    ),
+                ),
+            ) { scope ->
+                val width = scope.layoutSize.width.toFloat()
+                val d = scope.relativeDepth
+                if (d <= 0f) {
+                    translationX = (-d).coerceIn(0f, 1f) * width
+                } else {
+                    translationX = -d.coerceIn(0f, 1f) * width * 0.25f
+                }
+            }
+        }
         val updateScope = rememberCoroutineScope()
         val updateController = remember { UpdateController(context.applicationContext, repo.settingsStore, updateScope) }
         SideEffect {
@@ -179,82 +212,50 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                     Box(Modifier.fillMaxSize()) {
                         NavDisplay(
                             backStack = backStack,
+                            modifier = Modifier.fillMaxSize(),
                             onBack = pop,
-                            sizeTransform = null,
-                            transitionSpec = {
-                                if (reduceMotion) {
-                                    EnterTransition.None togetherWith ExitTransition.None
-                                } else {
-                                    val spec = tween<androidx.compose.ui.unit.IntOffset>(
-                                        durationMillis = 350,
-                                        easing = CubicBezierEasing(0.32f, 0.72f, 0.0f, 1f),
-                                    )
-                                    slideInHorizontally(
-                                        initialOffsetX = { it },
-                                        animationSpec = spec,
-                                    ) togetherWith slideOutHorizontally(
-                                        targetOffsetX = { (-it * 0.25f).toInt() },
-                                        animationSpec = spec,
-                                    )
-                                }
+                            transition = if (reduceMotion) NavTransitions.None else slideTransition,
+                            effects = remember(colors.bgBase) {
+                                NavDisplayEffects(
+                                    enableCornerClip = false,
+                                    dimAmount = 0f,
+                                    blockInputDuringTransition = true,
+                                    backdropColor = colors.bgBase,
+                                )
                             },
-                            popTransitionSpec = {
-                                if (reduceMotion) {
-                                    EnterTransition.None togetherWith ExitTransition.None
-                                } else {
-                                    val spec = tween<androidx.compose.ui.unit.IntOffset>(
-                                        durationMillis = 350,
-                                        easing = CubicBezierEasing(0.32f, 0.72f, 0.0f, 1f),
-                                    )
-                                    slideInHorizontally(
-                                        initialOffsetX = { (-it * 0.25f).toInt() },
-                                        animationSpec = spec,
-                                    ) togetherWith slideOutHorizontally(
-                                        targetOffsetX = { it },
-                                        animationSpec = spec,
-                                    )
-                                }
-                            },
-                            predictivePopTransitionSpec = { _ ->
-                                if (reduceMotion) {
-                                    EnterTransition.None togetherWith ExitTransition.None
-                                } else {
-                                    val spec = tween<androidx.compose.ui.unit.IntOffset>(
-                                        durationMillis = 220,
-                                        easing = FastOutSlowInEasing,
-                                    )
-                                    slideInHorizontally(
-                                        initialOffsetX = { (-it * 0.25f).toInt() },
-                                        animationSpec = spec,
-                                    ) togetherWith slideOutHorizontally(
-                                        targetOffsetX = { it },
-                                        animationSpec = spec,
-                                    )
-                                }
-                            },
-                            entryProvider = entryProvider<NavKey> {
+                            content = {
                                 entry<MainShellRoute> {
                                     MainShell(
                                         repo = repo,
                                         settingsStore = repo.settingsStore,
-                                        onOpenThread = { tid -> backStack.add(ThreadRoute(tid)) },
-                                        onOpenMatch = { route -> backStack.add(route) },
+                                        onOpenThread = { tid -> if (backStack.lastOrNull() !is ThreadRoute) backStack.add(ThreadRoute(tid)) },
+                                        onOpenMatch = { route -> if (backStack.lastOrNull() !is MatchDetailRoute) backStack.add(route) },
                                         onOpenSearch = { backStack.add(SearchRoute) },
                                         onOpenBoard = { url, name -> backStack.add(BoardFeedRoute(url, name)) },
-                                        onOpenAppearance = { backStack.add(AppearanceRoute) },
-                                        onOpenAbout = { backStack.add(AboutRoute) },
+                                        onOpenAppearance = { if (backStack.lastOrNull() !is AppearanceRoute) backStack.add(AppearanceRoute) },
+                                        onOpenAbout = { if (backStack.lastOrNull() !is AboutRoute) backStack.add(AboutRoute) },
                                         onOpenLogin = { backStack.add(LoginRoute) },
                                         onOpenMatchFilter = { backStack.add(TeamFilterRoute) },
                                         onOpenPlayer = { pid -> backStack.add(PlayerDetailRoute(pid)) },
                                         onOpenTeam = { r -> backStack.add(TeamDetailRoute(r.espnTeamId, r.nameCn, r.logoUrl)) },
-                                        onOpenUsagePrefs = { backStack.add(UsagePrefsRoute) },
+                                        onOpenUsagePrefs = { if (backStack.lastOrNull() !is UsagePrefsRoute) backStack.add(UsagePrefsRoute) },
                                         onOpenTeamRoute = { r -> backStack.add(r) },
-                                        onOpenFollowHub = { backStack.add(FollowHubRoute) },
-                                        onOpenRecentHistory = { backStack.add(RecentHistoryRoute) },
+                                        onOpenFollowHub = { if (backStack.lastOrNull() !is FollowHubRoute) backStack.add(FollowHubRoute) },
+                                        onOpenRecentHistory = { if (backStack.lastOrNull() !is RecentHistoryRoute) backStack.add(RecentHistoryRoute) },
+                                        onShareReport = { day, csv -> backStack.add(MatchReportRoute(day, csv)) },
                                     )
                                 }
 
-                                entry<ThreadRoute> { key ->
+                                entry<MatchReportRoute> { key ->
+                                    MatchReportPickScreen(
+                                        day = key.day,
+                                        matchIdsCsv = key.matchIdsCsv,
+                                        repo = repo,
+                                        onBack = pop,
+                                    )
+                                }
+
+                                entry<ThreadRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion) { key ->
                                     val vm: ThreadDetailViewModel = viewModel(
                                         key = "thread_${key.tid}",
                                         factory = SimpleVmFactory { ThreadDetailViewModel(repo, key.tid) },
@@ -275,7 +276,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                     TeamFilterScreen(vm = vm, onBack = pop)
                                 }
 
-                                entry<MatchDetailRoute> { key ->
+                                entry<MatchDetailRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion) { key ->
                                     val vm: MatchDetailViewModel = viewModel(
                                         key = "md_${key.matchId}_${key.eventId}",
                                         factory = SimpleVmFactory { MatchDetailViewModel(repo, key) },
@@ -347,7 +348,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                     )
                                 }
 
-                                entry<UsagePrefsRoute> {
+                                entry<UsagePrefsRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion) {
                                     UsagePrefsScreen(
                                         settingsStore = repo.settingsStore,
                                         onBack = pop,
@@ -383,7 +384,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                     )
                                 }
 
-                                entry<FollowHubRoute> {
+                                entry<FollowHubRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion) {
                                     FollowHubScreen(
                                         settingsStore = repo.settingsStore,
                                         onBack = pop,
@@ -392,7 +393,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                     )
                                 }
 
-                                entry<RecentHistoryRoute> {
+                                entry<RecentHistoryRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion) {
                                     RecentHistoryScreen(
                                         settingsStore = repo.settingsStore,
                                         onBack = pop,
@@ -402,11 +403,11 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                     )
                                 }
 
-                                entry<AppearanceRoute> {
+                                entry<AppearanceRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion) {
                                     AppearanceScreen(settingsStore = repo.settingsStore, onBack = pop)
                                 }
 
-                                entry<AboutRoute> {
+                                entry<AboutRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion) {
                                     AboutScreen(
                                         onOpenLegal = { title -> backStack.add(LegalDetailRoute(title)) },
                                         onBack = pop,

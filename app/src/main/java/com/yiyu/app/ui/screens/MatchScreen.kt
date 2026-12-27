@@ -78,6 +78,7 @@ import com.yiyu.app.data.MatchSportFilter
 import com.yiyu.app.ui.components.AccentTextButton
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ErrorRetryCard
+import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.components.MatchHorizontalCard
 import com.yiyu.app.ui.components.MatchSkeletonCard
 import com.yiyu.app.ui.components.formatClockHm
@@ -110,6 +111,7 @@ fun MatchContent(
     festivalEnabled: Boolean = true,
     motionReduced: Boolean = false,
     onOpenFilter: () -> Unit = {},
+    onShareReport: (String, String) -> Unit = { _, _ -> },
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val colors = LiquidTheme.colors
@@ -180,6 +182,10 @@ fun MatchContent(
                 sportFilter = ui.sportFilter,
                 onSelectSport = { vm.setSportFilter(it) },
                 motionReduced = motionReduced,
+                onShareReport = {
+                    if (visible.isEmpty()) LiquidToastBus.show("当日暂无比赛可生成战报")
+                    else onShareReport(ui.selectedDay, visible.joinToString(",") { it.matchId })
+                },
             )
         }
         if (ui.filterTeamKeys.isNotEmpty() || (ui.teamFilterPaused && ui.savedTeamFilterCount > 0)) {
@@ -623,6 +629,7 @@ private fun MatchSportChips(
     sportFilter: MatchSportFilter,
     onSelectSport: (MatchSportFilter) -> Unit,
     motionReduced: Boolean = false,
+    onShareReport: (() -> Unit)? = null,
 ) {
     val colors = LiquidTheme.colors
     Row(
@@ -657,6 +664,39 @@ private fun MatchSportChips(
                         lineHeightStyle = LiquidLineHeightStyle,
                     ),
                 )
+            }
+        }
+        if (onShareReport != null) {
+            val cb = onShareReport
+            Spacer(Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 44.dp)
+                    .widthIn(min = 56.dp)
+                    .liquidButtonPress(onClick = cb),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .height(30.dp)
+                        .background(colors.innerFill, RoundedCornerShape(percent = 50))
+                        .padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        text = "战报图",
+                        style = TextStyle(
+                            color = colors.accentText,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            lineHeight = 16.sp,
+                            letterSpacing = 0.sp,
+                            lineHeightStyle = LiquidLineHeightStyle,
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
         }
     }

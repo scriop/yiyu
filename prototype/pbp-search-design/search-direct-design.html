@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>全局搜索支持球队、球员直达 · 设计稿</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #E9ECF2; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: #10141F; }
+  #board { width: 1960px; padding: 40px 48px 36px; background: #E9ECF2; }
+  .h-title { font-size: 38px; font-weight: 700; }
+  .h-sub { font-size: 22px; color: #4E5664; margin-top: 12px; }
+  .h-sub2 { font-size: 20px; color: #78808E; margin-top: 8px; }
+  .row { display: flex; gap: 44px; margin-top: 30px; justify-content: center; }
+  .col { width: 392px; flex: none; }
+  .col-title { text-align: center; font-size: 24px; font-weight: 700; margin-bottom: 8px; height: 34px; line-height: 34px; white-space: nowrap; }
+  .col-badge { margin: 0 auto 16px; width: fit-content; padding: 5px 14px; border-radius: 17px; font-size: 16px; font-weight: 600; }
+  .phone {
+    width: 392px; height: 826px; border-radius: 46px; position: relative; overflow: hidden;
+    background: radial-gradient(circle at 15% 6%, rgba(255,236,224,0.65), transparent 45%),
+                radial-gradient(circle at 88% 14%, rgba(218,232,255,0.75), transparent 48%), #EEF1F6;
+    border: 3px solid #1B2230;
+    box-shadow: 0 18px 40px rgba(16,24,32,0.13), inset 0 0 0 1px rgba(255,255,255,0.6);
+  }
+  .statusbar { height: 32px; display: flex; align-items: center; justify-content: space-between; padding: 4px 24px 0; font-size: 13px; font-weight: 700; }
+  .status-icons { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; }
+  .battery { width: 24px; height: 12px; border: 1.5px solid #10141F; border-radius: 3px; position: relative; }
+  .battery:after { content: ''; position: absolute; left: 1.5px; top: 1.5px; bottom: 1.5px; width: 15px; background: #10141F; border-radius: 1px; }
+  .topbar { height: 54px; display: flex; align-items: center; padding: 0 12px; gap: 10px; }
+  .glass-circle {
+    width: 36px; height: 36px; flex: none; border-radius: 50%; background: rgba(255,255,255,0.88);
+    border: 1px solid rgba(18,28,45,0.08); box-shadow: 0 2px 8px rgba(16,24,32,0.05);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .search-pill {
+    flex: 1; height: 44px; border-radius: 22px; background: rgba(255,255,255,0.88);
+    border: 1px solid rgba(18,28,45,0.08); box-shadow: 0 2px 8px rgba(16,24,32,0.05), inset 0 1px 0 rgba(255,255,255,0.9);
+    display: flex; align-items: center; padding: 0 14px; gap: 8px;
+  }
+  .search-input { flex: 1; font-size: 16px; color: #10141F; font-weight: 400; display: flex; align-items: center; }
+  .search-ph { font-size: 15px; color: #8A919E; }
+  .cursor { display: inline-block; width: 2px; height: 20px; background: #E03131; margin-left: 1px; border-radius: 1px; }
+  .clear-x { width: 18px; height: 18px; border-radius: 50%; background: rgba(120,130,150,0.25); color: #fff; font-size: 12px; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+  .search-go { font-size: 16px; color: #E03131; font-weight: 500; padding-right: 4px; white-space: nowrap; }
+
+  .seg-wrap { padding: 2px 16px 0; }
+  .seg { background: rgba(120,130,150,0.13); border-radius: 18px; padding: 3px; height: 38px; display: flex; }
+  .seg-item { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #4E5664; border-radius: 15px; font-weight: 500; }
+  .seg-item.on { background: #FFFFFF; color: #E03131; font-weight: 700; box-shadow: 0 1px 4px rgba(16,24,32,0.10); }
+
+  .content { padding: 14px 16px 0; position: relative; }
+  .cap { display: flex; justify-content: space-between; align-items: center; padding: 0 4px; margin-bottom: 8px; margin-top: 14px; }
+  .cap:first-child { margin-top: 0; }
+  .cap-l { font-size: 13px; font-weight: 600; color: #5A6069; }
+  .cap-r { font-size: 12px; color: #E03131; font-weight: 500; }
+  .cap-r.grey { color: #8A919E; font-weight: 400; }
+  .group-card {
+    background: rgba(255,255,255,0.90); border: 1px solid rgba(18,28,45,0.065);
+    box-shadow: 0 4px 14px rgba(16,24,32,0.045), inset 0 1px 0 rgba(255,255,255,0.9);
+    border-radius: 24px; overflow: hidden;
+  }
+  .nav-row { display: flex; align-items: center; padding: 10px 14px; min-height: 66px; gap: 12px; }
+  .hairline { margin-left: 70px; height: 0.8px; background: rgba(20,30,50,0.07); }
+  .avatar-t { width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; }
+  .avatar-t img.team-logo { width: 44px; height: 44px; object-fit: contain; }
+  .avatar-round { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: #F4F6F9; display: flex; align-items: center; justify-content: center; font-size: 19px; color: #616975; font-weight: 500; overflow: hidden; flex: none; }
+  .avatar-round img { width: 100%; height: 100%; object-fit: cover; }
+  .row-mid { flex: 1; min-width: 0; }
+  .row-title { font-size: 16px; line-height: 21px; font-weight: 500; color: #10141F; }
+  .row-sub { font-size: 12.5px; line-height: 18px; color: #616975; margin-top: 2px; }
+  .chev { color: #A0A6B2; font-size: 20px; font-weight: 400; line-height: 1; padding-left: 4px; }
+
+  .hot-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hot-chip { padding: 9px 13px; border-radius: 14px; background: rgba(120,130,150,0.10); font-size: 13px; color: #5A6069; font-weight: 500; }
+  .hint-text { font-size: 12.5px; color: #8A919E; line-height: 20px; margin-top: 16px; padding: 0 4px; }
+
+  .feed-card { border-radius: 16px; padding: 12px; margin-bottom: 10px; }
+  .tag-pill { display: inline-block; background: rgba(224,49,49,0.10); color: #E03131; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; margin-right: 5px; vertical-align: 2px; }
+  .feed-title { font-size: 15px; font-weight: 600; line-height: 21px; color: #10141F; }
+  .feed-ex { font-size: 12.5px; color: #5A6069; margin-top: 5px; line-height: 18px; }
+
+  .skel-card { border-radius: 16px; padding: 14px 12px; margin-bottom: 10px; }
+  .sk-line { height: 14px; border-radius: 7px; background: rgba(120,130,150,0.14); margin-bottom: 10px; }
+
+  .local-banner { margin-top: 12px; text-align: center; font-size: 12px; color: #8A919E; }
+
+  .keyboard { position: absolute; left: 0; right: 0; bottom: 0; height: 290px; background: rgba(209,214,224,0.96); backdrop-filter: blur(20px); border-top: 1px solid rgba(18,28,45,0.08); padding: 10px 6px 24px; z-index: 6; }
+  .kb-row { display: flex; gap: 6px; justify-content: center; margin-bottom: 8px; }
+  .kb-key { flex: 1; max-width: 34px; height: 42px; background: #FFFFFF; border-radius: 5px; box-shadow: 0 1px 0 rgba(16,24,32,0.25); display: flex; align-items: center; justify-content: center; font-size: 19px; color: #10141F; }
+  .kb-key.wide { max-width: 54px; background: #AEB5C2; font-size: 14px; color: #10141F; }
+  .kb-key.space { max-width: 180px; font-size: 15px; }
+  .kb-key.go { max-width: 80px; background: #FFFFFF; font-size: 15px; color: #E03131; font-weight: 600; }
+
+  .home-indicator { position: absolute; bottom: 9px; left: 50%; transform: translateX(-50%); width: 112px; height: 4.5px; border-radius: 3px; background: rgba(16,24,32,0.30); z-index: 9; }
+
+  .summary-row { display: flex; gap: 44px; margin-top: 28px; justify-content: center; }
+  .sum-card { width: 392px; background: #FFFFFF; border: 1.5px solid #D6DDE8; border-radius: 20px; padding: 20px 22px; }
+  .sum-title { font-size: 20px; font-weight: 700; margin-bottom: 12px; }
+  .sum-line { font-size: 15.5px; color: #2C3442; line-height: 24px; margin-top: 6px; }
+  .foot { text-align: center; margin-top: 24px; font-size: 16px; color: #78808E; }
+</style>
+</head>
+<body>
+<div id="board">
+  <div class="h-title">全局搜索支持「球队、球员直达」· 高保真设计</div>
+  <div class="h-sub">基于当前 SearchScreen + SearchViewModel 扩展：保留顶栏玻璃搜索胶囊、三档分段（新增）、热门搜索、帖子 CompactFeedCard；新增本地球队/球员直达组，与网络帖子结果分区独立加载、互不遮挡。</div>
+  <div class="h-sub2">候选池首版锁定 NBA（与球队详情、球员详情数据源严格一致）：球队来自已缓存的 30 队 standings（含别名匹配），球员来自现有 loadNbaAthleteStatPool(limit=500)（实测一次返回 314 名现役球员）。球员副行球队与场均值、帖子标题为排版示意。</div>
+
+  <div class="row" id="phonesRow"></div>
+  <div class="summary-row">
+    <div class="sum-card">
+      <div class="sum-title" style="color:#E03131">① 三个页签与「全部」混排规则</div>
+      <div class="sum-line">· 分段用现有 LargeSegmentedControl：<b>全部</b>（默认）/ <b>球队·球员</b> / <b>帖子</b></div>
+      <div class="sum-line">· 全部：上方「球队」（≤3）+「球员」（≤5）立即本地出结果，下方「相关帖子」（≤5 条 + 「查看全部 N 条 ›」切到帖子页签）</div>
+      <div class="sum-line">· 球队·球员：纯本地结果（球队 ≤10、球员 ≤20），<b>不发帖子网络请求</b>；帖子：保持原帖子列表完整交互</div>
+      <div class="sum-line">· 搜索框 placeholder 改「搜索球队 / 球员 / 帖子」，非空时右侧显示灰色小圆 ✕ 一键清空</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#E03131">② 球队直达：零新接口 + 别名支持</div>
+      <div class="sum-line">· 候选池：现有 repo.loadLeagueStandingsList("basketball/nba", false)（30 队自带 espnTeamId、nameCn、logoUrl，15 分钟磁盘缓存）</div>
+      <div class="sum-line">· 匹配：中文名/英文名/abbr 子串 + TeamDirectory 别名（「绿军」「小牛」等别名经 keyFor 命中 teamKey）</div>
+      <div class="sum-line">· 只含 NBA 30 队，<b>不混入英超</b>（TeamDetailViewModel 固定 NBA 数据源，混入会空详情）</div>
+      <div class="sum-line">· 点击直达 TeamDetailRoute(espnTeamId, nameCn, logoUrl)，行尾 Chevron、52dp+ 热区</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#E03131">③ 球员直达：复用现有 500 人池函数</div>
+      <div class="sum-line">· 直接调现有 <b>repo.loadNbaAthleteStatPool("offensive.avgPoints", limit = 500)</b>，不改仓库层代码（自带 2h 磁盘缓存，key 含 limit=500 与现有 100 池不冲突）</div>
+      <div class="sum-line">· 实测该接口 limit=500 返回 314 名现役球员（isqualified=false 含伤员），含 athleteId、英文名、头像、队名</div>
+      <div class="sum-line">· 中文名取 nameCn ?: playerCnFor(name)；支持中文子串（去 · 比对）与英文规范化子串（如 lebron / doncic）</div>
+      <div class="sum-line">· 按池内得分序（热度优先）排序；点击跳 PlayerDetailRoute(athleteId)；头像 AsyncImage 圆裁 + 首字兜底</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#E03131">④ 本地先行与「帖子失败隔离」</div>
+      <div class="sum-line">· 本地球队/球员在输入瞬间同步过滤，<b>不等</b>帖子请求的 380ms 防抖，也不受 vm.loading 全屏骨架遮挡</div>
+      <div class="sum-line">· 帖子请求失败只在「相关帖子」区显示紧凑重试条（「帖子加载失败 · 重试」），<b>不替换上方直达卡</b>（修正现在 vm.error 整屏覆盖）</div>
+      <div class="sum-line">· 只有三类都没结果且帖子已加载完才显示统一空态；球员池首次加载失败时仅静默降级为「只搜球队+帖子」</div>
+      <div class="sum-line">· 空输入态保留现有热门搜索，进入页自动聚焦弹键盘的原有行为不变</div>
+    </div>
+  </div>
+  <div class="foot">选中胶囊/分段白滑块 + 主题色文字，分段轨道浅灰 · 组卡圆角 24dp 无左侧图标盒（球队/球员头像本身就是内容图标）· 帖子卡沿用现有 CompactFeedCard（16dp 圆角、精华/标签小标、15sp 标题）</div>
+</div>
+
+<script>
+function chev() { return `<span class="chev">›</span>`; }
+function teamRow() {
+  return `<div class="nav-row">
+    <div class="avatar-t"><img class="team-logo" src="assets/nba_lal.png"></div>
+    <div class="row-mid"><div class="row-title">湖人</div><div class="row-sub">Los Angeles Lakers · NBA</div></div>
+    ${chev()}
+  </div>`;
+}
+function playerRow(name, sub, img, fallbackChar) {
+  const av = img
+    ? `<div class="avatar-round"><img src="${img}"></div>`
+    : `<div class="avatar-round">${fallbackChar}</div>`;
+  return `<div class="nav-row">${av}<div class="row-mid"><div class="row-title">${name}</div><div class="row-sub">${sub}</div></div>${chev()}</div>`;
+}
+function feedCard(tag, title, ex) {
+  return `<div class="group-card feed-card">
+    <div class="feed-title">${tag ? `<span class="tag-pill">${tag}</span>` : ''}${title}</div>
+    <div class="feed-ex">${ex}</div>
+  </div>`;
+}
+function skelCard(w1, w2) {
+  return `<div class="group-card skel-card"><div class="sk-line" style="width:${w1}%"></div><div class="sk-line" style="width:${w2}%;margin-bottom:0"></div></div>`;
+}
+function topBar(query, ph) {
+  const inner = query
+    ? `<div class="search-input">${query}<span class="cursor" style="opacity:0"></span></div><div class="clear-x">×</div>`
+    : `<div class="search-input"><span class="search-ph">${ph}</span><span class="cursor"></span></div>`;
+  return `<div class="topbar">
+    <div class="glass-circle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></div>
+    <div class="search-pill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A919E" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>${inner}</div>
+    <div class="search-go">搜索</div>
+  </div>`;
+}
+function seg(sel) {
+  return `<div class="seg-wrap"><div class="seg">
+    <div class="seg-item ${sel === 0 ? 'on' : ''}">全部</div>
+    <div class="seg-item ${sel === 1 ? 'on' : ''}">球队·球员</div>
+    <div class="seg-item ${sel === 2 ? 'on' : ''}">帖子</div>
+  </div></div>`;
+}
+function keyboardHtml() {
+  const rows = [
+    ['q','w','e','r','t','y','u','i','o','p'],
+    ['a','s','d','f','g','h','j','k','l'],
+    ['⇧','z','x','c','v','b','n','m','⌫'],
+  ];
+  return `<div class="keyboard">
+    ${rows.map((r, i) => `<div class="kb-row">${r.map(k => `<div class="kb-key ${k.length>1?'wide':''}">${k}</div>`).join('')}</div>`).join('')}
+    <div class="kb-row"><div class="kb-key wide">123</div><div class="kb-key space">空格</div><div class="kb-key go">搜索</div></div>
+  </div>`;
+}
+
+const phones = [
+  {
+    title: '① 空输入态 · 默认「全部」',
+    badge: '自动聚焦弹键盘（沿用现有行为）', bg: '#EEF0F4', fg: '#3E4653',
+    body: `${topBar('', '搜索球队 / 球员 / 帖子')}${seg(0)}
+      <div class="content">
+        <div class="cap"><span class="cap-l">热门搜索</span></div>
+        <div class="hot-wrap">
+          <div class="hot-chip">湖人</div><div class="hot-chip">詹姆斯</div><div class="hot-chip">库里</div>
+          <div class="hot-chip">勇士</div><div class="hot-chip">东契奇</div><div class="hot-chip">季后赛</div>
+          <div class="hot-chip">雷霆</div><div class="hot-chip">独行侠</div>
+        </div>
+        <div class="hint-text">支持搜索 NBA 球队（中文名 / 别名 / 英文名）、<br>球员中英文名，以及虎扑社区帖子</div>
+      </div>
+      ${keyboardHtml()}`,
+    foot: '占位文案与底部提示同步新能力',
+  },
+  {
+    title: '② 搜「湖人」· 球队置顶直达',
+    badge: '球队组在上 + 相关帖子在下', bg: '#FCE8E8', fg: '#E03131',
+    body: `${topBar('湖人', '')}${seg(0)}
+      <div class="content">
+        <div class="cap"><span class="cap-l">球队</span></div>
+        <div class="group-card">${teamRow()}</div>
+
+        <div class="cap"><span class="cap-l">相关帖子</span><span class="cap-r">查看全部 20 条 ›</span></div>
+        ${feedCard('热议', '湖人这场的防守轮转问题到底出在哪？理性讨论一下阵容搭配', '感觉第三节初段连续丢篮板那几个回合太伤士气了，你怎么看……')}
+        ${feedCard('', '湖人今日战报：主场力克对手，全队三人得分上双', '全场篮板保护和二次进攻做得不错，末节顶住了对手反扑……')}
+        ${feedCard('', '聊聊湖人接下来的赛程安排，这波四连客能拿下几场？', '背靠背第二场体能是个考验，轮换深度得顶上来……')}
+      </div>`,
+    foot: '点球队行进球队详情 · 点「查看全部」切到帖子页签',
+  },
+  {
+    title: '③ 搜「詹姆斯」· 球员秒出',
+    badge: '帖子还在加载，上面已可点', bg: '#E8F1FC', fg: '#245EA8',
+    body: `${topBar('詹姆斯', '')}${seg(0)}
+      <div class="content">
+        <div class="cap"><span class="cap-l">球员</span><span class="cap-r grey">本地匹配</span></div>
+        <div class="group-card">
+          ${playerRow('勒布朗·詹姆斯', '湖人 · 场均 27.4 分', 'assets/player_lebron.png', '')}
+          <div class="hairline"></div>
+          ${playerRow('詹姆斯·哈登', '快船 · 场均 24.1 分', null, '哈')}
+        </div>
+
+        <div class="cap"><span class="cap-l">相关帖子</span><span class="cap-r grey">更新中…</span></div>
+        ${skelCard(88, 62)}
+        ${skelCard(94, 48)}
+      </div>`,
+    foot: '第二行圆为头像加载失败时的首字兜底演示',
+  },
+  {
+    title: '④ 「球队·球员」页签 · 英文搜',
+    badge: '纯本地过滤 · 零网络请求', bg: '#EEF0F4', fg: '#3E4653',
+    body: `${topBar('curry', '')}${seg(1)}
+      <div class="content">
+        <div class="cap"><span class="cap-l">球员</span><span class="cap-r grey">2 人</span></div>
+        <div class="group-card">
+          ${playerRow('斯蒂芬·库里', '勇士 · 场均 24.8 分', 'assets/player_curry.png', '')}
+          <div class="hairline"></div>
+          ${playerRow('赛斯·库里', 'NBA 球员 · 分卫', null, '赛')}
+        </div>
+        <div class="local-banner">「球队·球员」页签不请求帖子 · 搜索框已按英文规范化匹配</div>
+      </div>`,
+    foot: '按池内得分序排 · 热度高的自然排前面',
+  },
+];
+
+let html = '';
+for (const p of phones) {
+  html += `<div class="col">
+    <div class="col-title">${p.title}</div>
+    <div class="col-badge" style="background:${p.bg};color:${p.fg}">${p.badge}</div>
+    <div class="phone">
+      <div class="statusbar"><span>17:43</span><div class="status-icons"><span>5G</span><div class="battery"></div></div></div>
+      ${p.body}
+      <div class="home-indicator"></div>
+    </div>
+    <div style="text-align:center;font-size:16px;color:#5A6069;margin-top:16px;font-weight:500">${p.foot}</div>
+  </div>`;
+}
+document.getElementById('phonesRow').innerHTML = html;
+document.title = 'READY';
+</script>
+</body>
+</html>

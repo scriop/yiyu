@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>神帖海报带图规则设计</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1680px; background: #ECEEF4; color: #171A21; font-family: "PingFang SC","MiSans","Microsoft YaHei",sans-serif; padding: 34px 40px 40px; }
+  h1 { font-size: 33px; font-weight: 800; }
+  .sub { margin-top: 10px; font-size: 17px; color: #556070; line-height: 1.5; }
+  .row { display: flex; justify-content: space-between; gap: 28px; margin-top: 26px; align-items: flex-start; }
+  .col { width: 510px; display: flex; flex-direction: column; }
+  .ch { min-height: 74px; margin-bottom: 12px; }
+  .ct { font-size: 23px; font-weight: 800; }
+  .cd { font-size: 15px; color: #5A6474; margin-top: 5px; line-height: 1.45; }
+  canvas { display: block; width: 510px; height: auto; border-radius: 18px; box-shadow: 0 12px 28px rgba(20,30,50,.10); }
+  .dim { margin-top: 12px; text-align: center; font-size: 15px; font-weight: 800; color: #28303D; }
+  .dim span { font-size: 13px; color: #616975; font-weight: 500; }
+  .rules { margin-top: 26px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .nb { background: #FFFFFF; border: 1px solid #DCE2EC; border-radius: 18px; padding: 16px 20px; font-size: 15px; line-height: 1.55; color: #333B49; }
+</style>
+</head>
+<body>
+  <h1>虎扑神帖海报 · 正文带图片时的显示规则（三种实测场景）</h1>
+  <div class="sub">全部图片走已加载帖子数据中的 <b>ContentBlock.Image</b> 原图 URL（Coil 加载，2 秒超时），最多只处理 <b>1 张主图</b> 上卡；宽度仍固定 <b>1080 px</b>，海报总高按实际画出的模块精确伸缩。</div>
+
+  <div class="row">
+    <div class="col">
+      <div class="ch"><div class="ct">场景 A · 横图 / 比赛截图帖</div><div class="cd">正文压缩到最多 3 行给图让位；横图等比铺满框宽，右下角叠「共 N 图」小标</div></div>
+      <div id="a"></div>
+    </div>
+    <div class="col">
+      <div class="ch"><div class="ct">场景 B · 竖长聊天梗图帖</div><div class="cd">高度封顶 460px + 浅灰衬底，整张竖图完整等比放下，绝不 centerCrop 切掉聊天文字</div></div>
+      <div id="b"></div>
+    </div>
+    <div class="col">
+      <div class="ch"><div class="ct">场景 C · 图片超时 / 加载失败</div><div class="cd">不留灰空框！自动退化为纯文字海报，正文行数放宽回 5 行，高度自动收矮</div></div>
+      <div id="c"></div>
+    </div>
+  </div>
+
+  <div class="rules">
+    <div class="nb"><b>① 图片框为什么用「等比 Fit + 高度封顶 460px」而不是方形裁切？</b><br>虎扑梗图、聊天记录长截图的文字遍布全图，centerCrop 会把关键对白切掉。等比 Fit 放进 <b>宽 ≤ 956px、高 ≤ 460px</b> 的浅灰 #F4F6F9 圆角框里（内边距 12px，图片在框内最大 932×436px 等比居中），横图自然铺满宽度、竖长图居中高度受限，两侧衬浅灰底干净不突兀，任何梗图文字都完整可读。</div>
+    <div class="nb"><b>② 有图与无图时的文字行数策略：</b>原帖图片加载成功 → 标题最多 2 行、正文摘要最多 <b>3 行</b>（梗图帖通常两三句话重点在图，省下的纵向空间让海报整体比例依然接近方形）；图片未加载成功/超时 → 正文放宽回最多 <b>5 行</b>。原帖有 N 张图（N&gt;1）时只挂第 1 张，图框右下叠黑 50% 半透明胶囊白字「共 N 图 · 查看原帖」，多图不拼九宫格（小图看不清梗字还拖慢出图）。</div>
+    <div class="nb"><b>③ 图片来源与性能边界：</b>只取调用海报时当前页面已解析出的正文 <b>ContentBlock.Image</b>（从主帖生成取主帖图，后续若支持分享某条高亮回复则取该回复的图），不额外发请求去重抓帖子网页 HTML。图片加载与出图都在 IO 线程完成，头像与配图都禁止手动 recycle()；纯 JVM 单测验证「有图/无图/多图行数与框高」的高度公式，真机验收横图与竖长图两张截图检查不裁字。</div>
+  </div>
+
+<script src="poster-common.js"></script>
+<script>
+// Build realistic illustrative image canvases locally (no external image needed)
+function makeWideImg() {
+  const c = document.createElement('canvas'); c.width = 1200; c.height = 675;
+  const x = c.getContext('2d');
+  // Court floor + lines illustration
+  x.fillStyle = '#D9B38C'; x.fillRect(0, 0, 1200, 675);
+  x.strokeStyle = '#FFFFFF'; x.lineWidth = 8;
+  x.strokeRect(40, 30, 1120, 615);
+  x.beginPath(); x.moveTo(600, 30); x.lineTo(600, 645); x.stroke();
+  x.beginPath(); x.arc(600, 337, 90, 0, Math.PI * 2); x.stroke();
+  x.strokeRect(40, 185, 210, 305); x.strokeRect(950, 185, 210, 305);
+  // Scorebug overlay top-left
+  x.fillStyle = 'rgba(20,22,28,.88)'; roundRect2(x, 60, 50, 440, 86, 16);
+  x.fillStyle = '#FFFFFF'; x.font = 'bold 40px sans-serif'; x.fillText('湖人  112 : 108  勇士', 88, 106);
+  // Players dots + action circles
+  const spots = [[280,240],[430,410],[700,280],[860,430],[540,520],[760,120]];
+  spots.forEach((p, i) => { x.beginPath(); x.arc(p[0], p[1], 26, 0, Math.PI*2); x.fillStyle = i % 2 ? '#F6C445' : '#3B82F6'; x.fill(); });
+  x.fillStyle = 'rgba(255,255,255,.92)'; x.font = 'bold 24px sans-serif'; x.fillText('示意比赛截图配图（横版 16:9）', 62, 635);
+  return c;
+}
+function roundRect2(x, px, py, w, h, r) {
+  x.beginPath(); x.moveTo(px+r, py); x.arcTo(px+w, py, px+w, py+h, r); x.arcTo(px+w, py+h, px, py+h, r); x.arcTo(px, py+h, px, py, r); x.arcTo(px, py, px+w, py, r); x.closePath(); x.fill();
+}
+function makeTallChatImg() {
+  const c = document.createElement('canvas'); c.width = 540; c.height = 1160;
+  const x = c.getContext('2d');
+  x.fillStyle = '#EDEDED'; x.fillRect(0, 0, 540, 1160);
+  const bubbles = [
+    { me: false, t: '今晚湖人这第四节你看了吗？' },
+    { me: true, t: '看了，最后两分钟我以为要没了' },
+    { me: false, t: '詹姆斯那个追帽太离谱了吧哈哈哈' },
+    { me: false, t: '[图片]' },
+    { me: true, t: '当场在宿舍喊出来了，室友都醒了' },
+    { me: false, t: '明天要是再赢一场直接冲西部第二' }
+  ];
+  let y = 70;
+  bubbles.forEach(b => {
+    x.font = '28px sans-serif';
+    const tw = Math.min(390, x.measureText(b.t).width + 36);
+    if (b.me) {
+      x.fillStyle = '#95EC69'; roundRect2(x, 510 - tw, y, tw, 72, 14);
+      x.fillStyle = '#111'; x.textAlign = 'left'; x.fillText(b.t, 510 - tw + 18, y + 44);
+    } else {
+      x.fillStyle = '#FFFFFF'; roundRect2(x, 30, y, Math.max(tw, 180), 72, 14);
+      x.fillStyle = '#111'; x.textAlign = 'left'; x.fillText(b.t, 48, y + 44);
+    }
+    y += 108;
+  });
+  x.fillStyle = '#888'; x.textAlign = 'center'; x.font = '24px sans-serif';
+  x.fillText('示意竖长聊天梗图（原比例 540×1160）', 270, 1105);
+  return c;
+}
+
+function drawThreadWithImage(targetId, opts) {
+  const W = 1080, innerL = 80, innerW = 920;
+  const cProbe = document.createElement('canvas'); const cx0 = cProbe.getContext('2d');
+  const tLines = wrapLines(cx0, opts.title, innerW, 2, 48, 'bold');
+  const bLines = wrapLines(cx0, opts.body, innerW - 64, opts.hasImg ? 3 : 5, 34, 'normal');
+
+  // Exact height math (same rules to be mirrored in Kotlin)
+  const titleH = tLines.length * 64;
+  const bodyH = 32 + bLines.length * 54 + 28;
+  let y = 80 + 52 + 32;
+  const titleY = y; y += titleH + 24;
+  const metaY = y; y += 36 + 28;
+  const bodyY = y; y += bodyH;
+  let imgBoxH = 0;
+  if (opts.hasImg) {
+    y += 28; // gap before image box
+    const pad = 12, maxImgW = innerW - pad * 2, maxImgH = 436; // outer box max height = 436 + 24 = 460
+    const imgW = opts.imgCanvas.width, imgH = opts.imgCanvas.height;
+    const sc = Math.min(maxImgW / imgW, maxImgH / imgH);
+    const dw = imgW * sc, dh = imgH * sc;
+    imgBoxH = Math.ceil(dh + pad * 2);
+    opts._imgDraw = { dw, dh, boxH: imgBoxH };
+    y += imgBoxH;
+  }
+  y += 32;
+  const interactY = y; y += 44 + 24;
+  const sourceY = y;
+  const footerY = sourceY + 36 + 28;
+  const cardBottom = footerY + 76 + 28;
+  const H = cardBottom + 36;
+
+  const c = newCanvas(W, H); const ctx = c.getContext('2d');
+  paintBase(ctx, W, cardBottom);
+  pillWithText(ctx, innerL, 80, 52, opts.board, 28, PAL.pill, PAL.pillInk);
+  drawText(ctx, '虎扑社区 · 神帖分享', innerL + innerW, 80 + 26, 28, PAL.sub, 'normal', 'right');
+
+  drawLeftLines(ctx, tLines, innerL, titleY, 48, 64, PAL.ink, 'bold');
+  drawText(ctx, opts.author, innerL, metaY + 18, 26, PAL.sub, 'normal', 'left');
+  drawText(ctx, '12月27日 12:20', innerL + innerW, metaY + 18, 26, PAL.sub, 'normal', 'right');
+  rr(ctx, innerL, bodyY, innerW, bodyH, 32, PAL.inner, null);
+  drawLeftLines(ctx, bLines, innerL + 32, bodyY + 32, 34, 54, PAL.ink, 'normal');
+
+  if (opts.hasImg) {
+    const iy = bodyY + bodyH + 28;
+    const bH = opts._imgDraw.boxH;
+    rr(ctx, innerL, iy, innerW, bH, 28, PAL.inner, null);
+    // draw image fitted centered inside inner box (innerL+12 .. innerW-24)
+    const { dw, dh } = opts._imgDraw;
+    ctx.drawImage(opts.imgCanvas, innerL + (innerW - dw) / 2, iy + 12 + (436 - dh) / 2, dw, dh);
+    // Multi-image badge bottom-right inside box if count > 1
+    if (opts.totalImgCount > 1) {
+      const badgeTxt = `共 ${opts.totalImgCount} 图 · 查看原帖`;
+      ctx.font = `600 24px ${SANS}`;
+      const bw = ctx.measureText(badgeTxt).width + 36;
+      rr(ctx, innerL + innerW - 20 - bw, iy + bH - 56 - 20, bw, 56, 28, 'rgba(15,18,24,0.62)', null);
+      drawText(ctx, badgeTxt, innerL + innerW - 20 - bw / 2, iy + bH - 56 - 20 + 28, 24, '#FFFFFF', 'bold', 'center');
+    }
+  }
+
+  drawText(ctx, '点亮 3,842   ·   回复 1,206', innerL, interactY + 22, 30, PAL.text2, 'bold', 'left');
+  drawText(ctx, 'bbs.hupu.com', innerL + innerW, interactY + 22, 26, PAL.sub, 'normal', 'right');
+  drawText(ctx, '内容来自虎扑社区，版权归原作者所有 · 非官方客户端', innerL, sourceY + 18, 26, PAL.sub, 'normal', 'left', innerW);
+  drawBrandFooter(ctx, footerY, innerL, innerW);
+
+  document.getElementById(targetId).appendChild(c);
+  document.getElementById(targetId).insertAdjacentHTML('afterend',
+    `<div class="dim">实际输出尺寸：1080 × ${H} px <span>（正文 ${bLines.length} 行${opts.hasImg ? ' + 图片框高 ' + opts._imgDraw.boxH + 'px' : '，无图片模块'}）</span></div>`);
+}
+
+window.addEventListener('load', () => {
+  const wide = makeWideImg(), tall = makeTallChatImg();
+  drawThreadWithImage('a', {
+    board: '湖人专区',
+    title: '今天这场比赛最后两分钟，真的要把人看心梗了',
+    body: '现场球迷视角拍的最后两攻，战术跑位看得一清二楚，第一张图最清楚！第二张图是暂停时候的站位，兄弟们自己品。',
+    author: '楼主：湖人老球迷', hasImg: true, imgCanvas: wide, totalImgCount: 4
+  });
+  drawThreadWithImage('b', {
+    board: '步行街主干道',
+    title: '同事群里讨论湖人赢球，越看越不对劲哈哈哈哈',
+    body: '家人们快看群里的聊天记录，笑不活了',
+    author: '楼主：摸鱼一级选手', hasImg: true, imgCanvas: tall, totalImgCount: 1
+  });
+  drawThreadWithImage('c', {
+    board: '湖人专区',
+    title: '今天这场比赛最后两分钟，真的要把人看心梗了',
+    body: '现场球迷视角拍的最后两攻，战术跑位看得一清二楚，第一张图最清楚！第二张图是暂停时候的站位，兄弟们自己品。只可惜原图上传得比较大，正文没看完的可以点进原帖慢慢欣赏，理性讨论。',
+    author: '楼主：湖人老球迷', hasImg: false, totalImgCount: 0
+  });
+});
+</script>
+</body>
+</html>

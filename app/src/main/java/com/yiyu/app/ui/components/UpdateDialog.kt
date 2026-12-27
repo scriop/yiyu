@@ -306,7 +306,7 @@ fun UpdateDialogCardContent(
                     )
                     CapsuleTextButton(
                         text = "去下载",
-                        backgroundColor = colors.accent,
+                        backgroundColor = colors.accentFill,
                         textColor = Color.White,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f),
@@ -359,7 +359,7 @@ fun UpdateDialogCardContent(
                     )
                     CapsuleTextButton(
                         text = "后台下载",
-                        backgroundColor = colors.accent,
+                        backgroundColor = colors.accentFill,
                         textColor = Color.White,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f),
@@ -396,7 +396,7 @@ fun UpdateDialogCardContent(
                     )
                     CapsuleTextButton(
                         text = "立即安装",
-                        backgroundColor = colors.accent,
+                        backgroundColor = colors.accentFill,
                         textColor = Color.White,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f),
@@ -433,7 +433,7 @@ fun UpdateDialogCardContent(
                     )
                     CapsuleTextButton(
                         text = "重试",
-                        backgroundColor = colors.accent,
+                        backgroundColor = colors.accentFill,
                         textColor = Color.White,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f),
@@ -456,7 +456,7 @@ private fun CapsuleTextButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val primary = backgroundColor == LiquidTheme.colors.accent && textColor == Color.White
+    val primary = backgroundColor == LiquidTheme.colors.accentFill && textColor == Color.White
     LiquidDialogButton(
         text = text,
         primary = primary,

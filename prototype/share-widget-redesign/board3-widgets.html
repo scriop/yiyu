@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>桌面小组件设计</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1680px; background: #F2F4F8; color: #171A21;
+    font-family: "PingFang SC", "MiSans", "Microsoft YaHei", sans-serif; padding: 34px 40px 38px;
+  }
+  h1 { font-size: 32px; font-weight: 800; }
+  .sub { margin-top: 8px; font-size: 17px; color: #5A6372; line-height: 1.5; }
+  .row { display: flex; gap: 28px; margin-top: 26px; }
+  .panel { flex: 1; border-radius: 36px; padding: 24px 24px 26px; }
+  .panel.light { background: #D8DFEB; }
+  .panel.dark { background: #14171E; border: 1px solid #2A2F3A; }
+  .p-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .p-title { font-size: 21px; font-weight: 800; }
+  .panel.dark .p-title { color: #F4F6FC; }
+  .p-badge { font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 99px; }
+  .light .p-badge { background: rgba(255,255,255,.7); color: #3A4353; }
+  .dark .p-badge { background: rgba(255,255,255,.12); color: #D0D6E0; }
+
+  .w-label { font-size: 14px; font-weight: 700; margin: 18px 0 10px; display: flex; align-items: center; justify-content: space-between; }
+  .light .w-label { color: #4A5466; }
+  .dark .w-label { color: #A6ACB6; }
+  .w-label span { font-weight: 500; font-size: 13px; opacity: .85; }
+
+  /* Widget 4x2 */
+  .w4 {
+    width: 100%; height: 168px; border-radius: 28px; padding: 18px 20px; display: flex; flex-direction: column; justify-content: space-between;
+    font-variant-numeric: tabular-nums;
+  }
+  .light .w4 { background: rgba(255,255,255,.95); box-shadow: 0 4px 12px rgba(20,30,50,.06); }
+  .dark .w4 { background: #23262D; box-shadow: 0 4px 12px rgba(0,0,0,.28); }
+  .w4-top { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+  .light .w4-top { color: #616975; }
+  .dark .w4-top { color: #A6ACB6; }
+  .w4-league { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+  .w4-league img { width: 18px; height: 18px; object-fit: contain; }
+  .live-tag { color: #D91111; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: #F04444; }
+
+  .w4-main { display: flex; align-items: center; justify-content: space-between; }
+  .w4-teams { display: flex; align-items: center; gap: 12px; }
+  .w4-teams img { width: 50px; height: 50px; object-fit: contain; }
+  .w4-txt-col { display: flex; flex-direction: column; gap: 3px; }
+  .w4-tname { font-size: 21px; font-weight: 800; }
+  .light .w4-tname { color: #10141F; }
+  .dark .w4-tname { color: #F4F6FC; }
+  .w4-opp { font-size: 14px; }
+  .light .w4-opp { color: #616975; }
+  .dark .w4-opp { color: #A6ACB6; }
+  .w4-num { text-align: right; }
+  .w4-big { font-size: 32px; font-weight: 800; line-height: 1.1; }
+  .light .w4-big { color: #10141F; }
+  .dark .w4-big { color: #F4F6FC; }
+  .w4-sub { font-size: 13px; margin-top: 4px; }
+  .light .w4-sub { color: #616975; }
+  .dark .w4-sub { color: #A6ACB6; }
+
+  /* Two 2x2 side by side */
+  .sq-row { display: flex; justify-content: space-between; }
+  .w2 {
+    width: 48.5%; height: 176px; border-radius: 28px; padding: 14px 12px 12px; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    font-variant-numeric: tabular-nums;
+  }
+  .light .w2 { background: rgba(255,255,255,.95); box-shadow: 0 4px 12px rgba(20,30,50,.06); }
+  .dark .w2 { background: #23262D; box-shadow: 0 4px 12px rgba(0,0,0,.28); }
+  .w2 img.logo { width: 46px; height: 46px; object-fit: contain; }
+  .w2-score { font-size: 26px; font-weight: 800; line-height: 1.1; }
+  .light .w2-score { color: #10141F; }
+  .dark .w2-score { color: #F4F6FC; }
+  .w2-score.sm { font-size: 25px; }
+  .w2-bot { text-align: center; font-size: 12px; line-height: 1.35; }
+  .light .w2-bot { color: #616975; }
+  .dark .w2-bot { color: #A6ACB6; }
+  .w2-bot b { font-size: 13px; }
+
+  /* Empty state 4x2 */
+  .w4-empty {
+    width: 100%; height: 132px; border-radius: 28px; padding: 0 22px; display: flex; align-items: center; gap: 16px;
+  }
+  .light .w4-empty { background: rgba(255,255,255,.95); box-shadow: 0 4px 12px rgba(20,30,50,.06); }
+  .dark .w4-empty { background: #23262D; box-shadow: 0 4px 12px rgba(0,0,0,.28); }
+  .w4-empty img { width: 48px; height: 48px; border-radius: 12px; }
+  .we-t { font-size: 19px; font-weight: 800; }
+  .light .we-t { color: #10141F; }
+  .dark .we-t { color: #F4F6FC; }
+  .we-s { font-size: 14px; margin-top: 4px; }
+  .light .we-s { color: #616975; }
+  .dark .we-s { color: #A6ACB6; }
+  .we-go { margin-left: auto; font-size: 22px; }
+  .light .we-go { color: #616975; }
+  .dark .we-go { color: #A6ACB6; }
+
+  .notes-bar { margin-top: 24px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .nb { background: #FFFFFF; border: 1px solid #DCE2EC; border-radius: 18px; padding: 16px 20px; font-size: 15px; line-height: 1.55; color: #333B49; }
+  .nb b { color: #171A21; }
+</style>
+</head>
+<body>
+  <h1>桌面小组件设计（「我的主队赛程比分」App Widget · 原生 RemoteViews 实现）</h1>
+  <div class="sub">按安卓原生 RemoteViews 能真实还原的标准布局设计：纯色圆角卡片 + 文字/队标，无实时毛玻璃折射。4×2 宽卡与 2×2 方卡自动跟随系统浅色/深色切换，点击整卡直达对应比赛详情。</div>
+
+  <div class="row">
+    <!-- 浅色 -->
+    <div class="panel light">
+      <div class="p-head"><span class="p-title">浅色桌面效果</span><span class="p-badge">RemoteViews · values/colors 浅色</span></div>
+
+      <div class="w-label">① 4×2 宽卡 · 未开赛状态 <span>约 280 × 120 dp（弹性格子自适应）</span></div>
+      <div class="w4">
+        <div class="w4-top"><span class="w4-league">NBA常规赛</span><span>明天 06:00</span></div>
+        <div class="w4-main">
+          <div class="w4-teams"><img src="assets/nba_lal.png"><div class="w4-txt-col"><div class="w4-tname">湖人</div><div class="w4-opp">主场迎战 76人</div></div></div>
+          <div class="w4-num"><div class="w4-big">06:00</div><div class="w4-sub">点击查看比赛前瞻</div></div>
+        </div>
+      </div>
+
+      <div class="w-label">② 2×2 方卡 · 进行中（左）与完赛（右） <span>统一「队标 + 比分 + 队名/状态」模板</span></div>
+      <div class="sq-row">
+        <div class="w2">
+          <img class="logo" src="assets/nba_bos.png">
+          <div class="w2-score">112:108</div>
+          <div class="w2-bot"><b>凯尔特人</b><br><span style="color:#D91111;font-weight:600">● 第4节 05:12</span></div>
+        </div>
+        <div class="w2">
+          <img class="logo" src="assets/nba_den.png">
+          <div class="w2-score">112:108</div>
+          <div class="w2-bot"><b>掘金</b><br>完赛 · 主场胜</div>
+        </div>
+      </div>
+
+      <div class="w-label">③ 4×2 空态卡（未设关注球队 / 暂无赛程时） <span>点击直达「我的关注」设置</span></div>
+      <div class="w4-empty">
+        <img src="assets/ic_brand_logo.png">
+        <div><div class="we-t">添加主队到桌面</div><div class="we-s">设置关注球队后，自动显示最近赛程与比分</div></div>
+        <div class="we-go">›</div>
+      </div>
+    </div>
+
+    <!-- 深色 -->
+    <div class="panel dark">
+      <div class="p-head"><span class="p-title">深色桌面效果</span><span class="p-badge">RemoteViews · values-night</span></div>
+
+      <div class="w-label">① 4×2 宽卡 · 进行中状态（最优先展示） <span>LIVE 状态用主题红小点</span></div>
+      <div class="w4">
+        <div class="w4-top"><span class="w4-league">NBA常规赛</span><span class="live-tag"><span class="live-dot"></span>正在直播</span></div>
+        <div class="w4-main">
+          <div class="w4-teams"><img src="assets/nba_bos.png"><div class="w4-txt-col"><div class="w4-tname">凯尔特人</div><div class="w4-opp">主场 vs 尼克斯</div></div></div>
+          <div class="w4-num"><div class="w4-big">112:108</div><div class="w4-sub" style="color:#F58989;font-weight:600">第4节 · 05:12</div></div>
+        </div>
+      </div>
+
+      <div class="w-label">② 2×2 方卡 · 未开赛（左）与进行中（右） <span>同模板，深浅色状态一致</span></div>
+      <div class="sq-row">
+        <div class="w2">
+          <img class="logo" src="assets/nba_lal.png">
+          <div class="w2-score sm">06:00</div>
+          <div class="w2-bot"><b>湖人</b><br>明天 06:00 开赛</div>
+        </div>
+        <div class="w2">
+          <img class="logo" src="assets/nba_nyk.png">
+          <div class="w2-score sm">108:112</div>
+          <div class="w2-bot"><b>尼克斯</b><br><span style="color:#F58989;font-weight:600">● 第3节 08:40</span></div>
+        </div>
+      </div>
+
+      <div class="w-label">③ 4×2 空态卡（无关注球队赛程时） <span>深灰底 #23262D + 浅字</span></div>
+      <div class="w4-empty">
+        <img src="assets/ic_brand_logo.png">
+        <div><div class="we-t">今日暂无主队赛程</div><div class="we-s">点按查看关注球队与更多赛程</div></div>
+        <div class="we-go">›</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes-bar">
+    <div class="nb"><b>显示哪场比赛（优先级规则）：</b>只绑定用户已「关注」的球队（与比赛筛选完全无关）。依次取：① 正在进行的关注球队比赛 → ② 未来最近一场未开赛的 → ③ 最近一场已完赛的；一支都没关注或拉不到赛程时显示左侧空态卡。</div>
+    <div class="nb"><b>刷新与点击（零推送服务器）：</b>不常驻后台轮询。在 App 打开、赛程刷新、比赛详情轮询比分（App 在前台本就有的刷新逻辑）后顺带更新一次桌面小组件；另外设系统 `updatePeriodMillis` 30 分钟兜底刷新。整卡点击通过 PendingIntent 拉起对应 `MatchDetailRoute` 比赛详情。</div>
+    <div class="nb"><b>安卓系统限制坦白说明：</b>桌面小组件无法用 Kyant 液态玻璃（跨进程 RemoteViews），所以走 iOS 风「净白/深灰圆角实卡 + 细字层级」最像苹果自带小组件；圆角半径尽量跟随系统默认小组件圆角。</div>
+  </div>
+</body>
+</html>

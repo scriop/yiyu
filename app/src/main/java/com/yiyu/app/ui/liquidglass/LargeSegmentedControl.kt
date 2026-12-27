@@ -16,9 +16,11 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -46,6 +48,9 @@ fun LargeSegmentedControl(
 ) {
     val colors = LiquidTheme.colors
     val density = LocalDensity.current
+    val view = LocalView.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+    val latestSelectedIndex by rememberUpdatedState(selectedIndex)
     val lensState = rememberLiquidLensBarState(
         selectedIndex = selectedIndex,
         count = options.size,
@@ -132,7 +137,7 @@ fun LargeSegmentedControl(
                     padInsetPx = padPx - gapPx * 0.5f,
                     count = count,
                     selectedIndex = selectedIndex,
-                    onCommit = { target -> onSelected(target) },
+                    onCommit = { target -> if (AppHapticLogic.shouldPlay(hapticsEnabled, target != latestSelectedIndex)) view.performHapticFeedback(AppHapticLogic.constantForSelection()); onSelected(target) },
                 ),
         )
     }

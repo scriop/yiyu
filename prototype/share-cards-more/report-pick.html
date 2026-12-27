@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>战报手动多选交互设计</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1680px; background: #F2F4F8; color: #171A21; font-family: "PingFang SC","MiSans","Microsoft YaHei",sans-serif; padding: 34px 40px 36px; }
+  h1 { font-size: 32px; font-weight: 800; }
+  .sub { margin-top: 8px; font-size: 17px; color: #5A6372; line-height: 1.5; }
+  .row { display: flex; justify-content: space-between; gap: 28px; margin-top: 26px; align-items: flex-start; }
+  .col { width: 440px; display: flex; flex-direction: column; align-items: center; }
+  .col-wide { width: 576px; display: flex; flex-direction: column; align-items: center; }
+  .cap { width: 440px; margin-bottom: 14px; }
+  .cap-wide { width: 500px; margin-bottom: 14px; }
+  .ct { font-size: 21px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+  .num { background: #1F2530; color: #fff; border-radius: 50%; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; }
+  .cd { font-size: 15px; color: #5C6575; margin-top: 6px; line-height: 1.45; }
+
+  .phone { width: 440px; height: 950px; background: #F2F2F7; border: 7px solid #191C22; border-radius: 52px; position: relative; overflow: hidden; box-shadow: 0 14px 30px rgba(20,25,40,.10); }
+  .sbar { height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 15px; font-weight: 700; }
+  .tbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; position: relative; }
+  .tbar-t { position: absolute; left: 60px; right: 80px; text-align: center; font-size: 17px; font-weight: 600; }
+  .back { width: 44px; height: 44px; border-radius: 50%; background: #F9FAFD; border: 1px solid #C4D0E2; display: flex; align-items: center; justify-content: center; font-size: 22px; z-index: 2; }
+  .r-act { font-size: 14px; color: #C11010; font-weight: 600; padding: 10px 4px; z-index: 2; }
+
+  .top-info { margin: 4px 16px 14px; background: #FFFFFF; border: 0.5px solid #CFD8E4; border-radius: 22px; padding: 14px 16px; }
+  .ti-1 { display: flex; justify-content: space-between; align-items: center; font-size: 16px; font-weight: 700; }
+  .ti-1 span:last-child { color: #C11010; font-size: 15px; }
+  .ti-2 { margin-top: 8px; font-size: 12px; color: #616975; line-height: 1.45; }
+
+  .m-list { margin: 0 16px; background: #FFFFFF; border: 0.5px solid #CFD8E4; border-radius: 24px; overflow: hidden; }
+  .m-row { display: flex; align-items: center; padding: 11px 10px 11px 12px; position: relative; min-height: 68px; }
+  .m-row + .m-row::before { content: ""; position: absolute; left: 54px; right: 0; top: 0; height: 0.5px; background: #E8ECF1; }
+  .ck { width: 26px; height: 26px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #fff; font-weight: 700; }
+  .ck.on { background: #E81313; }
+  .ck.off { border: 1.8px solid #C4CCD8; background: transparent; }
+  .ck-wrap { width: 40px; height: 44px; display: flex; align-items: center; justify-content: center; flex: none; }
+  .lg { width: 28px; height: 28px; object-fit: contain; }
+  .m-left, .m-right { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; width: 104px; white-space: nowrap; }
+  .m-right { justify-content: flex-end; }
+  .m-mid { flex: 1; display: flex; flex-direction: column; align-items: center; }
+  .m-score { font-size: 20px; font-weight: 800; line-height: 1.15; }
+  .m-st { font-size: 11px; color: #616975; margin-top: 2px; }
+  .m-st.live { color: #C11010; font-weight: 700; }
+
+  .bottom-btn { position: absolute; left: 16px; right: 16px; bottom: 26px; height: 52px; border-radius: 99px; background: #E81313; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600; box-shadow: 0 6px 18px rgba(232,19,19,.18); }
+  .toast { position: absolute; left: 34px; right: 34px; bottom: 88px; background: rgba(30,33,40,.9); color: #fff; border-radius: 99px; padding: 10px 14px; font-size: 12px; text-align: center; }
+
+  .picker-poster-wrap { background: #ECEEF4; border-radius: 24px; padding: 18px; width: 540px; }
+  #customPoster canvas { display: block; width: 504px; height: auto; border-radius: 18px; box-shadow: 0 10px 24px rgba(20,30,50,.10); }
+
+  .rule-cards { width: 100%; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-top: 28px; }
+  .rc { background: #FFFFFF; border: 1px solid #DCE2EC; border-radius: 18px; padding: 16px 20px; font-size: 15px; line-height: 1.55; color: #333B49; }
+</style>
+</head>
+<body>
+  <h1>今日战报：支持用户「手动勾选要分享的比赛」交互设计</h1>
+  <div class="sub">可以！默认替用户勾好一部分、点一下就能出图（懒人友好）；想自定义就手动勾选/取消想要的那几场。多选列表放在独立二级页（放滚动列表的小 Action Sheet 违反 iOS HIG），底部按钮实时显示已选场数。</div>
+
+  <div class="row">
+    <!-- 屏1：默认进入 -->
+    <div class="col">
+      <div class="cap">
+        <div class="ct"><span class="num">1</span>进入选择页 · 默认预选前 8 场</div>
+        <div class="cd">懒得挑的人进来直接点底部按钮就出图；顶部有「全选 / 清空」快捷文字钮。</div>
+      </div>
+      <div class="phone">
+        <div class="sbar"><span>13:40</span><span>5G ▰</span></div>
+        <div class="tbar"><div class="back">‹</div><div class="tbar-t">选择战报比赛</div><div class="r-act">全选</div></div>
+        <div class="top-info">
+          <div class="ti-1"><span>12月27日 周日</span><span>已选 8 场</span></div>
+          <div class="ti-2">默认已勾选当前筛选列表前 8 场（最多可选 12 场）。战报按列表原顺序排列，不打乱时间先后。</div>
+        </div>
+        <div class="m-list" id="listDefault"></div>
+        <div class="bottom-btn">生成选中 8 场战报</div>
+      </div>
+    </div>
+
+    <!-- 屏2：手动勾选后 -->
+    <div class="col">
+      <div class="cap">
+        <div class="ct"><span class="num">2</span>手动取消不要的 · 只留想晒的</div>
+        <div class="cd">勾选用 26dp 圆形 Check（选中 accentFill 底白勾），点整行即可切换勾选，热区 ≥44dp。</div>
+      </div>
+      <div class="phone">
+        <div class="sbar"><span>13:41</span><span>5G ▰</span></div>
+        <div class="tbar"><div class="back">‹</div><div class="tbar-t">选择战报比赛</div><div class="r-act">全选</div></div>
+        <div class="top-info">
+          <div class="ti-1"><span>12月27日 周日</span><span>已选 3 场</span></div>
+          <div class="ti-2">上限 12 场，超限时点新场次弹轻提示「战报最多选 12 场，请先取消部分场次」。</div>
+        </div>
+        <div class="m-list" id="listCustom"></div>
+                <div class="bottom-btn">生成选中 3 场战报</div>
+      </div>
+    </div>
+
+    <!-- 右侧海报结果 -->
+    <div class="col-wide">
+      <div class="cap-wide">
+        <div class="ct"><span class="num">3</span>生成结果：高度按选中 3 场精确收缩</div>
+        <div class="cd">选了 3 场就只有 3 行；选了 10 场就有 10 行，底部品牌行始终紧贴最后一行，没有预留空白。</div>
+      </div>
+      <div class="picker-poster-wrap"><div id="customPoster"></div></div>
+      <div style="margin-top:14px;font-size:14px;color:#5A6474;text-align:center">海报标题改为「精选战报」、副标写「自选 3 场 · 12月27日 周日」，与用户手动挑选的心智一致。</div>
+    </div>
+  </div>
+
+  <div class="rule-cards">
+    <div class="rc"><b>入口放哪不挤顶栏？</b><br>比赛页右上已有「联赛数据」「球队筛选」两个圆钮不能再塞第三个。建议把「分享当日战报」放在<b>比赛页右上「球队筛选」面板</b>里的一个底部文字行（或列表运动筛选行右侧「月历入口」旁的独立小按钮，月历功能若未做就直接放这里），点进本二级选择页。</div>
+    <div class="rc"><b>候选比赛从哪来？</b><br>直接用比赛页当前选中日 + 当前运动筛选 + 当前球队筛选过滤后的 <b>allMatches 子集</b>（用户在比赛页看到哪些比赛，进来默认就是哪些候选，所见即所得）。没有候选比赛时不给入口或提示「当日暂无比赛可生成战报」。全部本地数据，零新增网络请求。</div>
+    <div class="rc"><b>选中状态与生成复用：</b>选中 matchId 集合用本地 remember 状态保存在选择页；点「生成」直接复用第一批评做的通用海报引擎与 PosterPreviewDialog 保存/分享弹层。生成的海报固定宽 1080，每行固定高 116px，总高 = 固定头尾高 + 选中行数 × 116px。</div>
+  </div>
+
+<script>
+  const matches = [
+    { l: 'assets/nba_bos.png', ln: '凯尔特人', r: 'assets/nba_nyk.png', rn: '尼克斯', score: '112:108', st: '第4节', live: true, d: true, c: true },
+    { l: 'assets/nba_lal.png', ln: '湖人', r: 'assets/nba_phi.png', rn: '76人', score: '06:00', st: '明天', live: false, d: true, c: true },
+    { l: 'assets/nba_den.png', ln: '掘金', r: 'assets/nba_min.png', rn: '森林狼', score: '09:30', st: '未开始', live: false, d: true, c: true },
+    { l: 'assets/nba_gsw.png', ln: '勇士', r: 'assets/nba_hou.png', rn: '火箭', score: '121:115', st: '完赛', live: false, d: true, c: false },
+    { l: 'assets/nba_mil.png', ln: '雄鹿', r: 'assets/nba_bos.png', rn: '凯尔特人', score: '108:104', st: '完赛', live: false, d: true, c: false },
+    { l: 'assets/epl_liv.png', ln: '利物浦', r: 'assets/epl_ars.png', rn: '阿森纳', score: '2:1', st: '完赛', live: false, d: true, c: false },
+    { l: 'assets/epl_mci.png', ln: '曼城', r: 'assets/epl_che.png', rn: '切尔西', score: '23:30', st: '未开始', live: false, d: true, c: false },
+    { l: 'assets/nba_phi.png', ln: '76人', r: 'assets/nba_mil.png', rn: '雄鹿', score: '08:00', st: '未开始', live: false, d: true, c: false }
+  ];
+  function renderList(id, key) {
+    document.getElementById(id).innerHTML = matches.map(m => `
+      <div class="m-row">
+        <div class="ck-wrap"><div class="ck ${m[key] ? 'on' : 'off'}">${m[key] ? '✓' : ''}</div></div>
+        <div class="m-left"><img class="lg" src="${m.l}">${m.ln}</div>
+        <div class="m-mid"><div class="m-score">${m.score}</div><div class="m-st ${m.live ? 'live' : ''}">${m.st}</div></div>
+        <div class="m-right">${m.rn}<img class="lg" src="${m.r}"></div>
+      </div>`).join('');
+  }
+  renderList('listDefault', 'd');
+  renderList('listCustom', 'c');
+</script>
+
+<script src="poster-common.js"></script>
+<script>
+loadAllImages(() => {
+  const picked = matches.filter(m => m.c);
+  const W = 1080, innerL = 80, innerW = 920;
+  const listH = 32 + picked.length * 116;
+  const H = 80 + 52 + 20 + 40 + 28 + listH + 36 + 76 + 28 + 36;
+  const c = newCanvas(W, H), ctx = c.getContext('2d');
+  paintBase(ctx, W, H - 36);
+  drawText(ctx, '精选战报', innerL, 106, 40, PAL.ink, 'bold', 'left');
+  drawText(ctx, '12月27日 周日', innerL + innerW, 106, 28, PAL.sub, 'normal', 'right');
+  drawText(ctx, `自选 ${picked.length} 场 · 一域赛程精选`, innerL, 172, 26, PAL.sub, 'normal', 'left');
+
+  const listY = 220;
+  rr(ctx, innerL, listY, innerW, listH, 36, PAL.inner, null);
+  const keyOf = src => ({ 'nba_lal.png':'lal','nba_phi.png':'phi','nba_bos.png':'bos','nba_nyk.png':'nyk','nba_den.png':'den','nba_min.png':'min' }[src.split('/').pop()] || 'lal');
+  ctx.fillStyle = PAL.inner; rr(ctx, innerL, listY, innerW, listH, 36, PAL.inner, null);
+  picked.forEach((m, i) => {
+    const cy = listY + 16 + i * 116 + 58;
+    if (i > 0) { ctx.fillStyle = PAL.rowLine; ctx.fillRect(innerL + 24, cy - 58, innerW - 48, 1.5); }
+    drawFitImage(ctx, IMGS[keyOf(m.l)], innerL + 28, cy - 26, 52, 52);
+    drawText(ctx, m.ln, innerL + 94, cy, 33, PAL.ink, 'bold', 'left', 215);
+    drawFitImage(ctx, IMGS[keyOf(m.r)], innerL + innerW - 28 - 52, cy - 26, 52, 52);
+    drawText(ctx, m.rn, innerL + innerW - 28 - 52 - 14, cy, 33, PAL.ink, 'bold', 'right', 215);
+    drawText(ctx, m.st, innerL + innerW / 2, cy - 28, 23, m.live ? PAL.red : PAL.sub, m.live ? 'bold' : 'normal', 'center');
+    drawText(ctx, m.score, innerL + innerW / 2, cy + 14, 40, PAL.ink, 'bold', 'center');
+  });
+  drawBrandFooter(ctx, listY + listH + 36, innerL, innerW);
+  document.getElementById('customPoster').appendChild(c);
+});
+</script>
+</body>
+</html>

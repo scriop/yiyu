@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>球员海报 v2（加入抢断盖帽失误）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1560px; background: #ECEEF4; color: #171A21; font-family: "PingFang SC","MiSans","Microsoft YaHei",sans-serif; padding: 34px 44px 40px; }
+  h1 { font-size: 34px; font-weight: 800; }
+  .sub { margin-top: 10px; font-size: 17px; color: #556070; line-height: 1.5; }
+  .row { display: flex; gap: 56px; margin-top: 28px; justify-content: center; align-items: flex-start; }
+  .col { width: 440px; display: flex; flex-direction: column; }
+  .ch { min-height: 74px; margin-bottom: 12px; }
+  .ct { font-size: 23px; font-weight: 800; }
+  .cd { font-size: 15px; color: #5A6474; margin-top: 5px; line-height: 1.45; }
+  canvas { display: block; width: 440px; height: auto; border-radius: 16px; box-shadow: 0 12px 28px rgba(20,30,50,.10); }
+  .dim { margin-top: 12px; text-align: center; font-size: 16px; font-weight: 800; color: #28303D; }
+  .dim span { font-size: 14px; color: #616975; font-weight: 500; }
+  .nb { margin-top: 12px; background: #FFFFFF; border: 1px solid #DCE2EC; border-radius: 16px; padding: 14px 18px; font-size: 14px; line-height: 1.55; color: #333B49; }
+</style>
+</head>
+<body>
+  <h1>球员类分享海报 v2：加入「抢断 + 盖帽 + 失误」（两行三列同构小卡）</h1>
+  <div class="sub">上方「得分 / 篮板 / 助攻」三大核心数字保持不变；下方数据小卡扩展为<b>第 1 行：抢断/盖帽/失误</b> + <b>第 2 行：投篮三项</b> + <b>底部一行信息</b>。字段在现有本地数据中已解析好，<b>零新增网络请求、零缓存版本升级</b>。</div>
+
+  <div class="row">
+    <div class="col">
+      <div class="ch"><div class="ct">① 球员单场高光海报 v2</div><div class="cd">已加入抢断 / 盖帽 / 失误：从 TeamBoxScore.columns + stats 按列名取（STL/BLK/TO）</div></div>
+      <div id="p1"></div>
+    </div>
+    <div class="col">
+      <div class="ch"><div class="ct">② 球员赛季名片海报 v2</div><div class="cd">已加入场均抢断 / 盖帽 / 失误：键名 avgSteals / avgBlocks / avgTurnovers</div></div>
+      <div id="p2"></div>
+    </div>
+  </div>
+
+<script src="poster-common.js"></script>
+<script>
+// Exact shared 2-row detail block geometry:
+// padTop 20 + row1 96 + gap 24 + row2 96 + bottomRowArea 50 + padBottom 20 = 306
+function drawTwoRowDetailBox(ctx, topY, row1Label1, row1Val1, row1Label2, row1Val2, row1Label3, row1Val3,
+                             row2Label1, row2Val1, row2Label2, row2Val2, row2Label3, row2Val3, bottomText) {
+  const innerL = 80, innerW = 920, H = 306;
+  rr(ctx, innerL, topY, innerW, H, 36, PAL.inner, null);
+  const cw = (innerW - 64) / 3;
+  const r1Top = topY + 20, r2Top = r1Top + 96 + 24;
+  const drawRow = (rTop, l1, v1, l2, v2, l3, v3) => {
+    [[l1, v1], [l2, v2], [l3, v3]].forEach((it, i) => {
+      const cx = innerL + 32 + cw * (i + 0.5);
+      drawText(ctx, it[0], cx, rTop + 26, 26, PAL.sub, 'normal', 'center');
+      drawText(ctx, it[1], cx, rTop + 68, 38, PAL.ink, 'bold', 'center');
+    });
+  };
+  drawRow(r1Top, row1Label1, row1Val1, row1Label2, row1Val2, row1Label3, row1Val3);
+  drawRow(r2Top, row2Label1, row2Val1, row2Label2, row2Val2, row2Label3, row2Val3);
+  const lineY = r2Top + 96 + 8;
+  ctx.fillStyle = PAL.rowLine; ctx.fillRect(innerL + 32, lineY, innerW - 64, 2);
+  drawText(ctx, bottomText, innerL + innerW / 2, lineY + 23, 26, PAL.text2, 'normal', 'center');
+  return H;
+}
+
+function calcDetailBlockHeight(hasDefRow) {
+  // def row present -> 290; hidden -> 186 (20 + 96 + 50 + 20)
+  return hasDefRow ? 306 : 186;
+}
+
+loadAllImages(() => {
+  // Single game
+  {
+    const innerL = 80, innerW = 920;
+    const dH = calcDetailBlockHeight(true);
+    const H = 80 + 52 + 40 + 200 + 40 + 216 + 32 + dH + 36 + 76 + 28 + 36;
+    const c = newCanvas(1080, H), ctx = c.getContext('2d');
+    paintBase(ctx, 1080, H - 36);
+    pillWithText(ctx, innerL, 80, 52, '单场表现', 28, PAL.pill, PAL.pillInk);
+    drawText(ctx, '12月27日 周日', innerL + innerW, 106, 28, PAL.sub, 'normal', 'right');
+    drawCircleAvatar(ctx, IMGS.lebron, innerL + 104, 272, 96);
+    drawText(ctx, '勒布朗·詹姆斯', innerL + 244, 222, 56, PAL.ink, 'bold', 'left', innerW - 260);
+    drawText(ctx, '湖人 #23 · 前锋', innerL + 244, 290, 32, PAL.text2, 'normal', 'left', innerW - 260);
+    drawText(ctx, '湖人 118 : 112 勇士 · 胜', innerL + 244, 344, 30, PAL.red, 'bold', 'left', innerW - 260);
+
+    rr(ctx, innerL, 412, innerW, 216, 36, PAL.inner, null);
+    const cw = (innerW - 64) / 3;
+    [['得分', '35', PAL.red], ['篮板', '9', PAL.ink], ['助攻', '12', PAL.ink]].forEach((it, i) => {
+      const cx = innerL + 32 + cw * (i + 0.5);
+      drawText(ctx, it[0], cx, 462, 30, PAL.text2, 'normal', 'center');
+      drawText(ctx, it[1], cx, 548, 88, it[2], 'bold', 'center');
+    });
+    drawTwoRowDetailBox(ctx, 412 + 216 + 32,
+      '抢断', '2', '盖帽', '1', '失误', '3',
+      '投篮命中', '13/22', '三分命中', '5/10', '罚球命中', '4/4',
+      '出场时间 38:00 · 正负值 +14');
+    drawBrandFooter(ctx, 412 + 216 + 32 + dH + 36, innerL, innerW);
+    document.getElementById('p1').appendChild(c);
+    document.getElementById('p1').insertAdjacentHTML('afterend', `<div class="dim">1080 × ${H} px <span>含抢断盖帽失误行</span></div>`);
+    document.getElementById('p1').insertAdjacentHTML('afterend', `<div class="nb"><b>取值方式（已核实）：</b>在 TeamBoxPlayer 所属的 TeamBoxScore 里用 columns.indexOf("STL") / "BLK" / "TO" / "MIN" / "+/-" / "FG" / "3PT" / "FT" 找下标，再取 player.stats[idx]（不存在或 "DNP" 显示 "—"）。三项防守值若全部缺失则隐藏第 1 行、卡片高度自动从 306 缩到 186，不留空行。</div>`);
+  }
+
+  // Season card
+  {
+    const innerL = 80, innerW = 920;
+    const dH = calcDetailBlockHeight(true);
+    const H = 80 + 52 + 40 + 184 + 36 + 196 + 32 + dH + 36 + 76 + 28 + 36;
+    const c = newCanvas(1080, H), ctx = c.getContext('2d');
+    paintBase(ctx, 1080, H - 36);
+    pillWithText(ctx, innerL, 80, 52, '本赛季常规赛', 28, PAL.pill, PAL.pillInk);
+    drawText(ctx, '截至 12月27日', innerL + innerW, 106, 28, PAL.sub, 'normal', 'right');
+    drawCircleAvatar(ctx, IMGS.curry, innerL + 98, 264, 88);
+    drawText(ctx, '斯蒂芬·库里', innerL + 232, 224, 56, PAL.ink, 'bold', 'left', innerW - 250);
+    drawText(ctx, '勇士 #30 · 控球后卫', innerL + 232, 296, 32, PAL.text2, 'normal', 'left', innerW - 250);
+
+    rr(ctx, innerL, 392, innerW, 196, 36, PAL.inner, null);
+    const cw = (innerW - 64) / 3;
+    [['场均得分', '30.4', PAL.red], ['场均篮板', '5.8', PAL.ink], ['场均助攻', '6.6', PAL.ink]].forEach((it, i) => {
+      const cx = innerL + 32 + cw * (i + 0.5);
+      drawText(ctx, it[0], cx, 442, 30, PAL.text2, 'normal', 'center');
+      drawText(ctx, it[1], cx, 520, 72, it[2], 'bold', 'center');
+    });
+    drawTwoRowDetailBox(ctx, 620,
+      '场均抢断', '1.3', '场均盖帽', '0.4', '场均失误', '3.2',
+      '投篮命中率', '47.6%', '三分命中率', '41.8%', '罚球命中率', '93.1%',
+      '身高 188cm · 体重 86kg · 球龄 17 年');
+    drawBrandFooter(ctx, 620 + dH + 36, innerL, innerW);
+    document.getElementById('p2').appendChild(c);
+    document.getElementById('p2').insertAdjacentHTML('afterend', `<div class="dim">1080 × ${H} px <span>与单场海报完全同构的小卡</span></div>`);
+    document.getElementById('p2').insertAdjacentHTML('afterend', `<div class="nb"><b>取值方式（已核实）：</b>赛季 AthleteSeasonStat.stats 是 Map&lt;String,String&gt;，直接读 stats["avgSteals"]、stats["avgBlocks"]、stats["avgTurnovers"]（本地 fixture 已验证 avgTurnovers 存在，空值兜底兼容 "turnovers"，再无则显示 "—"）。底部资料行里年龄/球龄没有时只拼接非空项，绝不拼出 "null"。</div>`);
+  }
+});
+</script>
+</body>
+</html>

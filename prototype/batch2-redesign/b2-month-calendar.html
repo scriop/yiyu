@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>第二批2：比赛页月历选日</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1680px; background: #F2F4F8; color: #171A21; font-family: "PingFang SC","MiSans","Microsoft YaHei",sans-serif; padding: 34px 40px 36px; }
+  h1 { font-size: 32px; font-weight: 800; }
+  .sub { margin-top: 8px; font-size: 17px; color: #5A6372; line-height: 1.5; }
+  .row { display: flex; justify-content: space-between; gap: 28px; margin-top: 26px; }
+  .col { flex: 1; display: flex; flex-direction: column; align-items: center; }
+  .cap { width: 440px; margin-bottom: 14px; }
+  .ct { font-size: 21px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+  .num { background: #1F2530; color: #fff; border-radius: 50%; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; }
+  .cd { font-size: 15px; color: #5C6575; margin-top: 6px; line-height: 1.45; }
+  .phone { width: 440px; height: 930px; background: #F2F2F7; border: 7px solid #191C22; border-radius: 52px; position: relative; overflow: hidden; box-shadow: 0 14px 30px rgba(20,25,40,.10); }
+  .sbar { height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 15px; font-weight: 700; }
+  .tbar { height: 56px; display: flex; align-items: center; padding: 0 16px; position: relative; }
+  .tbar-title { position: absolute; left: 0; right: 0; text-align: center; font-size: 24px; line-height: 30px; font-weight: 700; text-align: left; padding-left: 16px; }
+  .rbtns { margin-left: auto; display: flex; gap: 10px; position: relative; z-index: 2; }
+  .rb { width: 44px; height: 44px; border-radius: 50%; background: #F9FAFD; border: 1px solid #C4D0E2; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+
+  .track { margin: 4px 16px 0; height: 44px; border-radius: 99px; background: rgba(118,118,128,.14); border: 1px solid rgba(196,208,226,.55); padding: 3px; display: flex; align-items: center; position: relative; }
+  .dcell { flex: 1; height: 38px; border-radius: 17px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; position: relative; z-index: 1; }
+  .dcell .dw { font-size: 11px; color: #5A6069; }
+  .dcell .dn { font-size: 14px; font-weight: 600; color: #10141F; margin-top: 2px; }
+  .dcell.sel { background: #F9FAFD; border: 1px solid #D5DCE6; box-shadow: 0 1px 3px rgba(35,42,54,.1); }
+  .dcell.sel .dw, .dcell.sel .dn { color: #C11010; font-weight: 700; }
+
+  .sports { padding: 12px 16px 8px; display: flex; align-items: center; gap: 8px; position: relative; }
+  .chip { height: 34px; padding: 0 13px; border-radius: 99px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; background: rgba(255,255,255,.7); color: #10141F; border: 0.5px solid rgba(0,0,0,.06); }
+  .chip.on { background: #F9FAFD; color: #C11010; border: 1px solid #C4D0E2; box-shadow: 0 2px 4px rgba(35,42,54,.07); }
+  .cal-btn { margin-left: auto; width: 44px; height: 44px; border-radius: 50%; background: #F9FAFD; border: 1px solid #C4D0E2; display: flex; align-items: center; justify-content: center; position: relative; flex: none; }
+  .hl-ring { position: absolute; inset: -4px; border: 2.5px dashed #C11010; border-radius: 50%; }
+  .hl-tag { position: absolute; top: 52px; right: -14px; background: #C11010; color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 8px; white-space: nowrap; font-weight: 700; }
+
+  .mcards { padding: 4px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .mcard { background: #FFFFFF; border: 0.5px solid #CFD8E4; border-radius: 20px; padding: 14px 16px; }
+  .mrow { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+  .mt { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; width: 104px; }
+  .mt img { width: 28px; height: 28px; object-fit: contain; }
+  .mscore { font-size: 24px; font-weight: 800; }
+
+  .overlay { position: absolute; inset: 0; background: rgba(41,41,58,.26); display: flex; align-items: flex-end; padding: 0 12px 18px; }
+  .sheet { width: 100%; background: #FCFDFE; border: 1px solid #CFD8E4; border-radius: 34px; padding: 0 14px 16px; }
+  .grab { width: 36px; height: 5px; border-radius: 99px; background: #C7C7CC; margin: 8px auto 0; }
+  .sh-title { text-align: center; font-size: 17px; line-height: 22px; font-weight: 600; margin-top: 10px; }
+  .month-bar { display: flex; align-items: center; justify-content: space-between; margin: 12px 4px 10px; }
+  .marrow { width: 44px; height: 40px; border-radius: 20px; background: #F4F6F9; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #28303D; font-weight: 600; }
+  .mname { font-size: 17px; font-weight: 700; }
+  .dow-row, .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+  .dow-row div { height: 32px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: #616975; }
+  .dcell2 { height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; margin: 1px 2px; border-radius: 14px; }
+  .dcell2 .num2 { font-size: 16px; font-weight: 500; color: #10141F; line-height: 18px; }
+  .dcell2 .dotm { width: 4.5px; height: 4.5px; border-radius: 50%; background: #C11010; margin-top: 2px; }
+  .dcell2.muted .num2 { color: #A9B0BC; }
+  .dcell2.muted .dotm { background: #C9D0DB; }
+  .dcell2.today .num2 { color: #C11010; font-weight: 700; }
+  .dcell2.sel { background: #E81313; box-shadow: 0 2px 6px rgba(232,19,19,.22); }
+  .dcell2.sel .num2 { color: #FFFFFF; font-weight: 700; }
+  .dcell2.sel .dotm { background: #FFFFFF; }
+
+  .legend { display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 12px; color: #616975; margin-top: 10px; }
+  .backtoday { margin: 12px auto 0; height: 44px; border-radius: 99px; background: rgba(118,118,128,.12); display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; color: #10141F; }
+
+  .back-today-pill { position: relative; z-index: 1; margin-left: 4px; height: 38px; padding: 0 9px; border-radius: 14px; background: #F9FAFD; border: 1px solid #C4D0E2; display: flex; align-items: center; font-size: 11px; font-weight: 600; color: #C11010; white-space: nowrap; flex: none; }
+  .callout { margin-top: 16px; width: 440px; background: #FFFFFF; border: 1px solid #DCE2EC; border-radius: 18px; padding: 14px 18px; font-size: 14px; line-height: 1.55; color: #333B49; }
+</style>
+</head>
+<body>
+  <h1>第二档 · ② 比赛页「月历选日」设计（有球小圆点 · 点日期即跳 · 突破 ±14 天限制）</h1>
+  <div class="sub">不改动固定 7 格日期条宽度、不挤右上「联赛数据/筛选」两个圆钮——把月历入口放在列表运动筛选胶囊行最右端的空位（四个运动胶囊宽度原样保留）。底部面板带抓手、可下滑关闭。</div>
+
+  <div class="row">
+    <!-- 屏1 -->
+    <div class="col">
+      <div class="cap">
+        <div class="ct"><span class="num">1</span>月历入口放在运动筛选行最右侧</div>
+        <div class="cd">「全部 / 篮球 / 足球 / 电竞」四个胶囊位置宽度不变，右端空白正好放一个 44dp 日历圆钮。</div>
+      </div>
+      <div class="phone">
+        <div class="sbar"><span>13:25</span><span>5G ▰</span></div>
+        <div class="tbar">
+          <div class="tbar-title" style="left:16px;padding-left:0">比赛</div>
+          <div class="rbtns">
+            <div class="rb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#28303D" stroke-width="2" stroke-linecap="round"><path d="M4 20h16M7 16v-5m5 5V7m5 9V4"/></svg></div>
+            <div class="rb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#28303D" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg></div>
+          </div>
+        </div>
+        <div class="track">
+          <div class="dcell"><span class="dw">周五</span><span class="dn">25</span></div>
+          <div class="dcell"><span class="dw">周六</span><span class="dn">26</span></div>
+          <div class="dcell sel"><span class="dw">周日</span><span class="dn">27</span></div>
+          <div class="dcell"><span class="dw">周一</span><span class="dn">28</span></div>
+          <div class="dcell"><span class="dw">周二</span><span class="dn">29</span></div>
+          <div class="dcell"><span class="dw">周三</span><span class="dn">30</span></div>
+          <div class="dcell"><span class="dw">周四</span><span class="dn">31</span></div>
+        </div>
+        <div class="sports">
+          <div class="chip on">全部</div><div class="chip">篮球</div><div class="chip">足球</div><div class="chip">电竞</div>
+          <div class="cal-btn">
+            <div class="hl-ring"></div>
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#28303D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5v3M17 3.5v3M4 8.5h16M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/></svg>
+          </div>
+        </div>
+        <div class="mcards">
+          <div class="mcard">
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:#616975"><span>NBA常规赛</span><span style="color:#C11010;font-weight:600">第4节 05:12</span></div>
+            <div class="mrow"><div class="mt"><img src="assets/nba_bos.png">凯尔特人</div><div class="mscore">112:108</div><div class="mt" style="justify-content:flex-end">尼克斯<img src="assets/nba_nyk.png"></div></div>
+          </div>
+          <div class="mcard">
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:#616975"><span>NBA常规赛</span><span>明天 06:00</span></div>
+            <div class="mrow"><div class="mt"><img src="assets/nba_lal.png">湖人</div><div class="mscore">06:00</div><div class="mt" style="justify-content:flex-end">76人<img src="assets/nba_phi.png"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="callout"><b>尺寸实测空间：</b>四个运动胶囊宽约 260~270dp，可用行宽约 328dp，右端剩 50~60dp 放 44dp 圆钮绰绰有余。月历圆钮保持纯粹的日历入口，选中日期是否非今天由日期条选中格与右侧「回到今日」胶囊自然表达，不在圆钮上额外加红点。</div>
+    </div>
+
+    <!-- 屏2 -->
+    <div class="col">
+      <div class="cap">
+        <div class="ct"><span class="num">2</span>iOS 风月历底部面板（默认选中今天）</div>
+        <div class="cd">真实 2026 年 12 月日历（12月1日为周二）；小圆点代表当天本地有已加载赛程。</div>
+      </div>
+      <div class="phone">
+        <div class="sbar"><span>13:25</span><span>5G ▰</span></div>
+        <div class="tbar"><div class="tbar-title" style="left:16px;padding-left:0">比赛</div><div class="rbtns"><div class="rb">⋯</div><div class="rb">☰</div></div></div>
+        <div class="track">
+          <div class="dcell"><span class="dw">周五</span><span class="dn">25</span></div>
+          <div class="dcell"><span class="dw">周六</span><span class="dn">26</span></div>
+          <div class="dcell sel"><span class="dw">周日</span><span class="dn">27</span></div>
+          <div class="dcell"><span class="dw">周一</span><span class="dn">28</span></div>
+          <div class="dcell"><span class="dw">周二</span><span class="dn">29</span></div>
+          <div class="dcell"><span class="dw">周三</span><span class="dn">30</span></div>
+          <div class="dcell"><span class="dw">周四</span><span class="dn">31</span></div>
+        </div>
+        <div class="overlay">
+          <div class="sheet">
+            <div class="grab"></div>
+            <div class="sh-title">选择比赛日期</div>
+            <div class="month-bar"><div class="marrow">‹</div><div class="mname">2026年12月</div><div class="marrow">›</div></div>
+            <div class="dow-row"><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div><div>日</div></div>
+            <div class="cal-grid" id="cal1"></div>
+            <div class="legend"><span style="color:#C11010">●</span> 有赛程（本地已加载）<span>&nbsp;&nbsp;·&nbsp;&nbsp;红字为今天</span></div>
+            <div class="backtoday">回到今天</div>
+          </div>
+        </div>
+      </div>
+      <div class="callout"><b>点选规则：</b>点<strong>有赛程且非置灰</strong>的日期格 → 立即调用现有切日逻辑并直接关闭月历面板（一步到位，不需要再点「确定」）。点「回到今天」→ 切回今天并关面板。上下月切月箭头只改展示月份、不立即关闭面板，可跨月浏览。</div>
+    </div>
+
+    <!-- 屏3 -->
+    <div class="col">
+      <div class="cap">
+        <div class="ct"><span class="num">3</span>跳到非本周日期后的主界面联动</div>
+        <div class="cd">示例：从月历点了 12月30日（周三），日期条自动把该日滚进窗口居中并出现「回到今日」。</div>
+      </div>
+      <div class="phone">
+        <div class="sbar"><span>13:26</span><span>5G ▰</span></div>
+        <div class="tbar">
+          <div class="tbar-title" style="left:16px;padding-left:0">比赛</div>
+          <div class="rbtns"><div class="rb">▥</div><div class="rb">☰</div></div>
+        </div>
+        <div style="display:flex;align-items:center;padding-right:16px">
+          <div class="track" style="margin-left:16px;margin-right:0;flex:1">
+            <div class="dcell"><span class="dw">周日</span><span class="dn">27</span></div>
+            <div class="dcell"><span class="dw">周一</span><span class="dn">28</span></div>
+            <div class="dcell"><span class="dw">周二</span><span class="dn">29</span></div>
+            <div class="dcell sel"><span class="dw">周三</span><span class="dn">30</span></div>
+            <div class="dcell"><span class="dw">周四</span><span class="dn">31</span></div>
+            <div class="dcell"><span class="dw">周五</span><span class="dn">1</span></div>
+            <div class="dcell"><span class="dw">周六</span><span class="dn">2</span></div>
+          </div>
+          <div class="back-today-pill">回到今日</div>
+        </div>
+        <div class="sports">
+          <div class="chip on">全部</div><div class="chip">篮球</div><div class="chip">足球</div><div class="chip">电竞</div>
+          <div class="cal-btn"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#28303D" stroke-width="1.9" stroke-linecap="round"><path d="M7 3.5v3M17 3.5v3M4 8.5h16M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/></svg></div>
+        </div>
+                <div class="mcards">
+          <div class="mcard">
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:#616975"><span>NBA常规赛</span><span>未开始</span></div>
+            <div class="mrow"><div class="mt"><img src="assets/nba_lal.png">湖人</div><div class="mscore">09:00</div><div class="mt" style="justify-content:flex-end">掘金<img src="assets/nba_den.png"></div></div>
+          </div>
+          <div class="mcard">
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:#616975"><span>足球 · 英超</span><span>未开始</span></div>
+            <div class="mrow"><div class="mt" style="font-size:14px">主队A</div><div class="mscore">04:00</div><div class="mt" style="justify-content:flex-end;font-size:14px">客队B</div></div>
+          </div>
+        </div>
+        <div style="margin:10px 16px;background:#FFFFFF;border:0.5px solid #CFD8E4;border-radius:18px;padding:12px 14px;font-size:13px;line-height:1.5;color:#4D5562">
+          <b style="color:#10141F">超出已加载赛程范围的日子怎么办？</b><br>全部不可点的日期统一置灰（无圆点或淡点），并在月历底部固定一行说明：「圆点日期为本地已加载赛程范围，其它日期暂不支持直跳」——不画能点却跳过去一片空白的假日期。
+        </div>
+      </div>
+      <div class="callout"><b>跨月日期条兼容：</b>截图中 7 格跨到了下月 1、2 号，沿用现有日期条只显示日号的行为；「回到今日」胶囊完全沿用现有日期条右侧 `AnimatedVisibility` 原组件（出现后 7 格按现有公式自动收窄仍完整不裁切）；选中的 12月30日自动被窗口居中在第 4 格，跨月的 1、2 号按原组件显示日号。</div>
+    </div>
+  </div>
+
+<script>
+  // Real Dec 2026: Dec 1 = Tuesday (Mon-first offset = 1)
+  // days with loaded matches (illustrative subset): 24,25,26,27,28,29,30,31 plus 1..4 next month treated muted out of range
+  const matchDays = new Set([3,4,5,6, 10,11,12,13, 17,18,19,20, 24,25,26,27,28,29,30,31]);
+  const cells = [];
+  // prev month Nov 30 filler (offset 1 -> one filler cell)
+  cells.push({ label: 30, muted: true });
+  for (let d = 1; d <= 31; d++) cells.push({ label: d, muted: false, match: matchDays.has(d), today: d === 27, sel: d === 27 });
+  let nextD = 1;
+  while (cells.length < 42) cells.push({ label: nextD++, muted: true });
+  document.getElementById('cal1').innerHTML = cells.map(c => {
+    const cls = 'dcell2' + (c.muted ? ' muted' : '') + (c.today ? ' today' : '') + (c.sel ? ' sel' : '');
+    const dot = (!c.muted && c.match) || c.sel ? '<span class="dotm"></span>' : '';
+    return `<div class="${cls}"><span class="num2">${c.label}</span>${dot}</div>`;
+  }).join('');
+</script>
+</body>
+</html>

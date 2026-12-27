@@ -54,6 +54,19 @@ class AppRepository(
     val settingsStore = SettingsStore(appContext)
     private val diskCache = DiskCache(java.io.File(appContext.cacheDir, "hujrs_disk_cache_v2"))
     private val memoryCache = ConcurrentHashMap<String, Any>()
+    private val previewExtraMemTtl = 10 * 60_000L
+
+    private fun <T> memoryGet(key: String, ttlMs: Long): T? {
+        val entry = memoryCache[key] as? Pair<*, *> ?: return null
+        val ts = entry.first as? Long ?: return null
+        if (System.currentTimeMillis() - ts >= ttlMs) return null
+        @Suppress("UNCHECKED_CAST")
+        return entry.second as? T
+    }
+
+    private fun <T> memoryPut(key: String, value: T) {
+        memoryCache[key] = System.currentTimeMillis() to value
+    }
     private val hupuMutex = Mutex()
     private var lastHupuAt = 0L
     private val espnMutex = Mutex()
@@ -843,6 +856,20 @@ class AppRepository(
         }
     }
 
+    fun peekCachedMatchSummary(eventId: String, leaguePath: String, matchCompleted: Boolean): WinProbSummary? {
+        if (leaguePath !in ESPN_LEAGUES || !eventId.all { it.isDigit() }) return null
+        return memoryGet("summary_v8_${eventId}_${matchCompleted}", 30 * 60_000L)
+    }
+
+    fun peekCachedTeamSeasonLeaders(homeTeamId: String, awayTeamId: String): Pair<TeamSeasonLeaders, TeamSeasonLeaders>? =
+        memoryGet("team_season_leaders_pair_v1_${homeTeamId}_${awayTeamId}", previewExtraMemTtl)
+
+    fun peekCachedTeamSeasonProfiles(homeTeamId: String, awayTeamId: String): Pair<TeamSeasonProfileStats, TeamSeasonProfileStats>? =
+        memoryGet("team_season_profiles_pair_v1_${homeTeamId}_${awayTeamId}", previewExtraMemTtl)
+
+    fun peekCachedTeamLastGames(teamId: String): List<TeamRecentGame>? =
+        memoryGet("team_last5_games_mem_v1_$teamId", previewExtraMemTtl)
+
     suspend fun loadMatchSummary(
         eventId: String,
         leaguePath: String,
@@ -1132,6 +1159,8 @@ class AppRepository(
         awayTeamId: String,
         forceRefresh: Boolean = false,
     ): Pair<TeamSeasonLeaders, TeamSeasonLeaders> = withContext(Dispatchers.IO) {
+        val memKey = "team_season_leaders_pair_v1_${homeTeamId}_${awayTeamId}"
+        if (!forceRefresh) memoryGet<Pair<TeamSeasonLeaders, TeamSeasonLeaders>>(memKey, previewExtraMemTtl)?.let { return@withContext it }
         val (pools, rosters) = coroutineScope {
             val p1 = async { runCatching { loadNbaAthleteStatPool("offensive.avgPoints", 100, forceRefresh) }.getOrDefault(emptyList()) }
             val p2 = async { runCatching { loadNbaAthleteStatPool("general.avgRebounds", 100, forceRefresh) }.getOrDefault(emptyList()) }
@@ -1149,7 +1178,9 @@ class AppRepository(
         val awayJerseys = awayRoster.associate { it.athleteId to it.jersey }
         val h = EspnParser.buildTeamSeasonLeaders(homeTeamId, ptsPool, rebPool, astPool, homeJerseys)
         val a = EspnParser.buildTeamSeasonLeaders(awayTeamId, ptsPool, rebPool, astPool, awayJerseys)
-        Pair(localizeSeasonLeaders(h), localizeSeasonLeaders(a))
+        val pairResult = Pair(localizeSeasonLeaders(h), localizeSeasonLeaders(a))
+        if (!pairResult.first.isEmpty || !pairResult.second.isEmpty) memoryPut(memKey, pairResult)
+        pairResult
     }
 
     private suspend fun loadOneTeamCoreStats(teamId: String, forceRefresh: Boolean): TeamSeasonProfileStats {
@@ -1184,6 +1215,8 @@ class AppRepository(
         awayTeamId: String,
         forceRefresh: Boolean = false,
     ): Pair<TeamSeasonProfileStats, TeamSeasonProfileStats> = withContext(Dispatchers.IO) {
+        val memKey = "team_season_profiles_pair_v1_${homeTeamId}_${awayTeamId}"
+        if (!forceRefresh) memoryGet<Pair<TeamSeasonProfileStats, TeamSeasonProfileStats>>(memKey, previewExtraMemTtl)?.let { return@withContext it }
         val (p1, p2, standings) = coroutineScope {
             val d1 = async { runCatching { loadOneTeamCoreStats(homeTeamId, forceRefresh) }.getOrDefault(TeamSeasonProfileStats(homeTeamId)) }
             val d2 = async { runCatching { loadOneTeamCoreStats(awayTeamId, forceRefresh) }.getOrDefault(TeamSeasonProfileStats(awayTeamId)) }
@@ -1197,7 +1230,9 @@ class AppRepository(
                 avgPointsAgainst = row?.avgPointsAgainstText?.toDoubleOrNull(),
             )
         }
-        Pair(merge(homeTeamId, p1), merge(awayTeamId, p2))
+        val pairResult = Pair(merge(homeTeamId, p1), merge(awayTeamId, p2))
+        if (pairResult.first.hasAny || pairResult.second.hasAny) memoryPut(memKey, pairResult)
+        pairResult
     }
 
     suspend fun loadSingleTeamSeasonLeaders(
@@ -1241,9 +1276,14 @@ class AppRepository(
     ): List<TeamRecentGame> = withContext(Dispatchers.IO) {
         if (teamId.isBlank() || !teamId.all { it.isDigit() }) return@withContext emptyList()
         val key = "nba_team_full_schedule_v1_$teamId"
+        val memKey = "team_last5_games_mem_v1_$teamId"
         if (!forceRefresh) {
+            memoryGet<List<TeamRecentGame>>(memKey, previewExtraMemTtl)?.let { return@withContext it }
             diskCache.read(key, 60 * 60_000L)?.let { raw ->
-                EspnParser.parseTeamLastGames(raw, teamId, 5).takeIf { it.isNotEmpty() }?.let { return@withContext it }
+                EspnParser.parseTeamLastGames(raw, teamId, 5).takeIf { it.isNotEmpty() }?.let {
+                    memoryPut(memKey, it)
+                    return@withContext it
+                }
             }
         }
         val url = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/teams/$teamId/schedule"
@@ -1253,6 +1293,7 @@ class AppRepository(
             val games = EspnParser.parseTeamLastGames(raw, teamId, 5)
             if (games.isNotEmpty()) {
                 diskCache.write(key, raw)
+                memoryPut(memKey, games)
                 return@withContext games
             }
         }

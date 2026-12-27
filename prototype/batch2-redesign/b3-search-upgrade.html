@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>第二批3：搜索最近历史与球队球员直达</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1680px; background: #F2F4F8; color: #171A21; font-family: "PingFang SC","MiSans","Microsoft YaHei",sans-serif; padding: 34px 40px 36px; }
+  h1 { font-size: 32px; font-weight: 800; }
+  .sub { margin-top: 8px; font-size: 17px; color: #5A6372; line-height: 1.5; }
+  .row { display: flex; justify-content: space-between; gap: 28px; margin-top: 26px; }
+  .col { flex: 1; display: flex; flex-direction: column; align-items: center; }
+  .cap { width: 440px; margin-bottom: 14px; }
+  .ct { font-size: 21px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+  .num { background: #1F2530; color: #fff; border-radius: 50%; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; }
+  .cd { font-size: 15px; color: #5C6575; margin-top: 6px; line-height: 1.45; }
+  .phone { width: 440px; height: 930px; background: #F2F2F7; border: 7px solid #191C22; border-radius: 52px; position: relative; overflow: hidden; box-shadow: 0 14px 30px rgba(20,25,40,.10); }
+  .sbar { height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 15px; font-weight: 700; }
+  .search-bar { display: flex; align-items: center; gap: 10px; padding: 6px 14px 12px; }
+  .back { width: 44px; height: 44px; border-radius: 50%; background: #F9FAFD; border: 1px solid #C4D0E2; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 600; flex: none; }
+  .sbox { flex: 1; height: 44px; border-radius: 99px; background: #F9FAFD; border: 1px solid #C4D0E2; display: flex; align-items: center; padding: 0 14px; gap: 8px; box-shadow: 0 1px 3px rgba(35,42,54,.05); }
+  .stext { font-size: 17px; color: #10141F; }
+  .ph { font-size: 15px; color: #616975; }
+  .caret { width: 2px; height: 22px; background: #C11010; }
+  .sact { font-size: 15px; color: #C11010; font-weight: 500; flex: none; }
+
+  .list { padding: 2px 16px; }
+  .gh { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 8px 4px; height: 28px; }
+  .gh-t { font-size: 13px; font-weight: 600; color: #5A6069; }
+  .gh-act { font-size: 13px; color: #C11010; font-weight: 500; padding: 0 4px; }
+
+  .hist-card { background: #FFFFFF; border: 0.5px solid #CFD8E4; border-radius: 20px; padding: 12px 12px 8px; margin-bottom: 20px; }
+  .wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hchip { height: 36px; border-radius: 18px; background: #F4F6F9; display: flex; align-items: center; padding-left: 13px; padding-right: 7px; gap: 6px; font-size: 13px; color: #10141F; }
+  .hx { width: 22px; height: 22px; border-radius: 50%; background: rgba(118,118,128,.14); color: #616975; display: flex; align-items: center; justify-content: center; font-size: 14px; line-height: 1; }
+  .hot-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hchip2 { height: 34px; border-radius: 16px; background: rgba(255,255,255,.95); border: 1px solid #DDE3ED; padding: 0 13px; display: flex; align-items: center; font-size: 13px; font-weight: 500; color: #5A6069; }
+
+  .direct-card { background: #FFFFFF; border: 0.5px solid #CFD8E4; border-radius: 20px; margin-bottom: 14px; overflow: hidden; }
+  .drow { display: flex; align-items: center; padding: 12px 14px; position: relative; }
+  .drow + .drow::before { content: ""; position: absolute; left: 14px; right: 0; top: 0; height: 0.5px; background: #E8ECF1; }
+  .dlogo { width: 40px; height: 40px; object-fit: contain; flex: none; }
+  .dpava { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #F4F6F9; flex: none; }
+  .dt { font-size: 16px; font-weight: 600; color: #10141F; margin-left: 12px; }
+  .ds { font-size: 12px; color: #616975; margin-left: 12px; margin-top: 2px; }
+  .chev { color: #A9B0BC; font-size: 20px; flex: none; }
+  .tag-hl { color: #C11010; }
+
+  .players-strip { padding: 10px 14px 12px; position: relative; }
+  .ps-title { font-size: 12px; color: #616975; margin-bottom: 8px; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .ppill { height: 40px; border-radius: 20px; background: #F4F6F9; display: flex; align-items: center; padding: 0 12px 0 5px; gap: 7px; font-size: 13px; font-weight: 500; color: #10141F; }
+  .ppill img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
+
+  .feed-card { background: rgba(255,255,255,.96); border: 0.5px solid #CFD8E4; border-radius: 16px; padding: 12px; margin-bottom: 10px; display: flex; gap: 12px; }
+  .ftxt { flex: 1; min-width: 0; }
+  .ft { font-size: 15px; line-height: 21px; font-weight: 500; color: #10141F; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .fm { font-size: 12px; color: #5A6069; margin-top: 10px; display: flex; gap: 10px; }
+  .thumb { width: 100px; height: 76px; border-radius: 10px; background: linear-gradient(135deg,#E6EAF2,#D5DCE8); flex: none; display: flex; align-items: center; justify-content: center; color: #7A8495; font-size: 12px; }
+
+  .callout { margin-top: 16px; width: 440px; background: #FFFFFF; border: 1px solid #DCE2EC; border-radius: 18px; padding: 14px 18px; font-size: 14px; line-height: 1.55; color: #333B49; }
+</style>
+</head>
+<body>
+  <h1>第二档 · ③ 搜索页升级：最近搜索历史 + 球队/球员直达卡（看比赛找队找人一步到位）</h1>
+  <div class="sub">保留现有「输入即搜（380ms 防抖）+ 虎扑热门搜索词 + 帖子结果列表」不变。只补齐两块：未输入时的本机最近搜索历史、输入时顶部的球队/球员直达卡（本地表匹配，零新增网络接口）。</div>
+
+  <div class="row">
+    <!-- 屏1 -->
+    <div class="col">
+      <div class="cap">
+        <div class="ct"><span class="num">1</span>未输入态：最近搜索 + 原热门搜索</div>
+        <div class="cd">历史为空时整块不占位；支持点胶囊直接搜、点右侧小 × 删单条、点右上「清空」全清。</div>
+      </div>
+      <div class="phone">
+        <div class="sbar"><span>13:28</span><span>5G ▰</span></div>
+        <div class="search-bar">
+          <div class="back">‹</div>
+          <div class="sbox"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#616975" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="ph">搜索帖子 / 话题</span></div>
+          <div class="sact">搜索</div>
+        </div>
+        <div class="list">
+          <div class="gh"><span class="gh-t">最近搜索</span><span class="gh-act">清空</span></div>
+          <div class="hist-card">
+            <div class="wrap">
+              <div class="hchip">湖人<span class="hx">×</span></div>
+              <div class="hchip">詹姆斯<span class="hx">×</span></div>
+              <div class="hchip">勇士<span class="hx">×</span></div>
+              <div class="hchip">约基奇<span class="hx">×</span></div>
+              <div class="hchip">裁判报告<span class="hx">×</span></div>
+            </div>
+          </div>
+          <div class="gh" style="margin-top:4px"><span class="gh-t">热门搜索</span></div>
+          <div class="hot-wrap">
+            <div class="hchip2">湖人</div><div class="hchip2">NBA杯</div><div class="hchip2">凯尔特人</div><div class="hchip2">恩比德</div><div class="hchip2">库里</div><div class="hchip2">英超</div><div class="hchip2">交易流言</div>
+          </div>
+          <div style="margin-top:24px;background:#FFFFFF;border:0.5px solid #CFD8E4;border-radius:18px;padding:12px 14px;font-size:12px;line-height:1.55;color:#616975">
+            <b style="color:#10141F">隐私与本机存储：</b>历史记录只保存在本机 SettingsStore（最多 15 条），按点「搜索」或点热词/历史词真正发起搜索时才记录；输入打字过程产生的联想请求<b>不写入历史</b>，避免一长串半截词刷屏。
+          </div>
+        </div>
+      </div>
+      <div class="callout"><b>细节交互：</b>点胶囊文字区立即把词填入输入框并立即搜索（收起键盘可保留输入状态）；点右侧 `×` 只删这一条历史，输入框和当前列表不变；点「清空」不弹二次确认（可恢复重搜，符合 HIG 不为可恢复操作弹警告），直接清空并 Toast「已清空最近搜索」。</div>
+    </div>
+
+    <!-- 屏2 -->
+    <div class="col">
+      <div class="cap">
+        <div class="ct"><span class="num">2</span>搜队名「湖人」：球队直达 + 相关球员</div>
+        <div class="cd">顶部一张直达卡解决「想找球队/球员却出来一堆帖子」的痛点，下面接原有帖子结果。</div>
+      </div>
+      <div class="phone">
+        <div class="sbar"><span>13:28</span><span>5G ▰</span></div>
+        <div class="search-bar">
+          <div class="back">‹</div>
+          <div class="sbox"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#616975" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="stext">湖人</span><span class="caret"></span></div>
+          <div class="sact">搜索</div>
+        </div>
+        <div class="list">
+          <div class="gh"><span class="gh-t">球队与球员</span></div>
+          <div class="direct-card">
+            <div class="drow">
+              <img class="dlogo" src="assets/nba_lal.png">
+              <div style="flex:1;min-width:0"><div class="dt" style="margin-left:12px;margin-top:0"><span class="tag-hl">湖人</span></div><div class="ds">NBA · 洛杉矶湖人 · 球队主页</div></div>
+              <div class="chev">›</div>
+            </div>
+            <div class="players-strip">
+              <div class="ps-title">相关球员（点击进球员详情）</div>
+              <div class="pills">
+                <div class="ppill"><img src="assets/player_lebron.png">詹姆斯</div>
+                <div class="ppill"><img src="assets/player_reaves.png">里夫斯</div>
+              </div>
+            </div>
+          </div>
+          <div class="gh"><span class="gh-t">相关帖子</span></div>
+          <div class="feed-card">
+            <div class="ftxt"><div class="ft">湖人这波五连胜含金量如何？<span class="tag-hl">湖人</span>防守效率悄悄升到联盟前三</div><div class="fm"><span>回复 328</span><span>湖人专区</span></div></div>
+            <div class="thumb">封面图</div>
+          </div>
+          <div class="feed-card">
+            <div class="ftxt"><div class="ft">理性讨论，现阶段<span class="tag-hl">湖人</span>还需要补强内线吗？</div><div class="fm"><span>回复 186</span><span>NBA综合</span></div></div>
+            <div class="thumb">封面图</div>
+          </div>
+        </div>
+      </div>
+      <div class="callout"><b>匹配范围（全部本地纯 JVM 可测）：</b>球队匹配走项目现有 TeamDirectory（中文短名/全称/英文/简称，如「湖人」「Lakers」「LAL」都能命中）；球员匹配本地已缓存的球员名池（按队过滤匹配所属队或名字包含关键字，最多显示 8 个可横滑/换行）。命中词高亮用主题色 accentText。</div>
+    </div>
+
+    <!-- 屏3 -->
+    <div class="col">
+      <div class="cap">
+        <div class="ct"><span class="num">3</span>搜人名「詹姆斯」：只有球员直达</div>
+        <div class="cd">没匹配到球队时自动隐藏球队行（不留空标题），球员卡升级为独立大信息行直接进详情。</div>
+      </div>
+      <div class="phone">
+        <div class="sbar"><span>13:28</span><span>5G ▰</span></div>
+        <div class="search-bar">
+          <div class="back">‹</div>
+          <div class="sbox"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#616975" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="stext">詹姆斯</span><span class="caret"></span></div>
+          <div class="sact">搜索</div>
+        </div>
+        <div class="list">
+          <div class="gh"><span class="gh-t">相关球员</span></div>
+          <div class="direct-card">
+            <div class="drow">
+              <img class="dpava" src="assets/player_lebron.png">
+              <div style="flex:1;min-width:0"><div class="dt"><span class="tag-hl">詹姆斯</span></div><div class="ds">洛杉矶湖人 · #23 · NBA</div></div>
+              <div class="chev">›</div>
+            </div>
+          </div>
+          <div class="gh"><span class="gh-t">相关帖子</span></div>
+          <div class="feed-card">
+            <div class="ftxt"><div class="ft"><span class="tag-hl">詹姆斯</span>生涯第 23 季还能场均 25+，这身体管理太夸张了</div><div class="fm"><span>回复 512</span><span>湖人专区</span></div></div>
+            <div class="thumb">封面图</div>
+          </div>
+          <div class="feed-card">
+            <div class="ftxt"><div class="ft">聊聊<span class="tag-hl">詹姆斯</span>这赛季的关键球选择和末节体能分配</div><div class="fm"><span>回复 143</span><span>篮球话题</span></div></div>
+            <div class="thumb">封面图</div>
+          </div>
+        </div>
+      </div>
+      <div class="callout"><b>卡片形态自适应规则：</b>① 同时命中球队与球员（如搜「湖人」）→ 一张组卡内「球队行 + 相关球员胶囊行」；② 只命中球员（如搜「詹姆斯」）→ 标题直接叫「相关球员」，单条大头像行展示，无多余空壳；③ 两队/多队同名（如简称「勇士」只命中一支队，若搜「波」等多候选则最多列前 2 支球队行）。全部无匹配时整块隐藏，不挤占帖子列表。</div>
+    </div>
+  </div>
+</body>
+</html>

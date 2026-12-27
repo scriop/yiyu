@@ -1,6 +1,7 @@
 package com.yiyu.app.ui.screens
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.provider.CalendarContract
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -37,7 +38,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import com.yiyu.app.poster.MatchPosterDrawSpec
+import com.yiyu.app.poster.buildPosterInjuries
+import com.yiyu.app.poster.buildPosterLeaders
+import com.yiyu.app.poster.buildPosterSeasonMetrics
+import com.yiyu.app.poster.buildPosterProb
+import com.yiyu.app.poster.buildPosterStatRows
+import com.yiyu.app.poster.buildPlayerSingleData
+import com.yiyu.app.poster.renderPlayerSinglePoster
+import com.yiyu.app.poster.renderMatchPoster
+import com.yiyu.app.poster.shortPosterText
+import com.yiyu.app.poster.starIdsOf
 import com.yiyu.app.ui.components.MatchReminderSheetDialog
+import com.yiyu.app.ui.components.MatchShareActionSheet
+import com.yiyu.app.ui.components.PosterPreviewDialog
+import com.yiyu.app.ui.components.formatClockHm
 import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.remind.MatchReminderManager
 import com.yiyu.app.data.SettingsStore
@@ -86,6 +101,7 @@ import com.yiyu.app.data.MatchItem
 import com.yiyu.app.data.SeasonLeaderItem
 import com.yiyu.app.data.SeasonSeriesGame
 import com.yiyu.app.data.SportKind
+import com.yiyu.app.data.TeamBoxPlayer
 import com.yiyu.app.data.TeamBoxScore
 import com.yiyu.app.data.TeamInjuries
 import com.yiyu.app.data.TeamLeaders
@@ -119,7 +135,10 @@ import com.yiyu.app.ui.navigation.MatchDetailRoute
 import com.yiyu.app.ui.navigation.TeamDetailRoute
 import com.yiyu.app.ui.state.MatchDetailViewModel
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -188,6 +207,19 @@ fun MatchDetailScreen(
     val reminderStore = settingsStore ?: remember(context) { SettingsStore(context.applicationContext) }
     val reminderSettings by reminderStore.settings.collectAsStateWithLifecycle()
     var showReminderSheet by remember { mutableStateOf(false) }
+    var showShareSheet by remember { mutableStateOf(false) }
+    var showSharePreview by remember { mutableStateOf(false) }
+    var shareBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var shareLoading by remember { mutableStateOf(false) }
+    var shareError by remember { mutableStateOf(false) }
+    var shareGenTick by remember { mutableIntStateOf(0) }
+    var showPlayerPick by remember { mutableStateOf(false) }
+    var showSinglePreview by remember { mutableStateOf(false) }
+    var pickedPlayer by remember { mutableStateOf<Pair<TeamBoxScore, TeamBoxPlayer>?>(null) }
+    var pBmp by remember { mutableStateOf<Bitmap?>(null) }
+    var pLoading by remember { mutableStateOf(false) }
+    var pErr by remember { mutableStateOf(false) }
+    var pTick by remember { mutableIntStateOf(0) }
     val reminderId = remember(route) { MatchReminderManager.reminderIdOf(route) }
     LaunchedEffect(reminderId) { MatchReminderManager.dismissDisplayed(context, reminderId) }
     val isReminded = remember(reminderSettings.matchRemindersJson, reminderId) {
@@ -224,26 +256,200 @@ fun MatchDetailScreen(
         )
     }
 
+    if (showShareSheet) {
+        MatchShareActionSheet(
+            homeName = match.home.name,
+            awayName = match.away.name,
+            startTimeMs = match.startTimeMs,
+            leagueLabel = match.leagueName.ifBlank { match.leagueIntro },
+            onGenerate = {
+                shareBitmap = null
+                shareError = false
+                shareGenTick++
+                showSharePreview = true
+            },
+            onDismiss = { showShareSheet = false },
+            onPlayerPoster = {
+                val playable = summary?.playerBoxes.orEmpty().filter { b -> b.players.any { !it.didNotPlay } }
+                if (playable.isEmpty()) {
+                    LiquidToastBus.show("本场暂无球员技术统计数据")
+                } else {
+                    showPlayerPick = true
+                }
+            },
+        )
+    }
+
+    if (showPlayerPick) {
+        MatchPlayerPosterPickerDialog(
+            boxes = summary?.playerBoxes.orEmpty(),
+            onPick = { box, player ->
+                showPlayerPick = false
+                pickedPlayer = box to player
+                pBmp = null
+                pErr = false
+                pLoading = true
+                pTick++
+                showSinglePreview = true
+            },
+            onDismiss = { showPlayerPick = false },
+        )
+    }
+
+    LaunchedEffect(showSharePreview, shareGenTick) {
+        if (showSharePreview && shareBitmap == null) {
+            shareLoading = true
+            shareError = false
+            val m = match
+            val s = summary
+            val pg = pregame
+            val sProfH = vm.seasonProfilesHome
+            val sProfA = vm.seasonProfilesAway
+            try {
+                val isNotStarted = m.status == MatchStatus.NOT_STARTED
+                val isFinished = m.status == MatchStatus.FINISHED
+                val dateText = if (m.startTimeMs > 0) {
+                    SimpleDateFormat("M月d日 EEEE", Locale.CHINA).apply { timeZone = TimeZone.getTimeZone("Asia/Shanghai") }.format(Date(m.startTimeMs))
+                } else "待定日期"
+                val midTime = when {
+                    !isNotStarted -> null
+                    m.startTimeMs > 0 -> formatClockHm(m.startTimeMs).ifBlank { "待定" }
+                    else -> "待定"
+                }
+                val rawStatus = if (isNotStarted) "未开始" else if (isFinished) "完赛" else (m.liveStageText?.takeIf { it.isNotBlank() } ?: m.statusDesc.ifBlank { "直播中" })
+                val spec = MatchPosterDrawSpec(
+                    league = m.leagueName.ifBlank { m.leagueIntro }.ifBlank { "比赛" },
+                    dateText = dateText,
+                    homeName = m.home.name,
+                    awayName = m.away.name,
+                    homeRec = m.homeRecordText?.takeIf { it.isNotBlank() } ?: "主队",
+                    awayRec = m.awayRecordText?.takeIf { it.isNotBlank() } ?: "客队",
+                    homeLogoUrl = m.home.logoUrl,
+                    awayLogoUrl = m.away.logoUrl,
+                    midTime = midTime,
+                    scoreText = "${m.home.score ?: 0}:${m.away.score ?: 0}",
+                    isLive = m.status == MatchStatus.LIVE,
+                    statusText = if (isNotStarted || isFinished) rawStatus else shortPosterText(rawStatus, 14),
+                    prob = if (isNotStarted) buildPosterProb(false, true, pg, null) else null,
+                    seasonStats = if (isNotStarted) buildPosterSeasonMetrics(sProfH, sProfA) else emptyList(),
+                    injuries = if (isNotStarted) buildPosterInjuries(s?.injuries.orEmpty(), starIdsOf(s?.homeLeaders), starIdsOf(s?.awayLeaders)) else null,
+                    leaders = if (!isNotStarted) buildPosterLeaders(s?.homeLeaders, s?.awayLeaders, s?.injuries.orEmpty()) else emptyList(),
+                    stats = if (!isNotStarted) buildPosterStatRows(s?.teamStats.orEmpty()) else emptyList(),
+                )
+                val result = renderMatchPoster(context, spec, dark = colors.isDark)
+                shareBitmap = result
+                shareLoading = false
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                android.util.Log.w("PosterRender", "renderMatchPoster cancelled", ce)
+                throw ce
+            } catch (e: Exception) {
+                android.util.Log.w("PosterRender", "renderMatchPoster failed", e)
+                shareError = true
+                shareLoading = false
+            }
+        }
+    }
+
+    if (showSharePreview) {
+        PosterPreviewDialog(
+            title = "分享图片",
+            bitmap = shareBitmap,
+            loading = shareLoading,
+            error = shareError,
+            fileNameHint = "${match.home.name}_vs_${match.away.name}_${match.startTimeMs}",
+            onRetry = {
+                shareBitmap = null
+                shareGenTick++
+            },
+            onDismiss = { showSharePreview = false },
+        )
+    }
+
+    LaunchedEffect(showSinglePreview, pickedPlayer, pTick) {
+        val pair = pickedPlayer
+        if (showSinglePreview && pair != null && pBmp == null) {
+            pLoading = true
+            pErr = false
+            try {
+                val (box, pl) = pair
+                pBmp = renderPlayerSinglePoster(
+                    context,
+                    buildPlayerSingleData(
+                        box,
+                        pl,
+                        match.home.name,
+                        match.away.name,
+                        match.home.score,
+                        match.away.score,
+                        homeLogoUrl = match.home.logoUrl,
+                        awayLogoUrl = match.away.logoUrl,
+                        status = match.status,
+                        startTimeMs = match.startTimeMs,
+                        liveStageText = match.liveStageText,
+                        statusDesc = match.statusDesc,
+                    ),
+                    dark = colors.isDark,
+                )
+                pLoading = false
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                android.util.Log.w("PosterRender", "renderPlayerSinglePoster failed", e)
+                pErr = true
+                pLoading = false
+            }
+        }
+    }
+
+    if (showSinglePreview) {
+        val pl = pickedPlayer?.second
+        val plName = pl?.nameCn?.takeIf { it.isNotBlank() } ?: pl?.name ?: "球员"
+        PosterPreviewDialog(
+            title = "单场数据海报",
+            bitmap = pBmp,
+            loading = pLoading,
+            error = pErr,
+            fileNameHint = "${plName}_单场数据_${match.matchId}",
+            onRetry = {
+                pBmp = null
+                pLoading = true
+                pTick++
+            },
+            onDismiss = { showSinglePreview = false },
+        )
+    }
+
     SubPageScaffold(
         title = "${match.home.name} vs ${match.away.name}",
         onBack = onBack,
         rightAction = { bd ->
-            if (match.status == MatchStatus.NOT_STARTED) {
-                Box {
-                    TopBarIconButton(
-                        iconPath = AppIcons.Bell,
-                        contentDescription = "开赛提醒",
-                        onClick = { showReminderSheet = true },
-                        backdrop = bd,
-                    )
-                    if (isReminded) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = 5.dp, end = 5.dp)
-                                .size(6.dp)
-                                .background(colors.accent, CircleShape),
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TopBarIconButton(
+                    iconPath = AppIcons.Share,
+                    contentDescription = "分享",
+                    onClick = { showShareSheet = true },
+                    backdrop = bd,
+                )
+                if (match.status == MatchStatus.NOT_STARTED) {
+                    Box {
+                        TopBarIconButton(
+                            iconPath = AppIcons.Bell,
+                            contentDescription = "开赛提醒",
+                            onClick = { showReminderSheet = true },
+                            backdrop = bd,
                         )
+                        if (isReminded) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 5.dp, end = 5.dp)
+                                    .size(6.dp)
+                                    .background(colors.accent, CircleShape),
+                            )
+                        }
                     }
                 }
             }
@@ -365,100 +571,101 @@ fun MatchDetailScreen(
                     val showAnyInsights = showInj || showSs || showVenue || showOfficials ||
                         showSeasonLeaders || showSeasonProf || showLast5
 
-                    if (showSeasonLeaders) {
-                        item(key = "sl_insights", contentType = "sl_insights") {
-                            SeasonLeadersCompareCard(
-                                homeLeaders = seasonLeadersH,
-                                awayLeaders = seasonLeadersA,
-                                homeName = match.home.name,
-                                awayName = match.away.name,
-                                homeLogo = match.home.logoUrl,
-                                awayLogo = match.away.logoUrl,
-                                injuries = injList,
-                                onOpenPlayer = onOpenPlayer,
-                            )
-                        }
-                    }
-                    if (showSeasonProf) {
-                        item(key = "season_prof_insights", contentType = "season_prof") {
-                            val brandPair = remember(match.home.name, match.away.name, colors.isDark) {
-                                TeamBrandColors.comparisonColors(match.home.name, match.away.name, colors.isDark)
+                    if (vm.insightsReady) {
+                        if (showSeasonLeaders) {
+                            item(key = "sl_insights", contentType = "sl_insights") {
+                                SeasonLeadersCompareCard(
+                                    homeLeaders = seasonLeadersH,
+                                    awayLeaders = seasonLeadersA,
+                                    homeName = match.home.name,
+                                    awayName = match.away.name,
+                                    homeLogo = match.home.logoUrl,
+                                    awayLogo = match.away.logoUrl,
+                                    injuries = injList,
+                                    onOpenPlayer = onOpenPlayer,
+                                )
                             }
-                            SeasonTeamStatsCompareCard(
-                                homeStats = seasonProfH,
-                                awayStats = seasonProfA,
-                                homeName = match.home.name,
-                                awayName = match.away.name,
-                                homeLogo = match.home.logoUrl,
-                                awayLogo = match.away.logoUrl,
-                                motionReduced = motionReduced,
-                                homeColor = Color(brandPair.first.removePrefix("#").toLong(16) or 0xFF000000L),
-                                awayColor = Color(brandPair.second.removePrefix("#").toLong(16) or 0xFF000000L),
-                            )
                         }
-                    }
-                    if (showLast5) {
-                        item(key = "last5_insights", contentType = "last5") {
-                            LastFiveGamesCard(
-                                routeKey = route.matchId,
-                                homeGames = last5H,
-                                awayGames = last5A,
-                                homeName = match.home.name,
-                                awayName = match.away.name,
-                                homeLogo = match.home.logoUrl,
-                                awayLogo = match.away.logoUrl,
-                                onOpenFullSchedule = { side ->
-                                    val isHomeSide = side == 0
-                                    val tid = teamEspnIdOf(isHomeSide)
-                                    if (tid.isNotBlank()) {
-                                        onOpenTeamDetail(
-                                            TeamDetailRoute(
-                                                tid,
-                                                if (isHomeSide) match.home.name else match.away.name,
-                                                if (isHomeSide) match.home.logoUrl else match.away.logoUrl,
+                        if (showSeasonProf) {
+                            item(key = "season_prof_insights", contentType = "season_prof") {
+                                val brandPair = remember(match.home.name, match.away.name, colors.isDark) {
+                                    TeamBrandColors.comparisonColors(match.home.name, match.away.name, colors.isDark)
+                                }
+                                SeasonTeamStatsCompareCard(
+                                    homeStats = seasonProfH,
+                                    awayStats = seasonProfA,
+                                    homeName = match.home.name,
+                                    awayName = match.away.name,
+                                    homeLogo = match.home.logoUrl,
+                                    awayLogo = match.away.logoUrl,
+                                    motionReduced = motionReduced,
+                                    homeColor = Color(brandPair.first.removePrefix("#").toLong(16) or 0xFF000000L),
+                                    awayColor = Color(brandPair.second.removePrefix("#").toLong(16) or 0xFF000000L),
+                                )
+                            }
+                        }
+                        if (showLast5) {
+                            item(key = "last5_insights", contentType = "last5") {
+                                LastFiveGamesCard(
+                                    routeKey = route.matchId,
+                                    homeGames = last5H,
+                                    awayGames = last5A,
+                                    homeName = match.home.name,
+                                    awayName = match.away.name,
+                                    homeLogo = match.home.logoUrl,
+                                    awayLogo = match.away.logoUrl,
+                                    onOpenFullSchedule = { side ->
+                                        val isHomeSide = side == 0
+                                        val tid = teamEspnIdOf(isHomeSide)
+                                        if (tid.isNotBlank()) {
+                                            onOpenTeamDetail(
+                                                TeamDetailRoute(
+                                                    tid,
+                                                    if (isHomeSide) match.home.name else match.away.name,
+                                                    if (isHomeSide) match.home.logoUrl else match.away.logoUrl,
+                                                )
                                             )
-                                        )
-                                    }
-                                },
-                            )
+                                        }
+                                    },
+                                )
+                            }
                         }
-                    }
-                    if (showInj) {
-                        item(key = "inj_insights", contentType = "inj_insights") {
-                            InjuriesInsightCard(
-                                injuries = injList,
-                                homeName = match.home.name,
-                                awayName = match.away.name,
-                                homeLogo = match.home.logoUrl,
-                                awayLogo = match.away.logoUrl,
-                            )
+                        if (showInj) {
+                            item(key = "inj_insights", contentType = "inj_insights") {
+                                InjuriesInsightCard(
+                                    injuries = injList,
+                                    homeName = match.home.name,
+                                    awayName = match.away.name,
+                                    homeLogo = match.home.logoUrl,
+                                    awayLogo = match.away.logoUrl,
+                                )
+                            }
                         }
-                    }
-                    if (showSs) {
-                        item(key = "ss_insights", contentType = "ss_insights") {
-                            SeasonSeriesInsightCard(
-                                items = ssItems,
-                                homeTeamId = teamEspnIdOf(true),
-                                awayTeamId = teamEspnIdOf(false),
-                                homeName = match.home.name,
-                                awayName = match.away.name,
-                                homeLogo = match.home.logoUrl,
-                                awayLogo = match.away.logoUrl,
-                                matchStartMs = match.startTimeMs,
-                            )
+                        if (showSs) {
+                            item(key = "ss_insights", contentType = "ss_insights") {
+                                SeasonSeriesInsightCard(
+                                    items = ssItems,
+                                    homeTeamId = teamEspnIdOf(true),
+                                    awayTeamId = teamEspnIdOf(false),
+                                    homeName = match.home.name,
+                                    awayName = match.away.name,
+                                    homeLogo = match.home.logoUrl,
+                                    awayLogo = match.away.logoUrl,
+                                    matchStartMs = match.startTimeMs,
+                                )
+                            }
                         }
-                    }
-                    if (showVenue && venueInfo != null) {
-                        item(key = "venue_insights", contentType = "venue_insights") {
-                            VenueInsightCard(info = venueInfo, rows = venueRows)
+                        if (showVenue && venueInfo != null) {
+                            item(key = "venue_insights", contentType = "venue_insights") {
+                                VenueInsightCard(info = venueInfo, rows = venueRows)
+                            }
                         }
-                    }
-                    if (showOfficials) {
-                        item(key = "ref_insights", contentType = "ref_insights") {
-                            OfficialsInsightCard(officialsText = officialsText)
+                        if (showOfficials) {
+                            item(key = "ref_insights", contentType = "ref_insights") {
+                                OfficialsInsightCard(officialsText = officialsText)
+                            }
                         }
-                    }
-                    if (vm.previewExtraLoading && !showSeasonLeaders && !showSeasonProf && !showLast5) {
+                    } else {
                         item(key = "preview_extra_loading", contentType = "loading") {
                             Box(
                                 modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(20.dp),
@@ -471,7 +678,8 @@ fun MatchDetailScreen(
                             }
                         }
                     }
-                    if (!hasCurve && pregame == null && !vm.summaryLoading && showAnyInsights) {
+
+                    if (vm.insightsReady && !hasCurve && pregame == null && !vm.summaryLoading && showAnyInsights) {
                         item(key = "no_pregame_model_note", contentType = "note") {
                             BasicText(
                                 "暂未提供本场赛前胜率模型预测",
@@ -480,7 +688,7 @@ fun MatchDetailScreen(
                             )
                         }
                     }
-                    if (!hasCurve && !showAnyInsights && pregame == null && !vm.summaryLoading) {
+                    if (vm.insightsReady && !hasCurve && !showAnyInsights && pregame == null && !vm.summaryLoading) {
                         item(key = "score_fallback_data", contentType = "score_data") {
                             MatchScoreDataCard(match = match)
                         }
@@ -2011,46 +2219,56 @@ private fun SeasonTeamStatsCompareCard(
                     )
                 }
                 Spacer(Modifier.height(5.dp))
-                val trackColor = colors.innerFill
+                val trackColor = colors.innerFillStrong
                 val hatchColor = homeColor ?: colors.text2
                 val solidColor = awayColor ?: colors.accent
-                val isPctMetric = m.pct
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp)),
-                ) {
-                    fun drawHatchBar(startX: Float, endX: Float) {
-                        if (endX <= startX) return
-                        clipRect(startX, 0f, endX, size.height) {
+                Canvas(modifier = Modifier.fillMaxWidth().height(8.dp)) {
+                    val w = size.width
+                    val h = size.height
+                    val r = h / 2f
+                    val gapPx = 8.dp.toPx()
+                    fun roundPath(x0: Float, x1: Float): Path {
+                        return Path().apply { addRoundRect(RoundRect(x0, 0f, x1, h, CornerRadius(r, r), CornerRadius(r, r), CornerRadius(r, r), CornerRadius(r, r))) }
+                    }
+                    fun drawHatchRange(x0: Float, x1: Float) {
+                        if (x1 <= x0) return
+                        clipRect(x0, 0f, x1, h) {
                             val step = 5.dp.toPx()
-                            var x = startX - size.height
-                            while (x < endX) {
-                                drawLine(hatchColor, Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = 1.8.dp.toPx())
+                            val sw = 1.5.dp.toPx()
+                            var x = x0 - h
+                            while (x < x1 + h) {
+                                drawLine(hatchColor, Offset(x, h), Offset(x + h, 0f), strokeWidth = sw)
                                 x += step
                             }
                         }
                     }
-                    if (isPctMetric) {
-                        // 命中率：左右两个半槽轨道之间留卡底中缝，每边按自身 100% 刻度填充
-                        val pctCenterGapPx = 8.dp.toPx()
-                        val halfSlotW = ((size.width - pctCenterGapPx).coerceAtLeast(0f)) / 2f
-                        val rightSlotStart = halfSlotW + pctCenterGapPx
-                        drawRect(trackColor, topLeft = Offset.Zero, size = Size(halfSlotW, size.height))
-                        drawRect(trackColor, topLeft = Offset(rightSlotStart, 0f), size = Size(halfSlotW, size.height))
-                        val lw = halfSlotW * animL.coerceIn(0f, 1f)
-                        val rw = halfSlotW * animR.coerceIn(0f, 1f)
-                        drawRect(solidColor, topLeft = Offset(size.width - rw, 0f), size = Size(rw, size.height))
-                        drawHatchBar(0f, lw)
+                    if (m.pct) {
+                        val halfW = ((w - gapPx).coerceAtLeast(0f)) / 2f
+                        val lw = halfW * (if (motionReduced) targetL else animL).coerceIn(0f, 1f)
+                        val rw = halfW * (if (motionReduced) targetR else animR).coerceIn(0f, 1f)
+                        clipPath(roundPath(0f, halfW)) {
+                            drawRect(trackColor, topLeft = Offset.Zero, size = Size(halfW, h))
+                            drawHatchRange(0f, lw)
+                        }
+                        clipPath(roundPath(halfW + gapPx, w)) {
+                            drawRect(trackColor, topLeft = Offset(halfW + gapPx, 0f), size = Size(halfW, h))
+                            if (rw > 0f) drawRect(solidColor, topLeft = Offset(size.width - rw, 0f), size = Size(rw, h))
+                        }
                     } else {
-                        // 其它指标：按双方数值比例切分，交汇点处留卡底空白缝分隔两侧
-                        val splitGapPx = 4.dp.toPx()
-                        val splitX = (size.width * animL.coerceIn(0f, 1f)).coerceIn(0f, size.width)
-                        val leftEnd = (splitX - splitGapPx / 2f).coerceIn(0f, size.width)
-                        val rightStart = (splitX + splitGapPx / 2f).coerceIn(0f, size.width)
-                        drawRect(solidColor, topLeft = Offset(rightStart, 0f), size = Size((size.width - rightStart).coerceAtLeast(0f), size.height))
-                        drawHatchBar(0f, leftEnd)
+                        val f = (if (motionReduced) targetL else animL).coerceIn(0f, 1f)
+                        val segs = EspnMatchMapping.splitBarSegments(w, gapPx, f)
+                        val leftEnd = segs.first
+                        val rightStart = segs.second
+                        if (leftEnd > 0f) {
+                            clipPath(roundPath(0f, leftEnd)) {
+                                drawHatchRange(0f, leftEnd)
+                            }
+                        }
+                        if (rightStart < w) {
+                            clipPath(roundPath(rightStart, w)) {
+                                drawRect(solidColor, topLeft = Offset(rightStart, 0f), size = Size((w - rightStart).coerceAtLeast(0f), h))
+                            }
+                        }
                     }
                 }
             }

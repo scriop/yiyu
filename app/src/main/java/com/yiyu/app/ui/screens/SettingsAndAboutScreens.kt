@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -55,12 +56,14 @@ import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.legal.LegalCopy
 import com.yiyu.app.ui.liquidglass.AccentPresets
+import com.yiyu.app.ui.liquidglass.AppHapticLogic
 import com.yiyu.app.ui.liquidglass.GlassLookLevels
 import com.yiyu.app.ui.liquidglass.GlassSwitch
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidSlider
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.LocalContentBackdrop
+import com.yiyu.app.ui.liquidglass.LocalHapticsEnabled
 import com.yiyu.app.ui.liquidglass.glassCard
 import kotlin.math.roundToInt
 
@@ -164,6 +167,8 @@ fun AppearanceScreen(
 ) {
     val settings by settingsStore.settings.collectAsStateWithLifecycle()
     val colors = LiquidTheme.colors
+    val view = LocalView.current
+    val hapticsEnabled = LocalHapticsEnabled.current
     val isSystemDark = isSystemInDarkTheme()
     val onSystemSwitchChange: (Boolean) -> Unit = { on ->
         settingsStore.setThemeMode(if (on) "system" else if (isSystemDark) "dark" else "light")
@@ -218,7 +223,7 @@ fun AppearanceScreen(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
                                     role = Role.Switch,
-                                    onValueChange = onSystemSwitchChange,
+                                    onValueChange = { v -> if (hapticsEnabled) view.performHapticFeedback(AppHapticLogic.constantForToggle()); onSystemSwitchChange(v) },
                                 )
                                 .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -344,7 +349,7 @@ fun AppearanceScreen(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
                                     role = Role.Switch,
-                                    onValueChange = { settingsStore.setMotionReduced(it) },
+                                    onValueChange = { v -> if (hapticsEnabled) view.performHapticFeedback(AppHapticLogic.constantForToggle()); settingsStore.setMotionReduced(v) },
                                 )
                                 .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -363,9 +368,44 @@ fun AppearanceScreen(
                                 reduceMotion = settings.motionReduced,
                             )
                         }
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp)
+                                .height(0.5.dp)
+                                .background(colors.hairline),
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .toggleable(
+                                    value = settings.hapticsEnabled,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Switch,
+                                    onValueChange = { v -> if (hapticsEnabled) view.performHapticFeedback(AppHapticLogic.constantForToggle()); settingsStore.setHapticsEnabled(v) },
+                                )
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            BasicText(
+                                "轻触反馈",
+                                style = sAppearanceText(colors.text1, 17, 22),
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            GlassSwitch(
+                                checked = settings.hapticsEnabled,
+                                onCheckedChange = { settingsStore.setHapticsEnabled(it) },
+                                reduceMotion = settings.motionReduced,
+                            )
+                        }
                     }
                     Spacer(Modifier.height(2.dp))
-                    SectionFooter("通透度分为超清、清透、默认、柔润、全着色五档，档位越高越柔润；减少动态效果会关闭页面推入返回滑动与滑块过冲。")
+                    SectionFooter("通透度分为超清、清透、默认、柔润、全着色五档，档位越高越柔润；减少动态效果会关闭页面推入返回滑动与滑块过冲。轻触反馈在开关与选项切换时提供轻微震动，也可在系统设置中关闭触摸振动。")
                 }
             }
         }
@@ -419,6 +459,8 @@ fun AboutScreen(
     onOpenDataSources: () -> Unit = {},
 ) {
     val colors = LiquidTheme.colors
+    val view = LocalView.current
+    val hapticsEnabled = LocalHapticsEnabled.current
 
     SubPageScaffold(title = "关于", onBack = onBack) { pad ->
         LazyColumn(
@@ -452,7 +494,7 @@ fun AboutScreen(
                         )
                         Spacer(Modifier.height(3.dp))
                         BasicText(
-                            "ONEFIELD · 不止于比赛",
+                            "OneField · 不止于比赛",
                             style = TextStyle(color = colors.text2, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -513,7 +555,7 @@ fun AboutScreen(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
                                     role = Role.Switch,
-                                    onValueChange = { onToggleAutoCheck(it) },
+                                    onValueChange = { v -> if (hapticsEnabled) view.performHapticFeedback(AppHapticLogic.constantForToggle()); onToggleAutoCheck(v) },
                                 )
                                 .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,

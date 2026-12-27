@@ -768,9 +768,13 @@ object EspnParser {
         }
         val entry = candidates.firstOrNull { isTotalsAvgRow(it) } ?: candidates.firstOrNull()
             ?: return NbaPlayerSeasonAverages()
+        val stats = LinkedHashMap(seasonAvgMapOf(entry, names, NBA_AVG_WHITELIST))
+        val toVal = seasonAvgMapOf(entry, names, listOf("avgTurnovers")).values.firstOrNull()
+            ?: seasonAvgMapOf(entry, names, listOf("turnovers")).values.firstOrNull()
+        if (!toVal.isNullOrBlank()) stats["avgTurnovers"] = toVal
         return NbaPlayerSeasonAverages(
             seasonLabel = entry.optObj("season")?.optTextOrNull("displayName") ?: "",
-            stats = seasonAvgMapOf(entry, names, NBA_AVG_WHITELIST),
+            stats = stats,
         )
     }
 

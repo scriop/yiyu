@@ -1,5 +1,6 @@
 package com.yiyu.app.ui.screens
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -27,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -38,6 +40,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -52,11 +55,18 @@ import com.yiyu.app.data.EspnMatchMapping
 import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.data.TeamDetailLogic
 import com.yiyu.app.data.decodeRecentEntries
+import com.yiyu.app.poster.TeamSeasonPosterDrawSpec
+import com.yiyu.app.poster.buildTeamLastFiveDetail
+import com.yiyu.app.poster.buildTeamPosterLeaders
+import com.yiyu.app.poster.buildTeamRecordCapsule
+import com.yiyu.app.poster.buildTeamSeasonCells
+import com.yiyu.app.poster.renderTeamSeasonPoster
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ErrorRetryCard
 import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.components.MatchTeamBadge
+import com.yiyu.app.ui.components.PosterPreviewDialog
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.components.pressScaleFeedback
 import com.yiyu.app.ui.liquidglass.LargeSegmentedControl
@@ -114,17 +124,96 @@ fun TeamDetailScreen(
     settingsStore: SettingsStore? = null,
 ) {
     val colors = LiquidTheme.colors
+    val context = LocalContext.current
+    var showTeamSharePoster by remember { mutableStateOf(false) }
+    var shareBmp by remember { mutableStateOf<Bitmap?>(null) }
+    var shareLoading by remember { mutableStateOf(false) }
+    var shareErr by remember { mutableStateOf(false) }
+    var shareTick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(showTeamSharePoster, shareTick) {
+        if (showTeamSharePoster && shareBmp == null) {
+            shareLoading = true
+            shareErr = false
+            try {
+                val cells = buildTeamSeasonCells(vm.teamProfile)
+                val wlDetail = buildTeamLastFiveDetail(vm.schedule, vm.espnTeamId, vm.nameCn)
+                val recordText = buildTeamRecordCapsule(vm.standing)
+                val (scoreRank, paRank) = TeamDetailLogic.leaguePointRanks(vm.leagueStandings, vm.espnTeamId)
+                val seasonTag = "NBA 常规赛"
+                val spec = TeamSeasonPosterDrawSpec(
+                    teamName = vm.nameCn.ifBlank { vm.standing?.nameCn ?: "球队" },
+                    leagueTag = seasonTag,
+                    logoUrl = vm.logoUrl ?: vm.standing?.logoUrl,
+                    recordText = recordText,
+                    cells = cells,
+                    lastFive = wlDetail.map { it.result },
+                    seasonTag = seasonTag,
+                    scoreRank = scoreRank,
+                    paRank = paRank,
+                    divisionLabel = vm.divisionLabel,
+                    leaders = buildTeamPosterLeaders(vm.seasonLeaders),
+                    lastFiveDetail = wlDetail,
+                )
+                shareBmp = renderTeamSeasonPoster(context, spec, dark = colors.isDark)
+                shareLoading = false
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                android.util.Log.w("PosterRender", "renderTeamSeasonPoster failed", e)
+                shareErr = true
+                shareLoading = false
+            }
+        }
+    }
+
+    if (showTeamSharePoster) {
+        PosterPreviewDialog(
+            title = "球队赛季名片",
+            bitmap = shareBmp,
+            loading = shareLoading,
+            error = shareErr,
+            fileNameHint = "${vm.nameCn}_赛季名片",
+            onRetry = {
+                shareBmp = null
+                shareLoading = true
+                shareTick++
+            },
+            onDismiss = { showTeamSharePoster = false },
+        )
+    }
 
     SubPageScaffold(
         title = vm.nameCn.ifBlank { "球队" },
         onBack = onBack,
         rightAction = { bd ->
-            TopBarIconButton(
-                iconPath = AppIcons.Refresh,
-                contentDescription = "刷新数据",
-                onClick = { vm.refresh() },
-                backdrop = bd,
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TopBarIconButton(
+                    iconPath = AppIcons.Share,
+                    contentDescription = "分享球队名片",
+                    onClick = {
+                        if (vm.teamProfile == null && vm.standing == null) {
+                            LiquidToastBus.show("球队数据加载中，请稍后再试")
+                        } else {
+                            shareBmp = null
+                            shareErr = false
+                            shareLoading = true
+                            shareTick++
+                            showTeamSharePoster = true
+                        }
+                    },
+                    backdrop = bd,
+                )
+                TopBarIconButton(
+                    iconPath = AppIcons.Refresh,
+                    contentDescription = "刷新数据",
+                    onClick = { vm.refresh() },
+                    backdrop = bd,
+                )
+            }
         },
     ) { pad ->
         val ovListState = rememberLazyListState()

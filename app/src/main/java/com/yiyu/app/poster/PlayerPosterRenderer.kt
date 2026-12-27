@@ -1,0 +1,262 @@
+package com.yiyu.app.poster
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+
+internal suspend fun loadPlayerPosterImages(
+    context: Context,
+    urls: List<String?>,
+    reqSize: Int = 400,
+): Map<String, Bitmap> {
+    val appContext = context.applicationContext
+    val normUrls = urls.mapNotNull { normImgUrl(it) }.distinct()
+    if (normUrls.isEmpty()) return emptyMap()
+    return coroutineScope {
+        normUrls.map { u -> async { u to loadOneImage(appContext, u, reqSize) } }
+            .awaitAll()
+            .mapNotNull { (u, b) -> if (b != null) u to b else null }
+            .toMap()
+    }
+}
+
+private fun drawPlayerLeftPill(canvas: Canvas, left: Float, top: Float, height: Float, text: String, pc: PosterColors) {
+    val tp = paint(pc.PILL_INK, 28f, TF_BOLD)
+    fitSize(tp, text, 360f, 28f, 22f)
+    val pillW = tp.measureText(text) + 48f
+    drawRound(canvas, left, top, left + pillW, top + height, height / 2f, paint(pc.PILL, 10f, TF_NORMAL))
+    drawCenterY(canvas, text, left + pillW / 2f, top + height / 2f, tp, Paint.Align.CENTER)
+}
+
+private fun drawPlayerMainThree(
+    canvas: Canvas,
+    b: PosterBox,
+    labels: List<String>,
+    values: List<String>,
+    valueSize: Float,
+    valueCenterY: Float,
+    pc: PosterColors,
+) {
+    drawRound(canvas, b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), 36f, paint(pc.INNER, 10f, TF_NORMAL))
+    val cw = (b.width - 64f) / 3f
+    labels.forEachIndexed { i, label ->
+        val cx = b.left + 32f + cw * (i + 0.5f)
+        val lp = paint(pc.TEXT2, 30f, TF_NORMAL)
+        fitSize(lp, label, cw - 12f, 30f, 22f)
+        drawCenterY(canvas, label, cx, b.top + 50f, lp, Paint.Align.CENTER)
+        val vp = paint(if (i == 0) pc.RED else pc.INK, valueSize, TF_BOLD)
+        val v = values.getOrElse(i) { "—" }
+        fitSize(vp, v, cw - 16f, valueSize, 36f)
+        drawCenterY(canvas, v, cx, b.top + valueCenterY, vp, Paint.Align.CENTER)
+    }
+}
+
+private fun drawPlayerDetailTwoRows(
+    canvas: Canvas,
+    b: PosterBox,
+    hasDefRow: Boolean,
+    r1: List<Pair<String, String>>,
+    r2: List<Pair<String, String>>,
+    bottomText: String,
+    pc: PosterColors,
+) {
+    drawRound(canvas, b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), 36f, paint(pc.INNER, 10f, TF_NORMAL))
+    val cw = (b.width - 64f) / 3f
+    val r1Top = b.top + 20f
+    val firstRow = if (r1.isNotEmpty()) r1 else r2
+    val secondRow = if (r1.isNotEmpty() && hasDefRow) r2 else emptyList()
+
+    fun drawRow(rowTop: Float, items: List<Pair<String, String>>) {
+        items.take(3).forEachIndexed { i, (label, value) ->
+            val cx = b.left + 32f + cw * (i + 0.5f)
+            val lp = paint(pc.TEXT2, 26f, TF_NORMAL)
+            fitSize(lp, label, cw - 12f, 26f, 20f)
+            drawCenterY(canvas, label, cx, rowTop + 26f, lp, Paint.Align.CENTER)
+            val vp = paint(pc.INK, 36f, TF_BOLD)
+            fitSize(vp, value, cw - 16f, 36f, 22f)
+            drawCenterY(canvas, value, cx, rowTop + 68f, vp, Paint.Align.CENTER)
+        }
+    }
+
+    if (firstRow.isNotEmpty()) drawRow(r1Top, firstRow)
+    if (secondRow.isNotEmpty()) drawRow(r1Top + 96f + 24f, secondRow)
+    val lineY = (if (hasDefRow) r1Top + 96f + 24f + 96f + 8f else r1Top + 96f + 8f) - 2f
+    drawHair(canvas, b.left + 32f, b.right - 32f, lineY, pc.ROW_LINE)
+    val bp = paint(pc.TEXT2, 25f, TF_NORMAL)
+    fitSize(bp, bottomText, b.width - 64f, 25f, 20f)
+    drawCenterY(canvas, bottomText, b.left + b.width / 2f, lineY + 2f + 22f, bp, Paint.Align.CENTER)
+}
+
+suspend fun renderPlayerSinglePoster(context: Context, d: PlayerSinglePosterData, dark: Boolean = false): Bitmap = withContext(Dispatchers.IO) {
+    val pc = posterColorsFor(dark)
+    val avatars = loadPlayerPosterImages(context, listOf(d.avatarUrl), reqSize = 400)
+    val logos = loadPlayerPosterImages(context, listOf(d.homeLogoUrl, d.awayLogoUrl), reqSize = 300)
+    val brandLogo = loadPosterBrandLogo(context)
+    val detailH = computePlayerDetailBoxHeight(d.hasDefRow)
+    val stack = computePosterStack(left = 80, width = 920, startY = 388, sectionHeights = listOf(168, 216, detailH))
+    val innerL = 80f
+    val headTop = 172f
+    val bitmap = Bitmap.createBitmap(1080, stack.canvasHeight, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    drawPosterBaseCard(canvas, PosterBox(36, 36, 1008, canvas.height - 72), pc)
+
+    drawPlayerLeftPill(canvas, left = 80f, top = 80f, height = 52f, text = "单场表现", pc = pc)
+    val rightTop = paint(pc.SUB, 28f, TF_NORMAL)
+    drawCenterY(canvas, "球员数据分享", 1000f, 106f, rightTop, Paint.Align.RIGHT)
+
+    val avatarBmp = normImgUrl(d.avatarUrl)?.let { avatars[it] }
+    drawAvatarCrop(canvas, avatarBmp, cx = innerL + 88f, cy = headTop + 88f, d = 176f, fallbackName = d.name, pc = pc)
+
+    val nameP = paint(pc.INK, 52f, TF_BOLD)
+    fitSize(nameP, d.name, 680f, 52f, 30f)
+    drawCenterY(canvas, d.name, 304f, headTop + 62f, nameP, Paint.Align.LEFT)
+
+    val subP = paint(pc.TEXT2, 30f, TF_NORMAL)
+    fitSize(subP, d.subLine, 680f, 30f, 22f)
+    drawCenterY(canvas, d.subLine, 304f, headTop + 128f, subP, Paint.Align.LEFT)
+
+    val homeLogoBmp = normImgUrl(d.homeLogoUrl)?.let { logos[it] }
+    val awayLogoBmp = normImgUrl(d.awayLogoUrl)?.let { logos[it] }
+
+    val b = stack.boxes[0]
+    drawRound(canvas, b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), 36f, paint(pc.INNER, 10f, TF_NORMAL))
+
+    fun drawTeamGroup(cx: Float, name: String, logoBmp: Bitmap?, isPlayerSide: Boolean, sideLabel: String) {
+        val np = paint(pc.INK, 32f, TF_BOLD)
+        fitSize(np, name, 160f, 32f, 24f)
+        val nw = np.measureText(name)
+        val groupW = 78f + nw
+        val gx = cx - groupW / 2f
+        drawTeamLogo(canvas, logoBmp, name, cx = gx + 32f, topY = b.top + 34f, boxSize = 64f, pc = pc)
+        drawCenterY(canvas, name, gx + 78f, b.top + 66f, np, Paint.Align.LEFT)
+
+        val labelCy = b.top + 122f
+        if (isPlayerSide && d.playerResultText != null) {
+            val sideP = paint(pc.SUB, 24f, TF_NORMAL)
+            val resText = " · " + d.playerResultText
+            val resP = paint(if (d.playerResultText == "胜") pc.RED else pc.TEXT2, 24f, TF_BOLD)
+            val w1 = sideP.measureText(sideLabel)
+            val w2 = resP.measureText(resText)
+            val sx = cx - (w1 + w2) / 2f
+            drawCenterY(canvas, sideLabel, sx, labelCy, sideP, Paint.Align.LEFT)
+            drawCenterY(canvas, resText, sx + w1, labelCy, resP, Paint.Align.LEFT)
+        } else {
+            drawCenterY(canvas, sideLabel, cx, labelCy, paint(pc.SUB, 24f, TF_NORMAL), Paint.Align.CENTER)
+        }
+    }
+
+    drawTeamGroup(b.left + 182f, d.homeName, homeLogoBmp, d.playerIsHome, "主队")
+    drawTeamGroup(b.right - 182f, d.awayName, awayLogoBmp, !d.playerIsHome, "客队")
+
+    val cx = b.left + b.width / 2f
+    val scoreSize = if (d.isPre) 54f else 58f
+    val scoreP = paint(if (d.isPre) pc.SUB else pc.INK, scoreSize, TF_BOLD)
+    scoreP.fontFeatureSettings = "tnum"
+    fitSize(scoreP, d.centerText, 256f, scoreSize, 40f)
+    drawCenterY(canvas, d.centerText, cx, b.top + 62f, scoreP, Paint.Align.CENTER)
+
+    if (d.isLive) {
+        val stp = paint(pc.RED, 24f, TF_BOLD)
+        fitSize(stp, d.statusText, 200f, 24f, 20f)
+        val textW = stp.measureText(d.statusText)
+        val totalW = 14f + 10f + textW
+        val startX = cx - totalW / 2f
+        canvas.drawCircle(startX + 7f, b.top + 122f, 7f, paint(pc.RED_DOT, 10f, TF_NORMAL))
+        drawCenterY(canvas, d.statusText, startX + 24f, b.top + 122f, stp, Paint.Align.LEFT)
+    } else {
+        val stp = paint(pc.SUB, 24f, TF_NORMAL)
+        fitSize(stp, d.statusText, 240f, 24f, 20f)
+        drawCenterY(canvas, d.statusText, cx, b.top + 122f, stp, Paint.Align.CENTER)
+    }
+
+    drawPlayerMainThree(
+        canvas = canvas,
+        b = stack.boxes[1],
+        labels = listOf("得分", "篮板", "助攻"),
+        values = listOf(d.pts, d.reb, d.ast),
+        valueSize = 84f,
+        valueCenterY = 132f,
+        pc = pc,
+    )
+
+    val shootRow = listOf("投篮" to d.fg, "三分" to d.tp, "罚球" to d.ft)
+    val defRow = listOf("抢断" to d.stl, "盖帽" to d.blk, "失误" to d.tov)
+    drawPlayerDetailTwoRows(
+        canvas = canvas,
+        b = stack.boxes[2],
+        hasDefRow = d.hasDefRow,
+        r1 = if (d.hasDefRow) defRow else shootRow,
+        r2 = if (d.hasDefRow) shootRow else emptyList(),
+        bottomText = d.bottomText,
+        pc = pc,
+    )
+
+    drawPosterBrandFooter(canvas, innerLeft = 80, innerWidth = 920, footerY = stack.footerY, brandLogo = brandLogo, pc = pc)
+    bitmap
+}
+
+suspend fun renderPlayerSeasonPoster(context: Context, d: PlayerSeasonPosterData, dark: Boolean = false): Bitmap = withContext(Dispatchers.IO) {
+    val pc = posterColorsFor(dark)
+    val avatars = loadPlayerPosterImages(context, listOf(d.avatarUrl), reqSize = 400)
+    val logos = loadPlayerPosterImages(context, listOf(d.logoUrl), reqSize = 300)
+    val brandLogo = loadPosterBrandLogo(context)
+    val detailH = computePlayerDetailBoxHeight(d.hasDefRow)
+    val stack = computePosterStack(left = 80, width = 920, startY = 392, sectionHeights = listOf(196, detailH))
+    val innerL = 80f
+    val headTop = 172f
+    val bitmap = Bitmap.createBitmap(1080, stack.canvasHeight, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    drawPosterBaseCard(canvas, PosterBox(36, 36, 1008, canvas.height - 72), pc)
+
+    drawPlayerLeftPill(canvas, left = 80f, top = 80f, height = 52f, text = "场均数据", pc = pc)
+    val seasonText = d.seasonLabel.ifBlank { "赛季场均" }
+    val rightTop = paint(pc.SUB, 26f, TF_NORMAL)
+    fitSize(rightTop, seasonText, 420f, 26f, 20f)
+    drawCenterY(canvas, seasonText, 1000f, 106f, rightTop, Paint.Align.RIGHT)
+
+    val avatarBmp = normImgUrl(d.avatarUrl)?.let { avatars[it] }
+    drawAvatarCrop(canvas, avatarBmp, cx = innerL + 98f, cy = headTop + 92f, d = 176f, fallbackName = d.name, pc = pc)
+    val logoBmp = normImgUrl(d.logoUrl)?.let { logos[it] }
+    drawTeamLogo(canvas, logoBmp, d.name, cx = 944f, topY = headTop + 48f, boxSize = 88f, pc = pc)
+
+    val tx = innerL + 232f
+    val textMaxW = 564f
+    val nameP = paint(pc.INK, 54f, TF_BOLD)
+    fitSize(nameP, d.name, textMaxW, 54f, 30f)
+    drawCenterY(canvas, d.name, tx, headTop + 58f, nameP, Paint.Align.LEFT)
+
+    val subP = paint(pc.TEXT2, 30f, TF_NORMAL)
+    fitSize(subP, d.subLine, textMaxW, 30f, 22f)
+    drawCenterY(canvas, d.subLine, tx, headTop + 126f, subP, Paint.Align.LEFT)
+
+    drawPlayerMainThree(
+        canvas = canvas,
+        b = stack.boxes[0],
+        labels = listOf("场均得分", "场均篮板", "场均助攻"),
+        values = listOf(d.ppg, d.rpg, d.apg),
+        valueSize = 72f,
+        valueCenterY = 130f,
+        pc = pc,
+    )
+
+    val shootRow = listOf("投篮命中率" to d.fg, "三分命中率" to d.tp, "罚球命中率" to d.ft)
+    val defRow = listOf("场均抢断" to d.stl, "场均盖帽" to d.blk, "场均失误" to d.tov)
+    drawPlayerDetailTwoRows(
+        canvas = canvas,
+        b = stack.boxes[1],
+        hasDefRow = d.hasDefRow,
+        r1 = if (d.hasDefRow) defRow else shootRow,
+        r2 = if (d.hasDefRow) shootRow else emptyList(),
+        bottomText = d.infoLine,
+        pc = pc,
+    )
+
+    drawPosterBrandFooter(canvas, innerLeft = 80, innerWidth = 920, footerY = stack.footerY, brandLogo = brandLogo, pc = pc)
+    bitmap
+}

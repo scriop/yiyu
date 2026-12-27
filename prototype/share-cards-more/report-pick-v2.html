@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>战报多选 v2：增加联赛筛选按钮</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1760px; background: #F2F4F8; color: #171A21; font-family: "PingFang SC","MiSans","Microsoft YaHei",sans-serif; padding: 34px 40px 38px; }
+  h1 { font-size: 33px; font-weight: 800; }
+  .sub { margin-top: 8px; font-size: 17px; color: #5A6372; line-height: 1.5; }
+  .row { display: flex; justify-content: space-between; gap: 26px; margin-top: 26px; align-items: flex-start; }
+  .col { width: 440px; flex: none; display: flex; flex-direction: column; align-items: center; }
+  .col-wide { width: 500px; flex: none; display: flex; flex-direction: column; align-items: center; }
+  .cap { width: 440px; margin-bottom: 14px; min-height: 68px; }
+  .ct { font-size: 20px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+  .num { background: #1F2530; color: #fff; border-radius: 50%; width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; }
+  .cd { font-size: 14px; color: #5C6575; margin-top: 5px; line-height: 1.45; }
+
+  .phone { width: 440px; height: 960px; background: #F2F2F7; border: 7px solid #191C22; border-radius: 52px; position: relative; overflow: hidden; box-shadow: 0 14px 30px rgba(20,25,40,.10); }
+  .sbar { height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; font-size: 15px; font-weight: 700; }
+  .tbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; position: relative; }
+  .tbar-t { position: absolute; left: 60px; right: 90px; text-align: center; font-size: 17px; font-weight: 600; }
+  .back { width: 44px; height: 44px; border-radius: 50%; background: #F9FAFD; border: 1px solid #C4D0E2; display: flex; align-items: center; justify-content: center; font-size: 22px; z-index: 2; }
+  .r-act { font-size: 14px; color: #C11010; font-weight: 600; padding: 10px 2px; z-index: 2; white-space: nowrap; }
+
+  .top-info { margin: 2px 16px 12px; background: #FFFFFF; border: 0.5px solid #CFD8E4; border-radius: 20px; padding: 12px 14px; }
+  .ti-1 { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 700; }
+  .ti-1 span:last-child { color: #C11010; font-size: 14px; }
+  .ti-2 { margin-top: 6px; font-size: 12px; color: #616975; line-height: 1.4; }
+
+  /* League chips row */
+  .league-bar { display: flex; gap: 8px; align-items: center; padding: 0 16px 10px; overflow: hidden; }
+  .lg-chip { height: 34px; padding: 0 14px; border-radius: 99px; display: flex; align-items: center; font-size: 13px; font-weight: 600; white-space: nowrap; background: rgba(255,255,255,.78); border: 1px solid rgba(196,208,226,.55); color: #10141F; flex: none; }
+  .lg-chip.on { background: #F9FAFD; color: #C11010; border-color: #C4D0E2; box-shadow: 0 2px 5px rgba(35,42,54,.08); }
+
+  .list-wrap { position: relative; height: 620px; overflow: hidden; margin: 0 16px; }
+  .m-list { background: #FFFFFF; border: 0.5px solid #CFD8E4; border-radius: 24px; overflow: hidden; }
+  .m-row { display: flex; align-items: center; padding: 10px 10px 10px 10px; position: relative; height: 68px; }
+  .m-row + .m-row::before { content: ""; position: absolute; left: 52px; right: 0; top: 0; height: 0.5px; background: #E8ECF1; }
+  .ck { width: 25px; height: 25px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #fff; font-weight: 700; }
+  .ck.on { background: #E81313; }
+  .ck.off { border: 1.8px solid #C4CCD8; background: transparent; }
+  .ck-wrap { width: 40px; height: 44px; display: flex; align-items: center; justify-content: center; flex: none; }
+  .lg { width: 28px; height: 28px; object-fit: contain; flex: none; }
+  .esport-logo { width: 28px; height: 28px; border-radius: 7px; background: #232936; color: #fff; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex: none; }
+  .m-left, .m-right { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; width: 108px; white-space: nowrap; }
+  .m-right { justify-content: flex-end; }
+  .m-mid { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 62px; }
+  .m-score { font-size: 19px; font-weight: 800; line-height: 1.1; }
+  .m-st { font-size: 11px; color: #616975; margin-top: 3px; }
+  .m-st.live { color: #C11010; font-weight: 700; }
+  .fade-bottom { position: absolute; left: 0; right: 0; bottom: 0; height: 54px; background: linear-gradient(to bottom, rgba(242,242,247,0), #F2F2F7 85%); }
+
+  .bottom-btn { position: absolute; left: 16px; right: 16px; bottom: 24px; height: 52px; border-radius: 99px; background: #E81313; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600; box-shadow: 0 6px 18px rgba(232,19,19,.18); }
+
+  .picker-poster-wrap { background: #ECEEF4; border-radius: 24px; padding: 16px; width: 476px; }
+  #customPoster canvas { display: block; width: 444px; height: auto; border-radius: 16px; box-shadow: 0 8px 20px rgba(20,30,50,.10); }
+
+  .rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 26px; }
+  .rc { background: #FFFFFF; border: 1px solid #DCE2EC; border-radius: 18px; padding: 15px 18px; font-size: 14px; line-height: 1.55; color: #333B49; }
+</style>
+</head>
+<body>
+  <h1>今日战报多选 v2：新增「联赛筛选胶囊行」+ 跨联赛勾选保留</h1>
+  <div class="sub">下方故事线连贯演示：候选共 <b>12 场</b>（6 场 NBA + 4 场英超 + 2 场电竞），默认预选列表前 8 场 → 切到「电竞」胶囊补勾 2 场电竞（已选变 10 场）→ 生成跨联赛战报（自动带联赛小标签）。</div>
+
+  <div class="row">
+    <!-- 屏1 -->
+    <div class="col">
+      <div class="cap"><div class="ct"><span class="num">1</span>默认进「全部」预选前 8 场</div><div class="cd">联赛胶囊行固定在列表上方（横向可滑，不随列表滚动），只显示当日候选中实际存在的联赛</div></div>
+      <div class="phone" id="p1"></div>
+    </div>
+
+    <!-- 屏2 -->
+    <div class="col">
+      <div class="cap"><div class="ct"><span class="num">2</span>切到「电竞」补勾 2 场</div><div class="cd">「电竞」2 场原本排在第 9~10 未预选，用户全勾上：已选变 10 场，右上变「取消本页」</div></div>
+      <div class="phone" id="p2"></div>
+    </div>
+
+    <!-- 右侧海报 -->
+    <div class="col-wide">
+      <div class="cap" style="width:476px"><div class="ct"><span class="num">3</span>生成跨联赛战报（自动带联赛标签）</div><div class="cd">10 行（原 8 场 + 补选 2 场电竞），中间小字自动写成「项目 · 状态」，单联赛战报则只写状态</div></div>
+      <div class="picker-poster-wrap"><div id="customPoster"></div></div>
+    </div>
+  </div>
+
+  <div class="rules">
+    <div class="rc"><b>联赛胶囊按钮生成规则：</b>第一项固定「全部」，其余取候选比赛（已经过当前日期 + 运动筛选 + 球队筛选）里实际出现的联赛去重生成——例如候选有 NBA、英超、电竞才显示这三个胶囊，没有足球就不显示「足球」。短名清洗：去「常规赛」「联赛」后缀（NBA常规赛→NBA、英超联赛→英超），超长截 6 字，同短名归为一组筛选键。样式与比赛页运动胶囊完全一致：34dp 高、选中奶白底 accentText 字、未选玻璃白底 text1，整行包在 ≥44dp 高横滑容器里。</div>
+    <div class="rc"><b>右上「全选本页 / 取消本页」作用域：</b>只作用于当前选中的联赛胶囊显示出来的候选比赛。当前可见项全部已选时按钮文字显示「取消本页」（点击把本页项移出已选集合），否则显示「全选本页」（点击把本页项加入已选集合，总数超 12 时加到满 12 为止并 Toast「已达 12 场战报上限」）。<b>切联赛绝不清空 selectedIds</b>——用户跨联赛挑比赛的完整状态始终保留。</div>
+    <div class="rc"><b>候选列表数据来自哪：</b>候选集 = 比赛页当前选中日期下、经运动筛选与球队筛选过滤后的 allMatches 子集（若用户希望忽略球队筛选全选当天比赛，可提供一个「包含已筛掉的球队场次」开关，默认保持与比赛页一致所见即所得）。候选为 0 时不允许进入生成；选中数 X 满足 1..12 才允许点底部生成，X=0 点击 Toast「请至少选择 1 场比赛」。</div>
+  </div>
+
+<script src="poster-common.js"></script>
+<script>
+  const all = [
+    { lg: 'NBA', l: 'assets/nba_bos.png', ln: '凯尔特人', r: 'assets/nba_nyk.png', rn: '尼克斯', score: '112:108', st: '第4节', live: true, pre: true, es: false },
+    { lg: 'NBA', l: 'assets/nba_lal.png', ln: '湖人', r: 'assets/nba_phi.png', rn: '76人', score: '06:00', st: '未开始', live: false, pre: true, es: false },
+    { lg: 'NBA', l: 'assets/nba_den.png', ln: '掘金', r: 'assets/nba_min.png', rn: '森林狼', score: '09:30', st: '未开始', live: false, pre: true, es: false },
+    { lg: 'NBA', l: 'assets/nba_gsw.png', ln: '勇士', r: 'assets/nba_hou.png', rn: '火箭', score: '121:115', st: '完赛', live: false, pre: true, es: false },
+    { lg: '英超', l: 'assets/epl_liv.png', ln: '利物浦', r: 'assets/epl_ars.png', rn: '阿森纳', score: '2:1', st: '完赛', live: false, pre: true, es: false },
+    { lg: 'NBA', l: 'assets/nba_mil.png', ln: '雄鹿', r: 'assets/nba_bos.png', rn: '凯尔特人', score: '108:104', st: '完赛', live: false, pre: true, es: false },
+    { lg: '英超', l: 'assets/epl_mci.png', ln: '曼城', r: 'assets/epl_che.png', rn: '切尔西', score: '23:30', st: '未开始', live: false, pre: true, es: false },
+    { lg: 'NBA', l: 'assets/nba_phi.png', ln: '76人', r: 'assets/nba_mil.png', rn: '雄鹿', score: '08:00', st: '未开始', live: false, pre: true, es: false },
+    { lg: '电竞', l: '', ln: 'BLG', r: '', rn: 'T1', score: '2:1', st: '完赛', live: false, pre: false, es: true },
+    { lg: '电竞', l: '', ln: 'EDG', r: '', rn: 'JDG', score: '19:00', st: '未开始', live: false, pre: false, es: true },
+    { lg: '英超', l: 'assets/epl_ars.png', ln: '阿森纳', r: 'assets/epl_che.png', rn: '切尔西', score: '20:00', st: '未开始', live: false, pre: false, es: false },
+    { lg: '英超', l: 'assets/epl_mci.png', ln: '曼城', r: 'assets/epl_liv.png', rn: '利物浦', score: '22:00', st: '未开始', live: false, pre: false, es: false }
+  ];
+
+  function logoHtml(url, es, name) {
+    return es ? `<div class="esport-logo">${name.slice(0,3)}</div>` : `<img class="lg" src="${url}">`;
+  }
+
+  function buildPhone(selSet, curLeague) {
+    const vis = curLeague === '全部' ? all : all.filter(m => m.lg === curLeague);
+    const allVisSelected = vis.length > 0 && vis.every(m => selSet.has(m));
+    const leagues = ['全部', ...new Set(all.map(m => m.lg))];
+    const selectedCount = selSet.size;
+    const rLabel = allVisSelected ? '取消本页' : '全选本页';
+    return `
+      <div class="sbar"><span>13:40</span><span>5G ▰</span></div>
+      <div class="tbar"><div class="back">‹</div><div class="tbar-t">选择战报比赛</div><div class="r-act">${rLabel}</div></div>
+      <div class="top-info">
+        <div class="ti-1"><span>12月27日 周日 · 候选 ${all.length} 场</span><span>已选 ${selectedCount} 场</span></div>
+        <div class="ti-2">${curLeague === '全部' ? '默认已预选前 8 场（最多 12 场），切联赛筛选不会清空已勾选的场次。' : '当前只显示「' + curLeague + '」联赛；已选数含其它联赛已勾选的场次，跨筛选保留。'}</div>
+      </div>
+      <div class="league-bar">${leagues.map(l => `<div class="lg-chip ${l === curLeague ? 'on' : ''}">${l}</div>`).join('')}</div>
+      <div class="list-wrap">
+        <div class="m-list">${vis.map(m => `
+          <div class="m-row">
+            <div class="ck-wrap"><div class="ck ${selSet.has(m) ? 'on' : 'off'}">${selSet.has(m) ? '✓' : ''}</div></div>
+            <div class="m-left">${logoHtml(m.l, m.es, m.ln)}${m.ln}</div>
+            <div class="m-mid"><div class="m-score">${m.score}</div><div class="m-st ${m.live ? 'live' : ''}">${m.st}</div></div>
+            <div class="m-right">${m.rn}${logoHtml(m.r, m.es, m.rn)}</div>
+          </div>`).join('')}
+        </div>
+        <div class="fade-bottom"></div>
+      </div>
+      <div class="bottom-btn">生成选中 ${selectedCount} 场战报</div>`;
+  }
+
+  const preSelected = new Set(all.filter(m => m.pre)); // 8 pre-selected
+  document.getElementById('p1').innerHTML = buildPhone(preSelected, '全部');
+  const customSelected = new Set(preSelected);
+  all.filter(m => m.es).forEach(m => customSelected.add(m)); // +2 esports = 10 selected
+  document.getElementById('p2').innerHTML = buildPhone(customSelected, '电竞');
+
+  // Build poster from customSelected in original list order
+  loadAllImages(() => {
+    const picked = all.filter(m => customSelected.has(m)); // 10 matches
+    const multiLeague = new Set(picked.map(m => m.lg)).size > 1;
+    const W = 1080, innerL = 80, innerW = 920;
+    const listH = 32 + picked.length * 116;
+    const H = 80 + 52 + 20 + 40 + 28 + listH + 36 + 76 + 28 + 36;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    paintBase(ctx, W, H - 36);
+    drawText(ctx, '精选战报', innerL, 106, 40, PAL.ink, 'bold', 'left');
+    drawText(ctx, '12月27日 周日', innerL + innerW, 106, 28, PAL.sub, 'normal', 'right');
+    drawText(ctx, `自选 ${picked.length} 场 · ${multiLeague ? '跨联赛精选' : '单联赛精选'}`, innerL, 172, 26, PAL.sub, 'normal', 'left');
+
+    const listY = 220;
+    rr(ctx, innerL, listY, innerW, listH, 36, PAL.inner, null);
+    const imgOf = url => {
+      const f = url.split('/').pop();
+      const map = { 'nba_bos.png':'bos','nba_nyk.png':'nyk','nba_lal.png':'lal','nba_phi.png':'phi','nba_den.png':'den','nba_min.png':'min','nba_gsw.png':'gsw','nba_hou.png':'hou','nba_mil.png':'mil','epl_liv.png':'liv','epl_ars.png':'ars','epl_mci.png':'mci','epl_che.png':'che' };
+      return IMGS[map[f]] || null;
+    };
+    // Fallback text-badge drawer if specific logo wasn't preloaded
+    const drawLogoBox = (url, x, y, isEs, name) => {
+      if (isEs) {
+        ctx.fillStyle = '#232936'; rr(ctx, x, y, 52, 52, 14, '#232936', null);
+        drawText(ctx, name.slice(0, 3), x + 26, y + 26, 17, '#FFFFFF', 'bold', 'center');
+        return;
+      }
+      const im = imgOf(url);
+      if (im) drawFitImage(ctx, im, x, y, 52, 52);
+      else { ctx.fillStyle = '#E6EBF2'; rr(ctx, x, y, 52, 52, 26, '#E6EBF2', null); drawText(ctx, name.slice(0,1), x + 26, y + 26, 24, PAL.text2, 'bold', 'center'); }
+    };
+
+    picked.forEach((m, i) => {
+      const cy = listY + 16 + i * 116 + 58;
+      if (i > 0) { ctx.fillStyle = PAL.rowLine; ctx.fillRect(innerL + 24, cy - 58, innerW - 48, 1.5); }
+      drawLogoBox(m.l, innerL + 28, cy - 26, m.es, m.ln);
+      drawText(ctx, m.ln, innerL + 94, cy, 33, PAL.ink, 'bold', 'left', 205);
+      drawLogoBox(m.r, innerL + innerW - 28 - 52, cy - 26, m.es, m.rn);
+      drawText(ctx, m.rn, innerL + innerW - 28 - 52 - 14, cy, 33, PAL.ink, 'bold', 'right', 205);
+      const stLabel = multiLeague ? `${m.lg} · ${m.st}` : m.st;
+      drawText(ctx, stLabel, innerL + innerW / 2, cy - 28, 22, m.live ? PAL.red : PAL.sub, m.live ? 'bold' : 'normal', 'center', 220);
+      drawText(ctx, m.score, innerL + innerW / 2, cy + 14, 40, PAL.ink, 'bold', 'center');
+    });
+
+    drawBrandFooter(ctx, listY + listH + 36, innerL, innerW);
+    document.getElementById('customPoster').appendChild(c);
+    document.getElementById('customPoster').insertAdjacentHTML('afterend', `<div style="margin-top:12px;text-align:center;font-size:14px;font-weight:700;color:#28303D">实际输出 1080 × ${H} px（10 行精确高度）</div>`);
+  });
+</script>
+</body>
+</html>
