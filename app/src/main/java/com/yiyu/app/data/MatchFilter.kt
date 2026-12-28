@@ -143,6 +143,23 @@ object MatchFilterLogic {
         return out
     }
 
+    fun playByPlayQuarters(plays: List<HupuLivePlay>, liveStageText: String?, isLive: Boolean): List<Int> {
+        val quarters = sortedSetOf<Int>()
+        for (p in plays) {
+            if (p.quarter >= 1) quarters.add(p.quarter)
+        }
+        if (isLive && !liveStageText.isNullOrBlank()) {
+            val n = Regex("第(\\d{1,2})节").find(liveStageText)?.groupValues?.get(1)?.toIntOrNull()
+            if (n != null && n in 1..20) quarters.add(n)
+        }
+        return quarters.toList()
+    }
+
+    fun filterPlaysByQuarter(plays: List<HupuLivePlay>, quarter: Int?): List<HupuLivePlay> {
+        if (quarter == null) return plays
+        return plays.filter { it.quarter == quarter }
+    }
+
     fun teamFilterGroupOf(m: MatchItem): String {
         val text = "${m.leagueIntro} ${m.leagueName}"
         return when {

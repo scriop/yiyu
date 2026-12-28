@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>投篮热区增加「本赛季」· 样式稿</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #E9ECF2; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: #10141F; }
+  #board { width: 1960px; padding: 38px 44px 34px; background: #E9ECF2; }
+  .h-title { font-size: 38px; font-weight: 700; }
+  .h-sub { font-size: 21px; color: #4E5664; margin-top: 12px; }
+  .h-sub2 { font-size: 19px; color: #78808E; margin-top: 8px; }
+  .row { display: flex; gap: 40px; margin-top: 28px; justify-content: center; align-items: flex-start; }
+  .col { width: 600px; flex: none; }
+  .col-title { text-align: center; font-size: 25px; font-weight: 700; height: 34px; line-height: 34px; margin-bottom: 8px; white-space: nowrap; }
+  .col-badge { margin: 0 auto 16px; width: fit-content; padding: 5px 14px; border-radius: 17px; font-size: 15px; font-weight: 600; }
+
+  .card {
+    background: rgba(255,255,255,0.94); border: 1px solid rgba(18,28,45,0.07); border-radius: 26px;
+    box-shadow: 0 6px 20px rgba(16,24,32,0.06), inset 0 1px 0 rgba(255,255,255,0.95);
+    padding: 22px 24px; width: 600px;
+  }
+  .head-row { display: flex; align-items: center; justify-content: space-between; height: 30px; }
+  .title { font-size: 24px; font-weight: 600; }
+  .prog { font-size: 15px; color: #E03131; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .prog.grey { color: #8A919E; font-weight: 400; }
+  .cap-row { display: flex; gap: 10px; margin-top: 14px; }
+  .cap { flex: 1; height: 40px; border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 500; color: #5A6069; background: #F2F4F8; white-space: nowrap; }
+  .cap.on { background: #FAFBFE; color: #E03131; font-weight: 700; border: 1.5px solid #C4D0E2; box-shadow: 0 2px 6px rgba(16,24,32,0.07); }
+  .pchip { height: 32px; padding: 0 14px; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #5A6069; background: #F2F4F8; white-space: nowrap; flex: none; }
+  .pchip.on { background: #FAFBFE; color: #E03131; font-weight: 700; border: 1.5px solid #C4D0E2; box-shadow: 0 2px 5px rgba(16,24,32,0.06); }
+  .court-wrap { margin-top: 14px; height: 437px; border-radius: 22px; background: #F2F4F8; overflow: hidden; position: relative; }
+  .legend { display: flex; gap: 22px; align-items: center; margin-top: 14px; font-size: 16px; color: #10141F; }
+  .lg { display: flex; align-items: center; gap: 7px; }
+  .sw { width: 15px; height: 15px; border-radius: 4px; display: inline-block; }
+  .note { font-size: 14px; color: #8A919E; margin-top: 10px; line-height: 20px; }
+  .hair { height: 1px; background: rgba(20,30,50,0.08); margin: 12px 0; }
+  .sum-line { display: flex; justify-content: space-between; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .sum-l { font-weight: 700; color: #10141F; }
+  .sum-r { color: #5A6069; }
+  .cache-tip { margin-top: 12px; text-align: center; font-size: 15px; font-weight: 600; color: #1F7A45; }
+
+  .sum-row { display: flex; gap: 28px; margin-top: 30px; }
+  .sum-card { flex: 1; background: #FFFFFF; border: 1.5px solid #D6DDE8; border-radius: 20px; padding: 20px 24px; }
+  .sum-title { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+  .sum-text { font-size: 16px; color: #2C3442; line-height: 25px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="board">
+  <div class="h-title">投篮热区增加「本赛季」· 原按钮位直接替换样式稿</div>
+  <div class="h-sub">最小改动：按钮位置一个像素都不挪——只把标题行右侧原「近 5 场」那枚 <code>PdChip</code> 原地替换成<strong>「本赛季」</strong>（左侧「本赛季」、右侧「近 10 场」不变，默认选中近 10 场），下方「投篮热区 / 投篮散点」行位置与间距完全照旧。</div>
+  <div class="h-sub2">热图画布高度固定 262.dp（本图放大比例绘制，三张卡画布区高度完全一致，加载中也不跳高）；图例、底部「投篮 / 三分」汇总行与原 ShotHeatmapCard 完全一致，仅演示数据量随场次增加。</div>
+
+  <div class="row" id="cardsRow"></div>
+
+  <div class="sum-row">
+    <div class="sum-card">
+      <div class="sum-title" style="color:#E03131">① 按钮原地替换（布局零位移）</div>
+      <div class="sum-text">· 标题行保持原结构：左侧 <code>Row(weight(1f))</code> 内「投篮热图」+ 加载中紧跟 8dp 间距的 <code>加载 X/Y</code>（11sp text3，<b>保留原位置原条件</b>）；右侧原 <code>PdChip</code> 两枚（高 30dp、12sp/16sp、间距 6dp）</div>
+      <div class="sum-text">· 只改第一枚 <code>PdChip</code>：文字 <b>近 5 场 → 本赛季</b>，<code>selected = shotRange == 100</code>，<code>onClick = { shotRange = 100 }</code>；第二枚「近 10 场」（<code>shotRange == 10</code>）<b>一行不改</b></div>
+      <div class="sum-text">· 去掉卡片右上自造的「最近 10 场 / 本赛季 · N 场」额外状态字，标题下方也不再插等分胶囊行，标题行与模式行间距仍是原 10.dp</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#E03131">② 「本赛季」数据从哪来</div>
+      <div class="sum-text">· 现有 <code>d.recentGames</code> 只解析 20 场，装不下全季</div>
+      <div class="sum-text">· 新增 <code>repo.loadNbaPlayerSeasonGameLog</code> 拉同一个 <code>/gamelog</code> 接口（已实测一次返回全季常规赛分组），调现有 <code>parseNbaPlayerGameLog(raw, limit = 100)</code>——<b>自带过滤常规赛/排除季前赛、跳过未开赛 stats 空的场次、按日期倒序</b></div>
+      <div class="sum-text">· 独立磁盘缓存 key，30min TTL，不碰球员详情主缓存 codec</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#E03131">③ 加载节奏与缓存复用</div>
+      <div class="sum-text">· <code>ensureShotsLoaded</code> 场次上限由 20 放宽到 100；本赛季（档位 &gt;20）走全季列表，近 10 场（档位 ≤20）继续走 <code>d.recentGames</code></div>
+      <div class="sum-text">· 每场坐标点沿用现有 <code>loadPlayerShotPoints</code> 磁盘缓存；批次并发由 3 提到 5，内存 <code>loadedShotIds</code> 去重——已拉过的场次切档绝不重拉</div>
+      <div class="sum-text">· 切回近 10 场时 <code>shotGames</code> 变小、点 Map 不清空 → <b>秒切回显</b>；本赛季已加载部分也保留</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#E03131">④ 进度提示与边界保护</div>
+      <div class="sum-text">· 进度条件由 <code>if (shotLoading)</code> 改为 <code>if (shotLoading && shotTotalTarget > 0)</code>，避免刚切档列表未算出瞬间闪现「加载 0/0」</div>
+      <div class="sum-text">· 已加载的部分场次坐标按原画布随批次逐步绘制，用户能看着进度推进（图②），且画布恒高 262dp 不跳动</div>
+      <div class="sum-text">· 全季未开赛比赛已被解析器过滤（stats 为空跳过），不会拿空 eventId 去请求坐标</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// 生成逼真的半场热区 SVG（仿 ShotCourtCanvas 13 分区配色与百分比/命中数标注）
+function courtSvg(mult, seed) {
+  // 球场坐标映射：半场宽 50、深 41
+  const W = 552, H = 437;
+  const k = Math.min(W / 52.64, H / 42);
+  const ox = (W - 50 * k) / 2, oy = (H - 41 * k) / 2;
+  const sx = x => ox + x * k;
+  const sy = y => oy + (y + 5.5) * k;
+
+  // 13 个示意区域多边形（三分弧外区 + 中投区 + 篮下/罚球区）
+  // 颜色色阶：橙(#FF782D 高) 黄(#FFD600 中) 蓝(#46B6F5 低) 淡底
+  const zones = [
+    // Row A (y -4.5..7) 5 个互不重叠区
+    { pts: [[0,-4.5],[7,-4.5],[7,7],[0,7]], p:0.62, x:3.5, y:1.2 },
+    { pts: [[7,-4.5],[15,-4.5],[15,7],[7,7]], p:0.54, x:11, y:1.2 },
+    { pts: [[15,-4.5],[35,-4.5],[35,7],[15,7]], p:0.66, x:25, y:5.2 },
+    { pts: [[35,-4.5],[43,-4.5],[43,7],[35,7]], p:0.46, x:39, y:1.2 },
+    { pts: [[43,-4.5],[50,-4.5],[50,7],[43,7]], p:0.43, x:46.5, y:1.2 },
+    // Row B (y 7..19) 4 个互不重叠区
+    { pts: [[0,7],[12.5,7],[12.5,19],[0,19]], p:0.38, x:6.2, y:13 },
+    { pts: [[12.5,7],[25,7],[25,19],[12.5,19]], p:0.52, x:18.7, y:13 },
+    { pts: [[25,7],[37.5,7],[37.5,19],[25,19]], p:0.57, x:31.3, y:13 },
+    { pts: [[37.5,7],[50,7],[50,19],[37.5,19]], p:0.41, x:43.8, y:13 },
+    // Row C (y 19..36.5) 4 个互不重叠区
+    { pts: [[0,19],[12.5,19],[12.5,36.5],[0,36.5]], p:0.33, x:6.2, y:30.5 },
+    { pts: [[12.5,19],[25,19],[25,36.5],[12.5,36.5]], p:0.44, x:18.7, y:30.5 },
+    { pts: [[25,19],[37.5,19],[37.5,36.5],[25,36.5]], p:0.47, x:31.3, y:30.5 },
+    { pts: [[37.5,19],[50,19],[50,36.5],[37.5,36.5]], p:0.35, x:43.8, y:30.5 },
+  ];
+
+  // 根据加载比例与种子调整命中数与配色
+  let zHtml = '', tHtml = '';
+  zones.forEach((z, idx) => {
+    const nBase = [16, 15, 14, 13, 12, 12, 18, 9, 8, 14, 7, 8, 20][idx];
+    const n = Math.max(0, Math.round(nBase * mult * (0.85 + ((idx * 7 + seed) % 5) * 0.08)));
+    const p = n > 0 ? Math.min(0.82, Math.max(0.24, z.p + (((idx + seed) % 5) - 2) * 0.04)) : 0;
+    const m = Math.round(n * p);
+    const color = n === 0 ? '#EDF0F5' : p >= 0.52 ? '#FF782D' : p >= 0.40 ? '#FFD600' : '#46B6F5';
+    const ptsStr = z.pts.map(([px, py]) => sx(px).toFixed(1) + ',' + sy(py).toFixed(1)).join(' ');
+    const lx = sx(z.x), ly = sy(z.y);
+    const txtColor = n === 0 ? '#7D8796' : '#1F2530';
+    const pctTxt = n > 0 ? (p * 100).toFixed(1) + '%' : '0%';
+    zHtml += `<polygon points="${ptsStr}" fill="${color}" stroke="#FFFFFF" stroke-width="1.2" />`;
+    tHtml += `<text x="${lx}" y="${ly}" text-anchor="middle" font-size="12.5" font-weight="700" fill="${txtColor}" stroke="${color}" stroke-width="4" paint-order="stroke">${pctTxt}</text><text x="${lx}" y="${ly + 16}" text-anchor="middle" font-size="11" fill="${txtColor}" stroke="${color}" stroke-width="3.5" paint-order="stroke">${m}/${n}</text>`;
+  });
+
+  // 白色球场线覆盖
+  const lineProps = `fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"`;
+  const courtLines = `
+    <rect x="${sx(0)}" y="${sy(-4.5)}" width="${50*k}" height="${41*k}" fill="none" stroke="#FFFFFF" stroke-width="2.5"/>
+    <rect x="${sx(17)}" y="${sy(-4.5)}" width="${16*k}" height="${18.5*k}" ${lineProps}/>
+    <path d="M ${sx(21)} ${sy(14)} A ${6*k} ${6*k} 0 0 1 ${sx(29)} ${sy(14)}" ${lineProps}/>
+    <path d="M ${sx(21)} ${sy(14)} A ${6*k} ${6*k} 0 0 0 ${sx(29)} ${sy(14)}" ${lineProps} stroke-dasharray="4,3"/>
+    <path d="M ${sx(21.2)} ${sy(-1.6)} L ${sx(28.8)} ${sy(-1.6)}" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="${sx(25)}" cy="${sy(0)}" r="${0.85*k}" ${lineProps}/>
+    <path d="M ${sx(22.4)} ${sy(0)} A ${3.8*k} ${3.8*k} 0 0 1 ${sx(27.6)} ${sy(0)}" ${lineProps}/>
+    <path d="M ${sx(7)} ${sy(15)} L ${sx(7)} ${sy(-4.5)} M ${sx(43)} ${sy(15)} L ${sx(43)} ${sy(-4.5)}" ${lineProps}/>
+    <path d="M ${sx(7)} ${sy(15)} C ${sx(11)} ${sy(28)}, ${sx(39)} ${sy(28)}, ${sx(43)} ${sy(15)}" fill="none" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round"/>
+  `;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%">${zHtml}${courtLines}${tHtml}</svg>`;
+}
+
+const cards = [
+  {
+    title: '① 默认选中「近 10 场」',
+    badge: '按钮位置原样 · 仅近 5 场文案换成 本赛季', bg: '#EEF0F4', fg: '#3E4653',
+    loading: false, sel: 1,
+    mult: 0.55, seed: 2,
+    statL: '投篮 118/242 · 48.8%', statR: '三分 42/108 · 38.9%',
+    cacheTip: '<span style="color:#8A919E;font-weight:500">默认最近 10 场数据（与原逻辑完全一致）</span>',
+  },
+  {
+    title: '② 刚切「本赛季」加载中（24/56 场）',
+    badge: '进度字紧跟标题右侧（原位） · 画布恒高不跳', bg: '#FCE8E8', fg: '#E03131',
+    loading: true, sel: 0,
+    mult: 0.45, seed: 7,
+    statL: '投篮 512/1086 · 47.1%', statR: '三分 168/448 · 37.5%',
+    cacheTip: '<span style="color:#5A6069;font-weight:500">已加载的 24 场实时参与绘制 · 未加载批次随后自动补齐</span>',
+  },
+  {
+    title: '③ 「本赛季」加载完成（56 场）',
+    badge: '进度字消失 · 再切档秒回', bg: '#EAF5EE', fg: '#1F7A45',
+    loading: false, sel: 0,
+    mult: 2.35, seed: 11,
+    statL: '投篮 586/1210 · 48.4%', statR: '三分 196/512 · 38.3%',
+    cacheTip: '✓ 56 场已写入本地缓存 · 切回近 10 场或重进本赛季均秒显',
+  },
+];
+
+document.getElementById('cardsRow').innerHTML = cards.map(c => {
+  const rangeCaps = `<div style="display:flex;gap:7px;flex:none"><div class="pchip ${c.sel===0?'on':''}">本赛季</div><div class="pchip ${c.sel===1?'on':''}">近 10 场</div></div>`;
+  const modeCaps = `<div class="cap on">投篮热区</div><div class="cap">投篮散点</div>`;
+  const loadTxt = c.loading ? `<span style="font-size:14px;color:#616975;margin-left:8px;font-weight:400">加载 24/56</span>` : '';
+  return `<div class="col">
+    <div class="col-title">${c.title}</div>
+    <div class="col-badge" style="background:${c.bg};color:${c.fg}">${c.badge}</div>
+    <div class="card">
+      <div class="head-row"><div style="display:flex;align-items:center;min-width:0"><span class="title">投篮热图</span>${loadTxt}</div>${rangeCaps}</div>
+      <div class="cap-row">${modeCaps}</div>
+      <div class="court-wrap">${courtSvg(c.mult, c.seed)}</div>
+      <div class="legend">
+        <div class="lg"><span class="sw" style="background:#FF782D"></span>命中率较高</div>
+        <div class="lg"><span class="sw" style="background:#FFD600"></span>中等</div>
+        <div class="lg"><span class="sw" style="background:#46B6F5"></span>命中率较低</div>
+      </div>
+      <div class="note">上方为命中率、下方为命中数/出手数；两分按 52%/40%、三分按 36%/29% 分档，不含罚球。</div>
+      <div class="hair"></div>
+      <div class="sum-line"><span class="sum-l">${c.statL}</span><span class="sum-r">${c.statR}</span></div>
+      <div class="cache-tip">${c.cacheTip}</div>
+    </div>
+  </div>`;
+}).join('');
+
+document.title = 'READY';
+</script>
+</body>
+</html>

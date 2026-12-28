@@ -345,6 +345,8 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         vm = vm,
                                         onOpenThread = { tid -> backStack.add(ThreadRoute(tid)) },
                                         onBack = pop,
+                                        onOpenTeam = { r -> backStack.add(TeamDetailRoute(r.espnTeamId, r.nameCn, r.logoUrl)) },
+                                        onOpenPlayer = { pid -> backStack.add(PlayerDetailRoute(pid)) },
                                     )
                                 }
 

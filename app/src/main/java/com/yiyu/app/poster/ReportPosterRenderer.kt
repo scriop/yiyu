@@ -72,7 +72,9 @@ suspend fun renderReportPoster(
         val cp = paint(pc.INK, 40f, TF_BOLD)
         cp.fontFeatureSettings = "tnum"
         fitSize(cp, row.centerText, 220f, 40f, 26f)
-        drawCenterY(canvas, row.centerText, 540f, cy + 14f, cp, Paint.Align.CENTER)
+        val subCp = paint(pc.SUB, cp.textSize, TF_BOLD)
+        subCp.fontFeatureSettings = "tnum"
+        drawLoserGrayCentered(canvas, row.centerText, 540f, cy + 14f, cp, subCp, allowSplit = row.isScore)
     }
 
     drawPosterBrandFooter(canvas, 80, 920, stack.footerY, brandLogo, pc)

@@ -36,22 +36,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 import androidx.compose.ui.Alignment
@@ -364,6 +366,7 @@ fun MatchContent(
                             festivalEnabled = festivalEnabled,
                             festivalTheme = activeFestivalTheme,
                             motionReduced = motionReduced,
+                            probDone = m.matchId in ui.probDoneIds,
                         )
                     }
                 }
@@ -471,7 +474,7 @@ private fun MatchDateStrip(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         androidx.compose.foundation.layout.BoxWithConstraints(
-            modifier = Modifier.weight(1f).height(44.dp),
+            modifier = Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(22.dp)),
         ) {
             val density = LocalDensity.current
             val contentW = maxWidth - 6.dp
@@ -482,6 +485,13 @@ private fun MatchDateStrip(
             val centerGap = ((contentW - rowInnerContentW) / 2).coerceAtLeast(0.dp)
             val baseXPx = with(density) { (3.dp + centerGap).toPx() }
             val stridePx = with(density) { (chipWidth + chipSpacing).toPx() }
+            var dragPx by remember { mutableFloatStateOf(0f) }
+            val scope = rememberCoroutineScope()
+            var settleJob by remember { mutableStateOf<Job?>(null) }
+            val curWindowStart by rememberUpdatedState(windowStart)
+            val curMaxStart by rememberUpdatedState(maxStart)
+            val curStridePx by rememberUpdatedState(stridePx)
+            val curMotionReduced by rememberUpdatedState(motionReduced)
             val slotIdx = visibleDays.indexOfFirst { it.dateStr == selectedDay }
             val posAnim = remember { Animatable(slotIdx.coerceAtLeast(0).toFloat(), Float.VectorConverter) }
             LaunchedEffect(slotIdx, windowStart, motionReduced) {
@@ -501,7 +511,7 @@ private fun MatchDateStrip(
                     Modifier
                         .align(Alignment.CenterStart)
                         .offset {
-                            IntOffset((baseXPx + posAnim.value * stridePx).roundToInt(), 0)
+                            IntOffset((baseXPx + posAnim.value * stridePx).roundToInt() + dragPx.roundToInt(), 0)
                         }
                         .width(chipWidth)
                         .height(38.dp)
@@ -512,24 +522,47 @@ private fun MatchDateStrip(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(44.dp)
+                    .offset { IntOffset(dragPx.roundToInt(), 0) }
                     .padding(horizontal = 3.dp)
-                    .pointerInput(days.size, windowStart) {
-                        var dragSum = 0f
+                    .pointerInput(days.size) {
                         detectHorizontalDragGestures(
-                            onDragStart = { dragSum = 0f },
-                            onDragCancel = { dragSum = 0f },
-                            onDragEnd = {
-                                val t = thresholdPx.toPx()
-                                if (abs(dragSum) >= t) {
-                                    windowStart = MatchFilterLogic.dateWindowStartAfterSwipe(
-                                        windowStart, days.size, forward = dragSum < 0, step = 3, windowSize = visibleCount,
-                                    )
+                            onDragStart = {
+                                settleJob?.cancel()
+                                dragPx = 0f
+                            },
+                            onDragCancel = {
+                                settleJob?.cancel()
+                                settleJob = scope.launch {
+                                    animate(initialValue = dragPx, targetValue = 0f, animationSpec = tween(durationMillis = if (curMotionReduced) 0 else 160, easing = FastOutSlowInEasing)) { value, _ -> dragPx = value }
+                                    dragPx = 0f
                                 }
-                                dragSum = 0f
+                            },
+                            onDragEnd = {
+                                val shouldTurn = abs(dragPx) >= thresholdPx.toPx()
+                                val cur = curWindowStart
+                                val next = if (shouldTurn) {
+                                    MatchFilterLogic.dateWindowStartAfterSwipe(cur, days.size, forward = dragPx < 0f, step = 3, windowSize = visibleCount)
+                                } else cur
+                                if (next != cur) {
+                                    val deltaSlots = next - cur
+                                    windowStart = next
+                                    dragPx = dragPx + deltaSlots * curStridePx
+                                    settleJob = scope.launch {
+                                        animate(initialValue = dragPx, targetValue = 0f, animationSpec = tween(durationMillis = if (curMotionReduced) 0 else 220, easing = FastOutSlowInEasing)) { value, _ -> dragPx = value }
+                                        dragPx = 0f
+                                    }
+                                } else {
+                                    settleJob = scope.launch {
+                                        animate(initialValue = dragPx, targetValue = 0f, animationSpec = tween(durationMillis = if (curMotionReduced) 0 else 180, easing = FastOutSlowInEasing)) { value, _ -> dragPx = value }
+                                        dragPx = 0f
+                                    }
+                                }
                             },
                             onHorizontalDrag = { change, dragAmount ->
                                 change.consume()
-                                dragSum += dragAmount
+                                val edge = (curWindowStart <= 0 && dragPx + dragAmount > 0f) || (curWindowStart >= curMaxStart && dragPx + dragAmount < 0f)
+                                val eff = if (edge) dragAmount * 0.25f else dragAmount
+                                dragPx = (dragPx + eff).coerceIn(-curStridePx * 3f, curStridePx * 3f)
                             },
                         )
                     },
@@ -584,13 +617,11 @@ private fun MatchDateStrip(
         }
         AnimatedVisibility(
             visible = showBackToToday,
-            enter = fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
-                expandHorizontally(animationSpec = tween(260, easing = FastOutSlowInEasing), expandFrom = Alignment.End),
-            exit = fadeOut(animationSpec = tween(160, easing = LinearEasing)) +
-                shrinkHorizontally(animationSpec = tween(240, easing = FastOutSlowInEasing), shrinkTowards = Alignment.End),
+            enter = fadeIn(animationSpec = tween(180, easing = FastOutSlowInEasing)),
+            exit = fadeOut(animationSpec = tween(150, easing = LinearEasing)),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // 间距放在动画内容内部，宽度收放结束时没有 6dp 外边距硬跳
+                // 间距放在内容内部，随按钮一起淡入淡出
                 Spacer(Modifier.width(6.dp))
                 Box(
                     modifier = Modifier

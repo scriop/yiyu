@@ -158,7 +158,9 @@ suspend fun renderTeamSeasonPoster(context: Context, spec: TeamSeasonPosterDrawS
             val sp = paint(pc.INK, 26f, TF_BOLD)
             sp.fontFeatureSettings = "tnum"
             fitSize(sp, g.scoreText, cw - 12f, 26f, 20f)
-            drawCenterY(canvas, g.scoreText, cx, b.top + 130f, sp, Paint.Align.CENTER)
+            val subSp = paint(pc.SUB, sp.textSize, TF_BOLD)
+            subSp.fontFeatureSettings = "tnum"
+            drawLoserGrayCentered(canvas, g.scoreText, cx, b.top + 130f, sp, subSp)
 
             val cy = b.top + 180f
             val side = if (g.isHome) "主" else "客"

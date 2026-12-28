@@ -64,6 +64,7 @@ import com.yiyu.app.data.decodeRecentEntries
 import com.yiyu.app.data.resolveStartupPageIndex
 import com.yiyu.app.data.selectFavStripMatchesByNames
 import com.yiyu.app.ui.components.MatchTeamBadge
+import com.yiyu.app.ui.components.ColoredScoreText
 import com.yiyu.app.ui.components.liquidButtonPress
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.formatClockHm
@@ -478,11 +479,14 @@ private fun FavScheduleStrip(
                             m.home.score != null && m.away.score != null
                         val scoreOrTime = if (started) "${m.home.score}:${m.away.score}" else hm
                         Column {
-                            BasicText(
+                            ColoredScoreText(
                                 text = scoreOrTime,
-                                style = TextStyle(color = colors.text1, fontSize = 14.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                                maxLines = 1,
-                                softWrap = false,
+                                color = colors.text1,
+                                mutedColor = colors.text2,
+                                fontSize = 14.sp,
+                                lineHeight = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                enabled = started,
                             )
                             Spacer(Modifier.height(2.dp))
                             if (dayLabel.isNotBlank()) {

@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -82,6 +83,7 @@ import com.yiyu.app.poster.renderPlayerSeasonPoster
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ErrorRetryCard
+import com.yiyu.app.ui.components.ColoredScoreText
 import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.components.MatchTeamBadge
 import com.yiyu.app.ui.components.PosterPreviewDialog
@@ -330,12 +332,7 @@ fun PlayerDetailScreen(
                             showFollow = s != null,
                         )
                         vm.loading -> {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(24.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                BasicText("正在加载球员资料…", style = pStyle(colors.text2, 13, 18), maxLines = 1)
-                            }
+                            PlayerHeaderSkeletonCard()
                         }
                         else -> ErrorRetryCard(message = vm.error ?: "球员资料加载失败", onRetry = { vm.refresh() })
                     }
@@ -366,6 +363,13 @@ fun PlayerDetailScreen(
                             onOpenMatch = onOpenMatch,
                             motionReduced = motionReduced,
                         )
+                    }
+                } else if (vm.loading) {
+                    item(key = "pd_sk_avg", contentType = "averages") {
+                        SeasonAveragesSkeletonCard()
+                    }
+                    item(key = "pd_sk_shot", contentType = "shot") {
+                        ShotHeatmapSkeletonCard()
                     }
                 }
             }
@@ -691,7 +695,7 @@ private fun ShotHeatmapCard(vm: PlayerDetailViewModel, motionReduced: Boolean) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 BasicText("投篮热图", style = pStyle(colors.text1, 17, 22, FontWeight.SemiBold), maxLines = 1, softWrap = false)
-                if (vm.shotLoading) {
+                if (vm.shotLoading && vm.shotTotalTarget > 0) {
                     Spacer(Modifier.width(8.dp))
                     BasicText("加载 ${vm.shotLoadedGames}/${vm.shotTotalTarget}", style = pStyle(colors.text3, 11, 15), maxLines = 1, softWrap = false)
                 }
@@ -699,9 +703,9 @@ private fun ShotHeatmapCard(vm: PlayerDetailViewModel, motionReduced: Boolean) {
             Spacer(Modifier.width(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 PdChip(
-                    text = "近 5 场",
-                    selected = shotRange == 5,
-                    onClick = { shotRange = 5 },
+                    text = "本赛季",
+                    selected = shotRange == PlayerDetailViewModel.SEASON_SHOT_RANGE,
+                    onClick = { shotRange = PlayerDetailViewModel.SEASON_SHOT_RANGE },
                     motionReduced = motionReduced,
                     visualHeight = 30.dp,
                     fontSizeSp = 12,
@@ -750,7 +754,7 @@ private fun ShotHeatmapCard(vm: PlayerDetailViewModel, motionReduced: Boolean) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 160.dp)
+                    .height(262.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(colors.innerFill)
                     .padding(24.dp),
@@ -1343,12 +1347,16 @@ private fun RecentGamesCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    BasicText(
-                        if (g.ownScore != null && g.oppScore != null) "${g.ownScore}:${g.oppScore}" else "—",
+                    ColoredScoreText(
+                        text = if (g.ownScore != null && g.oppScore != null) "${g.ownScore}:${g.oppScore}" else "—",
+                        color = colors.text1,
+                        mutedColor = colors.text2,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.Medium,
                         modifier = Modifier.width(56.dp),
-                        style = pStyle(colors.text1, 13, 18, FontWeight.Medium, TextAlign.Center, tnum = true),
-                        maxLines = 1,
-                        softWrap = false,
+                        textAlign = TextAlign.Center,
+                        enabled = g.ownScore != null && g.oppScore != null,
                     )
                     Box(modifier = Modifier.width(30.dp), contentAlignment = Alignment.Center) {
                         if (g.resultTag == "胜" || g.resultTag == "负") {
@@ -1378,6 +1386,265 @@ private fun RecentGamesCard(
                     Box(Modifier.fillMaxWidth().padding(start = 44.dp).height(0.5.dp).background(colors.hairline))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PdSkBar(widthDp: Dp, heightDp: Dp, modifier: Modifier = Modifier) {
+    val colors = LiquidTheme.colors
+    Box(
+        modifier
+            .width(widthDp)
+            .height(heightDp)
+            .clip(RoundedCornerShape(percent = 50))
+            .background(colors.text3.copy(alpha = 0.12f)),
+    )
+}
+
+@Composable
+private fun PdMetricSlot(widthDp: Dp, barHeightDp: Dp, style: TextStyle, align: Alignment = Alignment.Center, metricText: String = "国") {
+    val colors = LiquidTheme.colors
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = align) {
+        BasicText(
+            text = metricText,
+            style = style.copy(color = Color.Transparent),
+            modifier = Modifier.clearAndSetSemantics {},
+            maxLines = 1,
+            softWrap = false,
+        )
+        Box(
+            Modifier
+                .width(widthDp)
+                .height(barHeightDp)
+                .clip(RoundedCornerShape(percent = 50))
+                .background(colors.text3.copy(alpha = 0.12f)),
+        )
+    }
+}
+
+@Composable
+private fun PlayerHeaderSkeletonCard() {
+    val colors = LiquidTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassCard(26.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .padding(16.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(72.dp).clip(RoundedCornerShape(18.dp)).background(colors.text3.copy(alpha = 0.12f)))
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                PdMetricSlot(116.dp, 20.dp, pStyle(colors.text1, 22, 28, FontWeight.Bold), Alignment.CenterStart)
+                Spacer(Modifier.height(2.dp))
+                PdMetricSlot(88.dp, 12.dp, pStyle(colors.text2, 13, 18), Alignment.CenterStart, metricText = "J")
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .width(48.dp)
+                            .height(24.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(colors.text3.copy(alpha = 0.12f)),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    BasicText("NBA", style = pStyle(colors.text3, 12, 16), maxLines = 1)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(colors.innerFill)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(26.dp).clip(CircleShape).background(colors.text3.copy(alpha = 0.12f)))
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.weight(1f)) { PdMetricSlot(72.dp, 13.dp, pStyle(colors.text1, 14, 20, FontWeight.SemiBold), Alignment.CenterStart) }
+            BasicText("查看球队详情", style = pStyle(colors.text3, 12, 16), maxLines = 1, softWrap = false)
+            Spacer(Modifier.width(4.dp))
+            AppIcon(pathData = AppIcons.Chevron, tint = colors.text3, size = 14.dp)
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+        Spacer(Modifier.height(10.dp))
+        val gridLabels = listOf(
+            listOf("位置", "身高", "体重"),
+            listOf("年龄", "出生日期", "国家"),
+            listOf("选秀年份", "选秀顺位", "球龄"),
+        )
+        gridLabels.forEachIndexed { rIdx, rowLabels ->
+            if (rIdx > 0) Spacer(Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                rowLabels.forEach { label ->
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        BasicText(label, style = pStyle(colors.text3, 11, 13, align = TextAlign.Center), maxLines = 1, softWrap = false)
+                        Spacer(Modifier.height(2.dp))
+                        PdMetricSlot(36.dp, 11.dp, pStyle(colors.text1, 13, 18, FontWeight.SemiBold, align = TextAlign.Center), Alignment.Center)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeasonAveragesSkeletonCard() {
+    val colors = LiquidTheme.colors
+    Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(16.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            BasicText("赛季场均", style = pStyle(colors.text1, 17, 22, FontWeight.SemiBold), maxLines = 1)
+            BasicText("加载中…", style = pStyle(colors.text3, 11, 16), maxLines = 1, softWrap = false)
+        }
+
+        Row(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            listOf(Triple("avgPoints", "得分", true), Triple("avgRebounds", "篮板", false), Triple("avgAssists", "助攻", false)).forEach { (_, label, _) ->
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    PdMetricSlot(40.dp, 22.dp, pStyle(colors.text1, 24, 30, FontWeight.ExtraBold, TextAlign.Center, tnum = true), Alignment.Center, metricText = "0")
+                    Spacer(Modifier.height(2.dp))
+                    BasicText(label, style = pStyle(colors.text2, 12, 16), maxLines = 1)
+                    Spacer(Modifier.height(2.dp))
+                    Box(modifier = Modifier.height(16.dp), contentAlignment = Alignment.Center) { PdSkBar(36.dp, 10.dp) }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+        Spacer(Modifier.height(10.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            listOf("抢断", "盖帽", "时间").forEach { label ->
+                Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.width(26.dp), contentAlignment = Alignment.Center) {
+                        BasicText(
+                            "0",
+                            style = pStyle(colors.text1, 15, 20, FontWeight.Bold, tnum = true).copy(color = Color.Transparent),
+                            modifier = Modifier.clearAndSetSemantics {},
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        Box(Modifier.width(22.dp).height(14.dp).clip(RoundedCornerShape(percent = 50)).background(colors.text3.copy(alpha = 0.12f)))
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    BasicText(label, style = pStyle(colors.text3, 11, 16), maxLines = 1)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+        Spacer(Modifier.height(8.dp))
+        listOf("投篮", "三分", "罚球").forEach { label ->
+            Row(modifier = Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
+                BasicText(label, modifier = Modifier.width(32.dp), style = pStyle(colors.text2, 12, 16), maxLines = 1)
+                Box(modifier = Modifier.width(48.dp), contentAlignment = Alignment.CenterStart) {
+                    BasicText(
+                        "0",
+                        style = pStyle(colors.text1, 12, 18, FontWeight.SemiBold).copy(color = Color.Transparent),
+                        modifier = Modifier.clearAndSetSemantics {},
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    Box(Modifier.width(34.dp).height(13.dp).clip(RoundedCornerShape(percent = 50)).background(colors.text3.copy(alpha = 0.12f)))
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(colors.text3.copy(alpha = 0.12f)))
+                Spacer(Modifier.width(8.dp))
+                Box(modifier = Modifier.width(56.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShotHeatmapSkeletonCard() {
+    val colors = LiquidTheme.colors
+    Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(16.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            BasicText("投篮热图", style = pStyle(colors.text1, 17, 22, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf("本赛季", "近 10 场").forEach { text ->
+                    Box(modifier = Modifier.height(44.dp), contentAlignment = Alignment.Center) {
+                        Box(
+                            modifier = Modifier
+                                .height(30.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(colors.innerFill)
+                                .padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicText(text, style = pStyle(colors.text2, 12, 16, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Row(modifier = Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("投篮热区", "投篮散点").forEach { text ->
+                Box(modifier = Modifier.weight(1f).height(44.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(colors.innerFill)
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(text, style = pStyle(colors.text2, 13, 18, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(262.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(colors.innerFill),
+            contentAlignment = Alignment.Center,
+        ) {
+            PdSkBar(120.dp, 14.dp)
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            listOf("命中率较高", "中等", "命中率较低").forEach { label ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(colors.text3.copy(alpha = 0.12f)))
+                    Spacer(Modifier.width(5.dp))
+                    BasicText(label, style = pStyle(colors.text1, 12, 16, FontWeight.Medium), maxLines = 1, softWrap = false)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        BasicText(
+            "上方为命中率、下方为命中数/出手数；两分按 52%/40%、三分按 36%/29% 分档，不含罚球。",
+            modifier = Modifier.padding(horizontal = 4.dp),
+            style = pStyle(colors.text3, 11, 15),
+        )
+
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth().height(18.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            PdSkBar(104.dp, 12.dp)
+            PdSkBar(104.dp, 12.dp)
         }
     }
 }

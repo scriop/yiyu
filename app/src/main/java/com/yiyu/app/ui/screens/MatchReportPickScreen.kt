@@ -57,6 +57,7 @@ import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.LiquidDialogButton
 import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.components.MatchTeamBadge
+import com.yiyu.app.ui.components.ColoredScoreText
 import com.yiyu.app.ui.components.PosterPreviewDialog
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.components.formatClockHm
@@ -364,10 +365,14 @@ fun MatchReportPickScreen(
 
                             Box(modifier = Modifier.width(96.dp), contentAlignment = Alignment.Center) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    BasicText(
+                                    ColoredScoreText(
                                         text = centerTxt,
-                                        style = rpStyle(colors.text1, 20, 24, FontWeight.Bold),
-                                        maxLines = 1,
+                                        color = colors.text1,
+                                        mutedColor = colors.text2,
+                                        fontSize = 20.sp,
+                                        lineHeight = 24.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        enabled = m.status != MatchStatus.NOT_STARTED && m.home.score != null && m.away.score != null,
                                     )
                                     BasicText(
                                         text = stTxt,

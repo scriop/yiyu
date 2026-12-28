@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +54,7 @@ import coil3.compose.AsyncImage
 import com.yiyu.app.data.EspnEvent
 import com.yiyu.app.data.EspnMatchMapping
 import com.yiyu.app.data.SettingsStore
+import com.yiyu.app.data.SkeletonMetrics
 import com.yiyu.app.data.TeamDetailLogic
 import com.yiyu.app.data.decodeRecentEntries
 import com.yiyu.app.poster.TeamSeasonPosterDrawSpec
@@ -64,6 +66,7 @@ import com.yiyu.app.poster.renderTeamSeasonPoster
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ErrorRetryCard
+import com.yiyu.app.ui.components.ColoredScoreText
 import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.components.MatchTeamBadge
 import com.yiyu.app.ui.components.PosterPreviewDialog
@@ -501,14 +504,23 @@ private fun TeamOverviewTab(
                         Spacer(Modifier.height(3.dp))
                         val sub = if (st != null) "${st.groupLabel}第 ${st.rank} · ${st.wins}胜${st.losses}负" else "NBA 球队"
                         BasicText(text = sub, style = tdStyle(colors.text2, 13, 18), maxLines = 1, softWrap = false)
-                        if (vm.divisionLabel.isNotBlank()) {
-                            Spacer(Modifier.height(5.dp))
-                            Box(
-                                modifier = Modifier
-                                    .background(colors.innerFill, RoundedCornerShape(999.dp))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                            ) {
-                                BasicText(vm.divisionLabel, style = tdStyle(colors.text2, 11, 15), maxLines = 1, softWrap = false)
+                        Spacer(Modifier.height(5.dp))
+                        Box(modifier = Modifier.height(23.dp), contentAlignment = Alignment.CenterStart) {
+                            when {
+                                vm.divisionLabel.isNotBlank() -> Box(
+                                    modifier = Modifier
+                                        .background(colors.innerFill, RoundedCornerShape(999.dp))
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                ) {
+                                    BasicText(vm.divisionLabel, style = tdStyle(colors.text2, 11, 15), maxLines = 1, softWrap = false)
+                                }
+                                vm.loading -> Box(
+                                    Modifier
+                                        .width(64.dp)
+                                        .height(23.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(colors.text3.copy(alpha = 0.12f)),
+                                )
                             }
                         }
                     }
@@ -558,8 +570,8 @@ private fun TeamOverviewTab(
                 )
             }
         } else if (vm.loading) {
-            item(key = "ov_leaders_loading", contentType = "placeholder") {
-                SimpleMessageCard("正在加载赛季数据王…")
+            item(key = "ov_leaders", contentType = "card") {
+                TeamTripleLeadersSkeletonCard()
             }
         }
 
@@ -570,6 +582,10 @@ private fun TeamOverviewTab(
                     teamEspnId = vm.espnTeamId,
                     onOpenMatch = onOpenMatch,
                 )
+            }
+        } else if (vm.loading) {
+            item(key = "ov_last5", contentType = "card") {
+                TeamLast5SkeletonCard()
             }
         }
     }
@@ -775,12 +791,16 @@ private fun RecentFiveCard(
                     softWrap = false,
                 )
                 Spacer(Modifier.width(8.dp))
-                BasicText(
-                    "${scores.first}:${scores.second}",
+                ColoredScoreText(
+                    text = "${scores.first}:${scores.second}",
+                    color = colors.text1,
+                    mutedColor = colors.text2,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Medium,
                     modifier = Modifier.width(76.dp),
-                    style = tdStyle(colors.text1, 14, 20, FontWeight.Medium, TextAlign.End, tnum = true),
-                    maxLines = 1,
-                    softWrap = false,
+                    textAlign = TextAlign.End,
+                    enabled = true,
                 )
             }
             if (idx < pairs.lastIndex) {
@@ -917,18 +937,15 @@ private fun ScheduleMatchRow(
         }
         Box(modifier = Modifier.width(62.dp), contentAlignment = Alignment.Center) {
             if (hasScore) {
-                BasicText(
-                    "${ownScore}:${oppScore}",
-                    style = tdStyle(
-                        if (win) colors.text1 else colors.text2,
-                        14,
-                        20,
-                        if (win) FontWeight.Bold else FontWeight.Medium,
-                        TextAlign.Center,
-                        tnum = true,
-                    ),
-                    maxLines = 1,
-                    softWrap = false,
+                ColoredScoreText(
+                    text = "${ownScore}:${oppScore}",
+                    color = colors.text1,
+                    mutedColor = colors.text2,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = if (win) FontWeight.Bold else FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    enabled = hasScore,
                 )
             } else {
                 BasicText(
@@ -995,10 +1012,13 @@ private fun TeamStatsTab(
                     }
                 }
             }
+        } else if (vm.loading) {
+            item(key = "st_team_card", contentType = "card") {
+                TeamSixGridSkeletonCard()
+            }
         } else {
             item(key = "st_team_state", contentType = "state") {
-                if (vm.loading) SimpleMessageCard("正在加载球队赛季数据…")
-                else ErrorRetryCard(message = "暂未获取球队赛季数据", onRetry = { vm.refresh() })
+                ErrorRetryCard(message = "暂未获取球队赛季数据", onRetry = { vm.refresh() })
             }
         }
 
@@ -1017,8 +1037,25 @@ private fun TeamStatsTab(
                 )
             }
         } else if (vm.loading) {
-            item(key = "st_roster_loading", contentType = "placeholder") {
-                SimpleMessageCard("正在加载球员名单…")
+            item(key = "st_table", contentType = "card") {
+                TeamRosterTableSkeletonCard(rowCount = 15)
+            }
+            item(key = "st_sk_note") {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(16.dp)
+                        .padding(start = 4.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Box(
+                        Modifier
+                            .width(196.dp)
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(colors.text3.copy(alpha = 0.12f)),
+                    )
+                }
             }
         }
     }
@@ -1282,6 +1319,156 @@ private fun RosterPlayerRow(
         }
         Spacer(Modifier.width(8.dp))
         AppIcon(pathData = AppIcons.Chevron, tint = colors.text3.copy(alpha = 0.6f), size = 14.dp)
+    }
+}
+
+@Composable
+private fun TdSkBar(widthDp: androidx.compose.ui.unit.Dp, heightDp: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    val colors = LiquidTheme.colors
+    Box(
+        modifier
+            .width(widthDp)
+            .height(heightDp)
+            .clip(RoundedCornerShape(percent = 50))
+            .background(colors.text3.copy(alpha = 0.12f)),
+    )
+}
+
+@Composable
+private fun TeamTripleLeadersSkeletonCard() {
+    val colors = LiquidTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(SkeletonMetrics.teamTripleHeightDp().dp)
+            .glassCard(26.dp)
+            .padding(16.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth().height(22.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            BasicText("赛季数据王", style = tdStyle(colors.text1, 17, 22, FontWeight.SemiBold))
+            BasicText("常规赛场均", style = tdStyle(colors.text3, 11, 16))
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            listOf("得分", "篮板", "助攻").forEach { label ->
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.fillMaxWidth().height(16.dp), contentAlignment = Alignment.Center) {
+                        BasicText(label, style = tdStyle(colors.text3, 12, 16), maxLines = 1)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Box(Modifier.size(48.dp).clip(CircleShape).background(colors.text3.copy(alpha = 0.12f)))
+                    Spacer(Modifier.height(6.dp))
+                    Box(Modifier.fillMaxWidth().height(30.dp), contentAlignment = Alignment.Center) { TdSkBar(40.dp, 18.dp) }
+                    Spacer(Modifier.height(4.dp))
+                    Box(Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.Center) { TdSkBar(56.dp, 11.dp) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TeamLast5SkeletonCard() {
+    val colors = LiquidTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(SkeletonMetrics.teamLast5HeightDp().dp)
+            .glassCard(20.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth().height(22.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            BasicText("最近 5 场", style = tdStyle(colors.text1, 17, 22, FontWeight.SemiBold))
+            TdSkBar(40.dp, 12.dp)
+        }
+        Spacer(Modifier.height(6.dp))
+        repeat(5) { idx ->
+            Row(modifier = Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(44.dp)) { TdSkBar(32.dp, 12.dp) }
+                Box(Modifier.width(18.dp)) { TdSkBar(12.dp, 12.dp) }
+                Box(Modifier.size(20.dp).clip(CircleShape).background(colors.text3.copy(alpha = 0.12f)))
+                Spacer(Modifier.width(6.dp))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { TdSkBar(56.dp, 12.dp) }
+                TdSkBar(48.dp, 13.dp)
+            }
+            if (idx < 4) Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+        }
+    }
+}
+
+@Composable
+private fun TeamSixGridSkeletonCard() {
+    val colors = LiquidTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(SkeletonMetrics.teamSixGridHeightDp().dp)
+            .glassCard(26.dp)
+            .padding(16.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth().height(22.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            BasicText("球队赛季数据", style = tdStyle(colors.text1, 17, 22, FontWeight.SemiBold))
+            BasicText("加载中…", style = tdStyle(colors.text3, 11, 16))
+        }
+        Spacer(Modifier.height(12.dp))
+        val labels = listOf("场均得分", "场均失分", "投篮命中率", "场均篮板", "场均助攻", "场均抢断")
+        labels.chunked(3).forEachIndexed { rowIdx, rowLabels ->
+            if (rowIdx > 0) Spacer(Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                rowLabels.forEach { label ->
+                    Column(modifier = Modifier.weight(1f)) {
+                        Box(Modifier.fillMaxWidth().height(16.dp), contentAlignment = Alignment.CenterStart) {
+                            BasicText(label, style = tdStyle(colors.text3, 12, 16), maxLines = 1)
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        Box(Modifier.fillMaxWidth().height(25.dp), contentAlignment = Alignment.CenterStart) { TdSkBar(44.dp, 18.dp) }
+                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.fillMaxWidth().height(16.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TeamRosterTableSkeletonCard(rowCount: Int = 15) {
+    val colors = LiquidTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(SkeletonMetrics.teamRosterHeightDp(rowCount).dp)
+            .glassCard(20.dp)
+            .padding(vertical = 6.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier.width(100.dp).height(34.dp).padding(start = 12.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                BasicText("球员", style = tdStyle(colors.text3, 12, 16, FontWeight.Medium), maxLines = 1)
+            }
+            Row(modifier = Modifier.weight(1f).clipToBounds()) {
+                repeat(8) {
+                    Box(Modifier.width(45.dp).height(34.dp), contentAlignment = Alignment.Center) { TdSkBar(20.dp, 12.dp) }
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+        repeat(rowCount) {
+            Row(modifier = Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(modifier = Modifier.width(100.dp).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(28.dp).clip(CircleShape).background(colors.text3.copy(alpha = 0.12f)))
+                    Spacer(Modifier.width(7.dp))
+                    TdSkBar(42.dp, 12.dp)
+                }
+                Row(modifier = Modifier.weight(1f).clipToBounds()) {
+                    repeat(8) {
+                        Box(Modifier.width(45.dp), contentAlignment = Alignment.Center) { TdSkBar(20.dp, 12.dp) }
+                    }
+                }
+            }
+        }
     }
 }
 

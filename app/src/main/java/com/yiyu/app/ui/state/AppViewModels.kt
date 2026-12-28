@@ -289,6 +289,7 @@ data class MatchUiState(
     val filterTeamKeys: Set<String> = emptySet(),
     val teamFilterPaused: Boolean = false,
     val savedTeamFilterCount: Int = 0,
+    val probDoneIds: Set<String> = emptySet(),
 )
 
 class MatchViewModel(private val repo: AppRepository) : ViewModel() {
@@ -425,16 +426,46 @@ class MatchViewModel(private val repo: AppRepository) : ViewModel() {
         }
         espnJob = viewModelScope.launch {
             if (!silent) _ui.value = _ui.value.copy(espnLoading = true)
+            val cachedMap = repo.peekPreGameProbMap(nbaVisible.map { it.matchId })
+            if (!isActive) return@launch
+            if (cachedMap.isNotEmpty()) {
+                var changed = false
+                for ((id, pre) in cachedMap) {
+                    val ov = knownEspn[id]
+                    if (ov != null && ov.preGameProb == null) {
+                        knownEspn[id] = ov.copy(preGameProb = pre)
+                        changed = true
+                    }
+                }
+                val cachedPreDone = nbaVisible
+                    .filter { it.status == MatchStatus.NOT_STARTED && cachedMap.containsKey(it.matchId) }
+                    .map { it.matchId }
+                    .toSet()
+                if (changed || cachedPreDone.isNotEmpty()) {
+                    _ui.value = _ui.value.copy(
+                        espnMap = knownEspn.toMap(),
+                        probDoneIds = _ui.value.probDoneIds + cachedPreDone,
+                    )
+                }
+            }
             val sb = runCatching {
                 repo.loadEspnScoreboardForNba(nbaVisible, forceRefresh = forceEspn)
             }.getOrNull()
             if (!isActive) return@launch
             if (sb != null && sb.enrichedMatches.isNotEmpty()) {
                 espnEnriched.putAll(sb.enrichedMatches)
-                knownEspn.putAll(sb.baseOverlays)
+                val mergedBase = sb.baseOverlays.mapValues { (id, ov) ->
+                    ov.copy(preGameProb = ov.preGameProb ?: cachedMap[id] ?: knownEspn[id]?.preGameProb)
+                }
+                knownEspn.putAll(mergedBase)
+                val basePreDone = nbaVisible
+                    .filter { it.status == MatchStatus.NOT_STARTED && knownEspn[it.matchId]?.preGameProb != null }
+                    .map { it.matchId }
+                    .toSet()
                 _ui.value = _ui.value.copy(
                     allMatches = mergedMatches(),
                     espnMap = knownEspn.toMap(),
+                    probDoneIds = _ui.value.probDoneIds + basePreDone,
                     espnLoading = if (silent) _ui.value.espnLoading else true,
                 )
                 runCatching {
@@ -443,17 +474,30 @@ class MatchViewModel(private val repo: AppRepository) : ViewModel() {
                         enrichedMatches = sb.enrichedMatches,
                         forceRefresh = forceEspn,
                         maxItems = 24,
-                        onBatch = { batch ->
+                        priorityMatchIds = nbaVisible
+                            .filter { it.status == MatchStatus.NOT_STARTED || it.status == MatchStatus.LIVE }
+                            .map { it.matchId },
+                        onBatchWithDone = { batch, doneIds ->
                             if (isActive) {
-                                knownEspn.putAll(batch)
-                                _ui.value = _ui.value.copy(espnMap = knownEspn.toMap())
+                                val keepPre = batch.mapValues { (id, ov) ->
+                                    ov.copy(preGameProb = ov.preGameProb ?: knownEspn[id]?.preGameProb ?: cachedMap[id])
+                                }
+                                knownEspn.putAll(keepPre)
+                                _ui.value = _ui.value.copy(
+                                    espnMap = knownEspn.toMap(),
+                                    probDoneIds = _ui.value.probDoneIds + doneIds,
+                                )
                             }
                         },
                     )
                 }
             }
             if (!isActive) return@launch
-            _ui.value = _ui.value.copy(espnMap = knownEspn.toMap(), espnLoading = false)
+            _ui.value = _ui.value.copy(
+                espnMap = knownEspn.toMap(),
+                probDoneIds = _ui.value.probDoneIds + nbaVisible.map { it.matchId },
+                espnLoading = false,
+            )
         }
     }
 
@@ -989,10 +1033,6 @@ class MatchDetailViewModel(
         viewModelScope.launch { refreshMatchMetaNow(force = false) }
         if (route.isNba) {
             initialTeamIds?.let { loadPreviewExtras(it.first, it.second, force = false) }
-            viewModelScope.launch {
-                delay(3_500L)
-                insightsReady = true
-            }
         }
         if (hasEspnSummarySource) {
             loadSummary(silent = summary != null)
@@ -1054,6 +1094,12 @@ class MatchDetailViewModel(
     }
 
     fun loadPlayByPlay(forceRefresh: Boolean) {
+        if (currentStatus() == MatchStatus.NOT_STARTED) {
+            pbpJob?.cancel()
+            playByPlayLoading = false
+            playByPlayError = null
+            return
+        }
         val completed = currentStatus() == MatchStatus.FINISHED
         val day = MatchFilterLogic.formatBjDay(currentStartMs())
         val key = "$day|$completed"
@@ -1265,8 +1311,17 @@ class SearchViewModel(private val repo: AppRepository) : ViewModel() {
         private set
     var hotWords by androidx.compose.runtime.mutableStateOf<List<String>>(emptyList())
         private set
+    var teamStandings by androidx.compose.runtime.mutableStateOf<List<com.yiyu.app.data.LeagueStandingRow>>(emptyList())
+        private set
+    var playerCandidates by androidx.compose.runtime.mutableStateOf<List<com.yiyu.app.data.PlayerSearchCandidate>>(emptyList())
+        private set
+    private var searchModeInternal by androidx.compose.runtime.mutableStateOf(0)
+    val searchMode: Int get() = searchModeInternal
 
     private var searchJob: Job? = null
+    private var playerPoolRawLoaded = false
+    private var localPoolJob: Job? = null
+    private var playerPoolJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -1283,9 +1338,38 @@ class SearchViewModel(private val repo: AppRepository) : ViewModel() {
             error = null
             return
         }
+        ensureLocalPoolsLoaded()
         searchJob = viewModelScope.launch {
             if (!immediate) delay(380)
             runSearchNow(q)
+        }
+    }
+
+    fun ensureLocalPoolsLoaded() {
+        if (teamStandings.isEmpty() && localPoolJob?.isActive != true) {
+            localPoolJob = viewModelScope.launch {
+                val list = runCatching { repo.loadLeagueStandingsList("basketball/nba", false) }.getOrDefault(emptyList())
+                if (currentCoroutineContext().isActive && list.isNotEmpty() && teamStandings.isEmpty()) {
+                    teamStandings = list
+                }
+            }
+        }
+        if (!playerPoolRawLoaded && playerPoolJob?.isActive != true) {
+            playerPoolRawLoaded = true
+            playerPoolJob = viewModelScope.launch {
+                val raw = runCatching { repo.loadNbaAthleteStatPool("offensive.avgPoints", limit = 500, forceRefresh = false) }.getOrDefault(emptyList())
+                if (currentCoroutineContext().isActive && raw.isNotEmpty()) {
+                    playerCandidates = com.yiyu.app.data.SearchDirectLogic.buildPlayerSearchPool(raw) { name -> repo.playerCnFor(name) }
+                }
+            }
+        }
+    }
+
+    fun setSearchMode(mode: Int) {
+        searchModeInternal = mode.coerceIn(0, 2)
+        if (searchMode == 1) ensureLocalPoolsLoaded()
+        if (searchMode == 2 && query.trim().isNotEmpty() && results == null && !loading) {
+            submitSearch()
         }
     }
 

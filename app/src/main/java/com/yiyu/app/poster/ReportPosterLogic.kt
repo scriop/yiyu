@@ -64,6 +64,7 @@ data class ReportRowItem(
     val centerText: String,
     val statusText: String,
     val isLive: Boolean,
+    val isScore: Boolean = false,
 )
 
 fun buildReportRows(matchesInCandidateOrder: List<MatchItem>, selectedIds: Set<String>): List<ReportRowItem> {
@@ -90,6 +91,7 @@ fun buildReportRows(matchesInCandidateOrder: List<MatchItem>, selectedIds: Set<S
                 centerText = center,
                 statusText = statusText,
                 isLive = m.status == MatchStatus.LIVE,
+                isScore = !isPre && m.home.score != null && m.away.score != null,
             )
         }
 }

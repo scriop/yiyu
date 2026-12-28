@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>未开赛卡片赛前模型预测预加载与固定高度 · 样式稿</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #E9ECF2; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: #10141F; }
+  #board { width: 1980px; padding: 38px 44px 34px; background: #E9ECF2; }
+  .h-title { font-size: 38px; font-weight: 700; }
+  .h-sub { font-size: 21.5px; color: #4E5664; margin-top: 12px; }
+  .h-sub2 { font-size: 19.5px; color: #78808E; margin-top: 8px; }
+
+  .main-grid { display: flex; gap: 36px; margin-top: 26px; align-items: flex-start; }
+  .col { width: 392px; flex: none; }
+  .col-title { text-align: center; font-size: 24px; font-weight: 700; height: 34px; line-height: 34px; margin-bottom: 8px; white-space: nowrap; }
+  .col-badge { margin: 0 auto 14px; width: fit-content; padding: 5px 14px; border-radius: 17px; font-size: 15px; font-weight: 600; }
+
+  .phone {
+    width: 392px; height: 812px; border-radius: 44px; position: relative; overflow: hidden;
+    background: radial-gradient(circle at 15% 6%, rgba(255,236,224,0.65), transparent 45%),
+                radial-gradient(circle at 88% 14%, rgba(218,232,255,0.75), transparent 48%), #EEF1F6;
+    border: 3px solid #1B2230;
+    box-shadow: 0 18px 40px rgba(16,24,32,0.13), inset 0 0 0 1px rgba(255,255,255,0.6);
+  }
+  .statusbar { height: 30px; display: flex; align-items: center; justify-content: space-between; padding: 4px 22px 0; font-size: 12.5px; font-weight: 700; }
+  .topbar { height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+  .big-title { font-size: 23px; font-weight: 700; }
+  .glass-circle { width: 35px; height: 35px; border-radius: 50%; background: rgba(255,255,255,0.88); border: 1px solid rgba(18,28,45,0.08); display: flex; align-items: center; justify-content: center; }
+  .date-strip { margin: 2px 16px 8px; height: 42px; border-radius: 21px; background: rgba(120,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); display: flex; align-items: center; justify-content: space-around; font-size: 11px; color: #5A6069; }
+  .date-cell { text-align: center; padding: 3px 8px; border-radius: 15px; line-height: 15px; }
+  .date-cell.on { background: #FAFBFE; color: #E03131; font-weight: 700; box-shadow: 0 1px 4px rgba(16,24,32,0.08); }
+  .sport-chips { display: flex; gap: 8px; padding: 2px 16px 10px; }
+  .s-chip { height: 29px; padding: 0 12px; border-radius: 14.5px; font-size: 12px; display: flex; align-items: center; background: rgba(255,255,255,0.65); border: 1px solid rgba(20,30,50,0.09); color: #1B2230; }
+  .s-chip.on { background: #FAFBFE; border-color: #C4D0E2; color: #E03131; font-weight: 700; box-shadow: 0 2px 5px rgba(16,24,32,0.06); }
+
+  .feed { padding: 0 16px; position: relative; }
+  .m-card {
+    background: rgba(255,255,255,0.91); border: 1px solid rgba(18,28,45,0.07); border-radius: 20px;
+    box-shadow: 0 4px 12px rgba(16,24,32,0.04), inset 0 1px 0 rgba(255,255,255,0.9);
+    padding: 13px 14px; margin-bottom: 12px; position: relative;
+  }
+  .teams-row { display: flex; align-items: center; justify-content: space-between; height: 40px; }
+  .t-side { flex: 1; min-width: 0; }
+  .t-top { display: flex; align-items: center; gap: 7px; }
+  .t-side.r .t-top { justify-content: flex-end; }
+  .t-top img { width: 30px; height: 30px; object-fit: contain; }
+  .t-name { font-size: 14.5px; font-weight: 600; color: #10141F; }
+  .t-rec { font-size: 11px; color: #8A919E; margin-top: 4px; line-height: 14px; height: 14px; }
+  .t-side.r .t-rec { text-align: right; }
+  .t-center { width: 92px; flex: none; text-align: center; }
+  .t-time { font-size: 16px; font-weight: 600; color: #5A6069; font-variant-numeric: tabular-nums; line-height: 22px; }
+  .t-st { font-size: 10.5px; color: #8A919E; margin-top: 3px; }
+
+  .inset {
+    margin-top: 8px; height: 67px; background: #F2F4F8; border-radius: 14px;
+    padding: 10px 11px; display: flex; flex-direction: column; box-sizing: border-box;
+  }
+  .inset-head { display: flex; justify-content: space-between; align-items: center; height: 13px; font-size: 11px; color: #8A919E; margin-bottom: 7px; flex: none; }
+  .inset-pct { display: flex; justify-content: space-between; align-items: center; height: 16px; margin-bottom: 6px; flex: none; }
+  .pct-l { color: #E03131; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .pct-r { color: #245EA8; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bar-track { width: 100%; height: 5px; border-radius: 3px; position: relative; overflow: hidden; flex: none; background: rgba(36,94,168,0.28); }
+  .bar-fill { position: absolute; left: 0; top: 0; bottom: 0; background: #E03131; border-radius: 3px 0 0 3px; }
+  .sk-pill { width: 54px; height: 12px; border-radius: 6px; background: rgba(120,130,150,0.18); }
+  .sk-bar { width: 100%; height: 5px; border-radius: 3px; background: rgba(120,130,150,0.16); }
+  .no-model-msg { height: 27px; display: flex; align-items: center; font-size: 12px; color: #8A919E; line-height: 16px; flex: none; }
+
+  .annotate { font-size: 11.5px; font-weight: 700; padding: 4px 9px; border-radius: 8px; margin: -4px 0 10px; display: inline-block; }
+  .ann-red { background: rgba(224,49,49,0.10); color: #E03131; border: 1px dashed rgba(224,49,49,0.45); }
+  .ann-blue { background: rgba(36,94,168,0.10); color: #245EA8; border: 1px solid rgba(36,94,168,0.28); }
+  .brace-line { position: absolute; left: 4px; width: 5px; border-left: 2px solid #E03131; border-top: 1.5px solid #E03131; border-bottom: 1.5px solid #E03131; }
+  .brace-blue { position: absolute; left: 4px; width: 5px; border-left: 2px solid #245EA8; border-top: 1.5px solid #245EA8; border-bottom: 1.5px solid #245EA8; }
+
+  .phone-note { margin-top: 14px; text-align: center; font-size: 15.5px; font-weight: 600; line-height: 22px; min-height: 44px; }
+
+  /* 右侧三态放大标尺栏 */
+  .zoom-col { flex: 1; background: #FFFFFF; border: 1.5px solid #D6DDE8; border-radius: 24px; padding: 22px 26px 24px; }
+  .zoom-title { font-size: 23px; font-weight: 700; margin-bottom: 6px; }
+  .zoom-sub { font-size: 15px; color: #616975; line-height: 22px; margin-bottom: 16px; }
+  .zoom-item { display: flex; align-items: center; gap: 18px; margin-bottom: 18px; }
+  .zoom-frame-wrap { flex: 1; background: #FBFCFE; border-radius: 16px; padding: 14px 16px; border: 1px solid #E1E6EF; position: relative; }
+  .zoom-tag { font-size: 14px; font-weight: 700; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+  .zoom-inset { height: 67px; background: #F2F4F8; border-radius: 14px; padding: 10px 11px; display: flex; flex-direction: column; }
+  .dim-box { width: 74px; flex: none; text-align: center; font-size: 14px; font-weight: 700; color: #245EA8; }
+  .dim-line { margin: 6px auto 0; width: 0; height: 40px; border-left: 2px solid #245EA8; position: relative; }
+  .dim-note { font-size: 11.5px; color: #5A6069; font-weight: 500; margin-top: 4px; line-height: 16px; }
+
+  .sum-row { display: flex; gap: 28px; margin-top: 26px; }
+  .sum-card { flex: 1; background: #FFFFFF; border: 1.5px solid #D6DDE8; border-radius: 20px; padding: 20px 22px; }
+  .sum-title { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+  .sum-line { font-size: 15.5px; color: #2C3442; line-height: 24px; margin-top: 5px; }
+</style>
+</head>
+<body>
+<div id="board">
+  <div class="h-title">未开赛 NBA 卡片 · 赛前模型预测「预加载 + 固定高度不跳动」样式稿</div>
+  <div class="h-sub">现状根因：① 未开赛 summary 磁盘缓存 TTL 只有 20 秒，冷启动必然重拉 24 场大 summary；② WinProbInset 在 pre==null 时高度为 0，每 3 场一批返回后突然多出 67dp 内框（顶距 8dp 再 +8dp），卡片从约 67dp 变到约 142dp，整页被分批往下顶。</div>
+  <div class="h-sub2">解决思路：① 独立「赛前模型预测小缓存」（TTL 2h + 过期先显），二次冷启动首帧就有概率；② 内框高度锁死 <b>67.dp</b>（顶距 8dp，总占位恒为 <b>75.dp</b>），加载中 / 有预测 / 无模型预测三态完全同高同位，加载后只替换文字数字、卡片外轮廓一像素不动。</div>
+
+  <div class="main-grid" id="mainGrid"></div>
+
+  <div class="sum-row">
+    <div class="sum-card">
+      <div class="sum-title" style="color:#245EA8">① 预加载与独立小缓存（二次冷启动秒出）</div>
+      <div class="sum-line">· 单独持久化 <b>eventId → PregameProb(homePct, awayPct)</b> 轻量 JSON（只存概率两数，不塞整份 summary），<b>TTL 2 小时</b>（远长于未开赛 summary 的 20s）</div>
+      <div class="sum-line">· 每次拿到 <code>modelPrediction</code> 顺手写入；<b>过期但存在（readAnyAge）也先立即上屏</b>，再后台静默刷新</div>
+      <div class="sum-line">· 冷启动组装 <code>espnMap</code> 时先把小缓存灌进去，首帧就有预测，不闪骨架</div>
+      <div class="sum-line">· 拉取顺序：把首屏可见的未开赛比赛 ID 传给现成 <code>priorityMatchIds</code> 参数优先拉</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#245EA8">② 明确区分「还在加载」和「真的没有」</div>
+      <div class="sum-line">· 不能只看 <code>preGameProb == null</code>（分不清未加载与无预测，会先闪「暂无」再变数字）</div>
+      <div class="sum-line">· 增加已处理集合 <code>probDoneIds: Set&lt;String&gt;</code>：本轮概率拉取完成的场次 ID 都放进去</div>
+      <div class="sum-line">· <code>pre != null</code> → 有预测；<code>pre == null &amp;&amp; !probDoneIds.contains(id)</code> → <b>预加载骨架（图①②卡2）</b>；<code>pre == null &amp;&amp; id in probDoneIds</code> → <b>无模型预测提示（卡3）</b></div>
+      <div class="sum-line">· 网络失败但已有旧缓存时继续保留旧预测，不跳「暂无」；<code>maxItems</code> 内未开赛 NBA 优先覆盖（单日 NBA 场次数远小于 24）</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#245EA8">③ 内框像素规格（三态严格相等）</div>
+      <div class="sum-line">· 外层仍 <code>padding(top = 8.dp)</code>，内框改为固定 <code>height(67.dp)</code>、圆角 14dp、<code>innerFill</code> 底、左右 padding 11dp、上下 padding 10dp（上下内净高恰为 47dp）</div>
+      <div class="sum-line">· 有预测态：标题行 13+7=20dp + 百分比行 16+6=22dp + 比例条 5dp = <b>47dp</b>（与现有像素零差异）</div>
+      <div class="sum-line">· 加载态：标题行 20dp + 16dp 骨架占位条槽（上下含 6dp 间距共 22dp）+ 5dp 静态单色空轨道 = <b>47dp</b>（无转圈、无 50:50 误读）</div>
+      <div class="sum-line">· 无预测态：标题行 20dp + 27dp 提示文字槽（单行「本场暂无赛前模型预测」垂直居中）= <b>47dp</b>，<b>不画空比例条</b>避免误读胜率</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#245EA8">④ 改动边界与视觉细节</div>
+      <div class="sum-line">· 三态固定框只作用于 <b>NBA 且 status == NOT_STARTED</b> 的比赛卡（比赛页 NBA 未开赛卡）</div>
+      <div class="sum-line">· <b>进行中</b>的「实时胜率参考」分支与已完赛卡片完全不改、原高度不变</div>
+      <div class="sum-line">· 非 NBA（足球/CBA 等）未开赛卡原行为不改（仍无胜率槽位）</div>
+      <div class="sum-line">· 概率文字替换无高度变化；颜色沿用现有主题红（主胜）与蓝（客胜）与「仅供参考」角标，无 ESPN 字样、无评分字样</div>
+    </div>
+  </div>
+</div>
+
+<script>
+function insetReady(hp, lName, rName) {
+  const ap = +(100 - hp).toFixed(1);
+  return `<div class="inset">
+    <div class="inset-head"><span>赛前模型预测</span><span>仅供参考</span></div>
+    <div class="inset-pct"><span class="pct-l">${lName} ${hp}%</span><span class="pct-r">${rName} ${ap}%</span></div>
+    <div class="bar-track"><div class="bar-fill" style="width:${hp}%"></div></div>
+  </div>`;
+}
+function insetLoading() {
+  return `<div class="inset">
+    <div class="inset-head"><span>赛前模型预测</span><span>预加载中…</span></div>
+    <div class="inset-pct"><span class="sk-pill"></span><span class="sk-pill"></span></div>
+    <div class="sk-bar"></div>
+  </div>`;
+}
+function insetNone() {
+  return `<div class="inset">
+    <div class="inset-head"><span>赛前模型预测</span><span>仅供参考</span></div>
+    <div class="no-model-msg">本场暂无赛前模型预测</div>
+  </div>`;
+}
+function matchCard(h, away, hl, al, hr, ar, time, insetHtml, extraClass) {
+  return `<div class="m-card ${extraClass || ''}">
+    <div class="teams-row">
+      <div class="t-side"><div class="t-top"><img src="${hl}"><span class="t-name">${h}</span></div><div class="t-rec">${hr}</div></div>
+      <div class="t-center"><div class="t-time">${time}</div><div class="t-st">未开始</div></div>
+      <div class="t-side r"><div class="t-top"><span class="t-name">${away}</span><img src="${al}"></div><div class="t-rec">${ar}</div></div>
+    </div>
+    ${insetHtml || ''}
+  </div>`;
+}
+const chrome = `
+  <div class="statusbar"><span>09:41</span><span>5G ▮▮▮</span></div>
+  <div class="topbar"><div class="big-title">比赛</div><div class="glass-circle">☰</div></div>
+  <div class="date-strip">
+    <div class="date-cell">周四<br><b>26</b></div>
+    <div class="date-cell">周五<br><b>27</b></div>
+    <div class="date-cell on">今天<br><b>28</b></div>
+    <div class="date-cell">周日<br><b>29</b></div>
+    <div class="date-cell">周一<br><b>30</b></div>
+  </div>
+  <div class="sport-chips"><div class="s-chip on">全部</div><div class="s-chip">篮球</div><div class="s-chip">足球</div><div class="s-chip">电竞</div></div>
+`;
+
+const phones = [
+  {
+    title: '现状：冷启动分批弹开',
+    badge: '问题复刻 · 卡片高矮不一且不断往下顶', bg: '#FCE8E8', fg: '#E03131',
+    feed: `
+      ${matchCard('湖人', '勇士', 'assets/nba_lal.png', 'assets/nba_gsw.png', '48胜30负', '52胜26负', '07:00', insetReady(58, '湖人', '勇士'))}
+      <div style="margin:-6px 0 8px"><span class="annotate ann-red">↑ 第 1 批 3 场返回后已撑高（无 inset 仅 ~67dp → 有 inset ~142dp）</span></div>
+      ${matchCard('掘金', '森林狼', 'assets/nba_den.png', 'assets/nba_min.png', '45胜33负', '47胜31负', '09:30', null, '')}
+      <div style="margin:-6px 0 8px"><span class="annotate ann-red">↑ 尚未拉到的仍是 ~67dp 矮卡（再等 ~0.6s 才弹高）</span></div>
+      ${matchCard('凯尔特人', '76人', 'assets/nba_bos.png', 'assets/nba_phi.png', '50胜28负', '42胜36负', '10:00', null, '')}
+      <div style="margin:-6px 0 8px"><span class="annotate ann-red">↑ 后续批次继续到达 → 整页反复被往下顶</span></div>`,
+    note: '<span style="color:#E03131">无 inset 时矮、有 inset 时高出一倍（+75dp）</span><br>每批 3 场返回就把下方卡片往下顶一次',
+  },
+  {
+    title: '新方案：冷启动首帧（3 态同高）',
+    badge: '缓存秒出 / 未命中骨架 / 无预测提示 同高', bg: '#E8F1FC', fg: '#245EA8',
+    feed: `
+      ${matchCard('湖人', '勇士', 'assets/nba_lal.png', 'assets/nba_gsw.png', '48胜30负', '52胜26负', '07:00', insetReady(58, '湖人', '勇士'))}
+      ${matchCard('掘金', '森林狼', 'assets/nba_den.png', 'assets/nba_min.png', '45胜33负', '47胜31负', '09:30', insetLoading())}
+      ${matchCard('凯尔特人', '76人', 'assets/nba_bos.png', 'assets/nba_phi.png', '50胜28负', '42胜36负', '10:00', insetNone())}`,
+    note: '<span style="color:#245EA8">三张卡全部从第一帧就是同一高度</span><br>卡 1 小缓存命中秒出 · 卡 2 固定骨架 · 卡 3 提示无预测',
+  },
+  {
+    title: '新方案：预加载完成后',
+    badge: '只替换内框文字 · 卡片外轮廓纹丝不动', bg: '#EAF5EE', fg: '#1F7A45',
+    feed: `
+      ${matchCard('湖人', '勇士', 'assets/nba_lal.png', 'assets/nba_gsw.png', '48胜30负', '52胜26负', '07:00', insetReady(58, '湖人', '勇士'))}
+      ${matchCard('掘金', '森林狼', 'assets/nba_den.png', 'assets/nba_min.png', '45胜33负', '47胜31负', '09:30', insetReady(54, '掘金', '森林狼'))}
+      ${matchCard('凯尔特人', '76人', 'assets/nba_bos.png', 'assets/nba_phi.png', '50胜28负', '42胜36负', '10:00', insetNone())}`,
+    note: '<span style="color:#1F7A45">卡 2 原位由骨架变成 54% / 46%，高度零变化</span><br>下方第 4 张卡位置完全没移动（看图上下对齐线）',
+  },
+];
+
+const zoomCol = `<div class="zoom-col" style="width:544px;flex:none">
+  <div class="zoom-title">三态内框 1:1 像素放大与标尺</div>
+  <div class="zoom-sub">内框固定高 <b>67.dp</b>，上方间距固定 <b>8.dp</b>（下方沿用卡片外 14dp 内边距不变），合计在卡片内固定占 <b>75.dp</b>。所有文字单行 maxLines=1 不折行。</div>
+  <div class="zoom-item">
+    <div class="dim-box">状态 A<div class="dim-line" style="height:67px"></div><div class="dim-note">67.dp</div></div>
+    <div class="zoom-frame-wrap">
+      <div class="zoom-tag"><span style="color:#1F7A45">有预测（含小缓存秒出）</span><span style="font-size:12px;color:#8A919E">13+7 + 16+6 + 5 = 47dp</span></div>
+      ${insetReady(58, '湖人', '勇士').replace('class="inset"', 'class="zoom-inset"')}
+    </div>
+  </div>
+  <div class="zoom-item">
+    <div class="dim-box">状态 B<div class="dim-line" style="height:67px"></div><div class="dim-note">67.dp</div></div>
+    <div class="zoom-frame-wrap">
+      <div class="zoom-tag"><span style="color:#245EA8">预加载中（首次未见、无本地缓存）</span><span style="font-size:12px;color:#8A919E">骨架槽与数字行同高</span></div>
+      ${insetLoading().replace('class="inset"', 'class="zoom-inset"')}
+    </div>
+  </div>
+  <div class="zoom-item" style="margin-bottom:6px">
+    <div class="dim-box">状态 C<div class="dim-line" style="height:67px"></div><div class="dim-note">67.dp</div></div>
+    <div class="zoom-frame-wrap">
+      <div class="zoom-tag"><span style="color:#5A6069">无模型预测（拉完确认 predictor 为空）</span><span style="font-size:12px;color:#8A919E">提示占满剩余 27dp</span></div>
+      ${insetNone().replace('class="inset"', 'class="zoom-inset"')}
+    </div>
+  </div>
+</div>`;
+
+document.getElementById('mainGrid').innerHTML = phones.map(p => `<div class="col">
+  <div class="col-title">${p.title}</div>
+  <div class="col-badge" style="background:${p.bg};color:${p.fg}">${p.badge}</div>
+  <div class="phone">
+    ${chrome}
+    <div class="feed">${p.feed}</div>
+  </div>
+  <div class="phone-note">${p.note}</div>
+</div>`).join('') + zoomCol;
+
+document.title = 'READY';
+</script>
+</body>
+</html>

@@ -96,24 +96,29 @@ class ThreadPosterLogicTest {
     }
 
     @Test
-    fun imageBoxSpecFitAndCap460() {
+    fun imageBoxSpecFullWidth920() {
         val wide = posterImageBoxSpec(1600, 900)
-        assertTrue(wide.boxH <= 460)
-        assertTrue(wide.drawW <= 896)
-        assertEquals(wide.drawH + 24, wide.boxH)
-        assertTrue(kotlin.math.abs(wide.drawW.toFloat() / wide.drawH - 1600f / 900f) < 0.02f)
+        assertEquals(920, wide.drawW)
+        assertEquals(518, wide.drawH)
+        assertEquals(518, wide.boxH)
+        assertTrue(kotlin.math.abs(wide.drawW.toFloat() / wide.drawH - 1600f / 900f) < 0.01f)
 
         val tall = posterImageBoxSpec(540, 1160)
-        assertTrue(tall.boxH <= 460)
-        assertTrue(tall.drawW <= 896)
-        assertEquals(tall.drawH + 24, tall.boxH)
-        assertTrue(kotlin.math.abs(tall.drawW.toFloat() / tall.drawH - 540f / 1160f) < 0.02f)
-        assertTrue(tall.drawW < 540 && tall.drawH < 1160)
+        assertEquals(920, tall.drawW)
+        assertEquals(1976, tall.drawH)
+        assertEquals(1976, tall.boxH)
+        assertTrue(kotlin.math.abs(tall.drawW.toFloat() / tall.drawH - 540f / 1160f) < 0.01f)
 
-        val shortWide = posterImageBoxSpec(1600, 400)
-        assertEquals(shortWide.drawH + 24, shortWide.boxH)
-        assertTrue(shortWide.boxH < 460)
-        assertEquals(896, shortWide.drawW)
+        val shortWide = posterImageBoxSpec(1600, 280)
+        assertEquals(920, shortWide.drawW)
+        assertEquals(161, shortWide.drawH)
+        assertEquals(161, shortWide.boxH)
+        assertTrue(kotlin.math.abs(shortWide.drawW.toFloat() / shortWide.drawH - 1600f / 280f) < 0.01f)
+
+        val invalid = posterImageBoxSpec(0, 100)
+        assertEquals(120, invalid.boxH)
+        assertEquals(0, invalid.drawW)
+        assertEquals(0, invalid.drawH)
     }
 
     @Test

@@ -53,6 +53,7 @@ class AppRepository(
     private val appContext = context.applicationContext
     val settingsStore = SettingsStore(appContext)
     private val diskCache = DiskCache(java.io.File(appContext.cacheDir, "hujrs_disk_cache_v2"))
+    private val preGameProbCache = PreGameProbCache(DiskCache(java.io.File(appContext.cacheDir, "pre_game_prob_v1")))
     private val memoryCache = ConcurrentHashMap<String, Any>()
     private val previewExtraMemTtl = 10 * 60_000L
 
@@ -742,6 +743,41 @@ class AppRepository(
         } ?: emptyList()
     }
 
+    suspend fun loadNbaPlayerSeasonGameLog(
+        athleteId: String,
+        forceRefresh: Boolean = false,
+    ): List<NbaPlayerGameLogItem> = withContext(Dispatchers.IO) {
+        if (athleteId.isBlank() || !athleteId.all { it.isDigit() }) return@withContext emptyList()
+        val key = "nba_player_gamelog_raw_v1_$athleteId"
+        if (!forceRefresh) {
+            diskCache.read(key, 30 * 60_000L)?.let { raw ->
+                val cached = runCatching { EspnParser.parseNbaPlayerGameLog(raw, limit = 100) }.getOrDefault(emptyList())
+                if (cached.isNotEmpty()) return@withContext cached
+            }
+        }
+        val url = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/$athleteId/gamelog"
+        val raw = httpGet(url, ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+            ?: httpGet(url.replace("site.web.api.espn.com", "site.api.espn.com"), ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+        if (raw != null) {
+            val parsed = runCatching { EspnParser.parseNbaPlayerGameLog(raw, limit = 100) }.getOrDefault(emptyList())
+            if (parsed.isNotEmpty()) {
+                diskCache.write(key, raw)
+                return@withContext parsed
+            }
+        }
+        diskCache.readAnyAge(key)?.let { staleRaw ->
+            runCatching { EspnParser.parseNbaPlayerGameLog(staleRaw, limit = 100) }.getOrDefault(emptyList())
+        } ?: emptyList()
+    }
+
+    fun peekPreGameProbMap(matchIds: Collection<String>): Map<String, PregameProb> {
+        val result = HashMap<String, PregameProb>()
+        for (id in matchIds) {
+            preGameProbCache.readCachedOrStale(id)?.let { result[id] = it }
+        }
+        return result
+    }
+
     suspend fun loadEspnProbOverlays(
         baseOverlays: Map<String, MatchEspnOverlay>,
         enrichedMatches: Map<String, MatchItem>,
@@ -749,6 +785,7 @@ class AppRepository(
         maxItems: Int = 24,
         priorityMatchIds: List<String> = emptyList(),
         onBatch: (Map<String, MatchEspnOverlay>) -> Unit = {},
+        onBatchWithDone: ((Map<String, MatchEspnOverlay>, Set<String>) -> Unit)? = null,
     ): Map<String, MatchEspnOverlay> = withContext(Dispatchers.IO) {
         val out = HashMap(baseOverlays)
         val allEntries = enrichedMatches.entries.toList()
@@ -767,6 +804,9 @@ class AppRepository(
                             forceRefresh = forceRefresh,
                         )
                     }.getOrNull() ?: return@async null
+                    if (summary.modelPrediction != null) {
+                        preGameProbCache.write(id, summary.modelPrediction)
+                    }
                     val liveHp = if (m.status == MatchStatus.LIVE) {
                         summary.points.lastOrNull()?.homePct ?: base.liveHomePct
                     } else {
@@ -778,7 +818,11 @@ class AppRepository(
             }
             val results = deferred.map { it.await() }.filterNotNull()
             for ((id, updated) in results) out[id] = updated
-            onBatch(out.toMap())
+            if (onBatchWithDone != null) {
+                onBatchWithDone(out.toMap(), batch.map { it.key }.toSet())
+            } else {
+                onBatch(out.toMap())
+            }
         }
         return@withContext out
     }

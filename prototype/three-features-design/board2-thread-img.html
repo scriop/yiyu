@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>神帖分享海报图片自适应 · 对比样式稿</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #E9ECF2; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: #10141F; }
+  #board { width: 2060px; padding: 38px 44px 34px; background: #E9ECF2; }
+  .h-title { font-size: 38px; font-weight: 700; }
+  .h-sub { font-size: 21px; color: #4E5664; margin-top: 12px; }
+  .h-sub2 { font-size: 19px; color: #78808E; margin-top: 8px; }
+  .row { display: flex; gap: 36px; margin-top: 28px; justify-content: center; align-items: flex-start; }
+  .col { width: 468px; flex: none; }
+  .col-title { text-align: center; font-size: 23px; font-weight: 700; margin-bottom: 8px; white-space: nowrap; }
+  .col-badge { margin: 0 auto 14px; width: fit-content; padding: 5px 14px; border-radius: 16px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+
+  /* 1080px 原尺寸海报按比例缩放容器 */
+  .poster-scale { margin: 0 auto; position: relative; }
+  .poster1080 {
+    width: 1080px; position: relative; background: #F2F2F7; overflow: hidden;
+  }
+  .outer-card { position: absolute; left: 36px; top: 36px; width: 1008px; background: #FFFFFF; border: 2px solid #CFD8E4; border-radius: 56px; box-sizing: border-box; }
+  .p-pill { position: absolute; left: 80px; top: 80px; height: 52px; border-radius: 26px; background: #F1F3F7; color: #3E4653; font-size: 28px; font-weight: 700; display: flex; align-items: center; padding: 0 24px; box-sizing: border-box; }
+  .p-top-r { position: absolute; left: 640px; top: 80px; width: 360px; height: 52px; display: flex; align-items: center; justify-content: flex-end; font-size: 28px; color: #616975; }
+  .p-title { position: absolute; left: 80px; width: 920px; font-size: 48px; font-weight: 700; line-height: 64px; color: #10141F; }
+  .p-meta-l { position: absolute; left: 80px; font-size: 26px; color: #616975; }
+  .p-meta-r { position: absolute; right: 80px; font-size: 26px; color: #616975; }
+  .p-body { position: absolute; left: 80px; width: 920px; background: #F4F6F9; border-radius: 32px; padding: 28px 32px; box-sizing: border-box; font-size: 34px; line-height: 54px; color: #10141F; }
+  .p-img-box { position: absolute; background: #F4F6F9; border-radius: 28px; overflow: hidden; }
+  .p-img-box img { position: absolute; object-fit: fill; }
+  .count-tag { position: absolute; height: 56px; border-radius: 28px; background: rgba(15,18,24,0.62); color: #FFFFFF; font-size: 24px; font-weight: 700; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+  .p-inter-l { position: absolute; left: 80px; font-size: 30px; font-weight: 700; color: #5A6069; }
+  .p-inter-r { position: absolute; right: 80px; font-size: 26px; color: #616975; }
+  .p-source { position: absolute; left: 80px; font-size: 24px; color: #616975; }
+  .p-foot-hair { position: absolute; left: 80px; width: 920px; height: 2px; background: #EAEFF5; }
+  .p-brand-txt { position: absolute; font-size: 30px; font-weight: 700; color: #28303D; }
+  .p-slogan { position: absolute; font-size: 26px; color: #616975; }
+
+  .col-foot { text-align: center; margin-top: 14px; font-size: 16px; line-height: 24px; font-weight: 600; color: #3E4653; min-height: 48px; }
+  .sum-row { display: flex; gap: 28px; margin-top: 28px; }
+  .sum-card { flex: 1; background: #FFFFFF; border: 1.5px solid #D6DDE8; border-radius: 20px; padding: 20px 24px; }
+  .sum-title { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+  .sum-text { font-size: 16px; color: #2C3442; line-height: 25px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="board">
+  <div class="h-title">神帖分享海报 · 图片宽度直接拉满正文宽样式稿</div>
+  <div class="h-sub">规则：<strong>图片绘制宽度直接等于卡片正文宽度 920px</strong>（左缘 80、右缘 1000，与标题/正文/页脚完全对齐），高度按原图宽高比等比放大，<strong>无外框、无灰底、无模糊底衬、无左右留白</strong>。</div>
+  <div class="h-sub2">外框就是图片本身（仅四角圆角 28px），总海报高度随图片比例自然伸缩，品牌页脚始终紧贴图片下方；多图角标叠在图片右下角内缩 20px 处。</div>
+
+  <div class="row" id="postersRow"></div>
+
+  <div class="sum-row">
+    <div class="sum-card">
+      <div class="sum-title" style="color:#E03131">① 纯宽度驱动公式（只改 posterImageBoxSpec）</div>
+      <div class="sum-text">· 不再用高度上限反推宽度：直接 <code>dw = 920</code>（与 innerW 正文宽完全一致）</div>
+      <div class="sum-text">· <code>dh = round(imgH * 920f / imgW)</code>（严格等比，不拉伸变形、不裁切任何内容）</div>
+      <div class="sum-text">· <code>boxH = dh</code>（删掉 +24 内边距、删掉最小 120 地板、删掉 460 高度上限）——图片左缘 80、右缘 1000，与文字左右边缘零缝隙对齐</div>
+      <div class="sum-text">· 无效尺寸 <code>imgW &lt;= 0 || imgH &lt;= 0</code> 时保持原 fallback（boxH=120, drawW=0, drawH=0）不崩</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#E03131">② 高清解码（关键，否则竖图拉宽必糊）</div>
+      <div class="sum-text">· 原因：现第 33 行调 <code>loadOneImage(appContext, u, 1080)</code>，正方形 1080 框会把 540×1160 竖图缩成约 503×1080；拉到 920 宽显示等于放大 1.83 倍必糊</div>
+      <div class="sum-text">· 改法：在 <code>ThreadPosterRenderer</code> 新增私有加载函数，用矩形目标框（宽 1080、高 2400，FIT 等比）+ <code>allowHardware(false)</code> 解码，竖长图也能拿到接近 1:1 像素密度的位图（先 grep 全工程 Coil <code>size(</code> / <code>Scale</code> 写法对齐当前版本 API）</div>
+      <div class="sum-text">· <b>不修改公共 <code>loadOneImage</code> 签名与实现</b>（保住 <code>ShareReportLogicTest</code> 字符串断言），转 ARGB_8888 软件图逻辑照搬，不 recycle()</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#E03131">③ 渲染器改动与圆角裁切</div>
+      <div class="sum-text">· 去掉第 90 行外框浅灰圆角底 <code>drawRound(..., pc.INNER, ...)</code>，不再画灰框；直接用 <code>dst = RectF(80f, imgBox.top, 1000f, imgBox.top + dh)</code> 绘制图片</div>
+      <div class="sum-text">· 为图片本身裁 28px 圆角：<code>canvas.save()</code> → <code>clipPath</code>（圆角矩形 Path，28f）→ <code>canvas.drawBitmap</code> → <code>canvas.restore()</code>，四角圆润不生硬</div>
+      <div class="sum-text">· 多图右下胶囊「共 N 图 · 查看原帖」原样式原位置不动（相对 <code>imgBox.right - 20</code>、<code>imgBox.bottom - 20</code>，直接叠在图片右下角上）</div>
+      <div class="sum-text">· 布局堆叠沿用 <code>computeThreadPosterLayout</code> 原公式：图片底部到「点亮/回复」行仍是原 32px 间距，页脚紧跟</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#E03131">④ 测试兼容与精确示例值</div>
+      <div class="sum-text">· <code>PosterImageBoxSpec</code> 数据类与 <code>computeThreadPosterLayout(titleLines, bodyLines, imageBoxH)</code> 签名全部不改</div>
+      <div class="sum-text">· <code>layoutMathExactAndStacking</code> 的 <code>computeThreadPosterLayout(2,1,460)</code> → 1286 断言<b>照旧原样通过</b></div>
+      <div class="sum-text">· 局部更新 <code>imageBoxSpecFitAndCap460</code> 断言为新精确值（删除旧 drawH+24 / ≤460 断言）：16:9（1600×900）<code>dw=920, dh=518, boxH=518</code>；540×1160 竖图 <code>dw=920, dh=1976, boxH=1976</code>；1600×280 扁图 <code>dw=920, dh=161, boxH=161</code></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// 用真实 1080px 像素构建海报，按 scale 缩放到展示容器
+function buildPoster(opts) {
+  const titleTop = 164, titleH = 2 * 64;
+  const metaTop = titleTop + titleH + 24;
+  const bodyTop = metaTop + 36 + 28;
+  const hasImg = opts.imgH > 0;
+  const maxBodyLines = hasImg ? 3 : 5;
+  const bodyH = 32 + maxBodyLines * 54 + 28;
+  const bodyBottom = bodyTop + bodyH;
+
+  let boxH = 0, dw = 0, dh = 0;
+  if (hasImg) {
+    if (opts.isOld) {
+      const sc = Math.min(896 / opts.imgW, 436 / opts.imgH);
+      dw = Math.round(opts.imgW * sc); dh = Math.round(opts.imgH * sc);
+      boxH = Math.max(120, Math.min(460, dh + 24));
+    } else {
+      dw = 920;
+      dh = Math.round(opts.imgH * 920 / opts.imgW);
+      boxH = dh;
+    }
+  }
+  const contentBottom = hasImg ? (bodyBottom + 28 + boxH) : bodyBottom;
+  const interactTop = contentBottom + 32;
+  const sourceTop = interactTop + 44 + 24;
+  const footerY = sourceTop + 36 + 28;
+  const cardBottom = footerY + 76 + 28;
+  const H = cardBottom + 36;
+
+  const imgHtml = hasImg ? (opts.isOld ? `
+    <div class="p-img-box" style="left:80px;top:${bodyBottom + 28}px;width:920px;height:${boxH}px">
+      <img src="assets/${opts.imgSrc}" style="left:${(920 - dw) / 2}px;top:${(boxH - dh) / 2}px;width:${dw}px;height:${dh}px">
+      ${opts.totalImg > 1 ? `<div class="count-tag" style="right:20px;bottom:20px;padding:0 18px;box-sizing:border-box">共 ${opts.totalImg} 图 · 查看原帖</div>` : ''}
+    </div>` : `
+    <div class="p-img-box" style="left:80px;top:${bodyBottom + 28}px;width:920px;height:${dh}px;background:transparent;overflow:hidden">
+      <img src="assets/${opts.imgSrc}" style="left:0px;top:0px;width:${dw}px;height:${dh}px">
+      ${opts.totalImg > 1 ? `<div class="count-tag" style="right:20px;bottom:20px;padding:0 18px;box-sizing:border-box">共 ${opts.totalImg} 图 · 查看原帖</div>` : ''}
+    </div>`) : '';
+
+  const s = 440 / 1080;
+  return {
+    html: `<div class="poster-scale" style="width:${(1080 * s).toFixed(1)}px;height:${(H * s).toFixed(1)}px">
+      <div class="poster1080" style="height:${H}px;transform:scale(${s});transform-origin:top left">
+        <div class="outer-card" style="height:${cardBottom - 36}px"></div>
+        <div class="p-pill">${opts.board || 'NBA专区'}</div>
+        <div class="p-top-r">虎扑社区 · 神帖分享</div>
+        <div class="p-title" style="top:${titleTop}px">${opts.title}</div>
+        <div class="p-meta-l" style="top:${metaTop + 5}px">${opts.author || '楼主 · 湾区篮球观察'}</div>
+        <div class="p-meta-r" style="top:${metaTop + 5}px">${opts.time || '12-27 23:14'}</div>
+        <div class="p-body" style="top:${bodyTop}px;height:${bodyH}px">${opts.bodyHtml}</div>
+        ${imgHtml}
+        <div class="p-inter-l" style="top:${interactTop + 7}px">点亮 ${opts.lights || 1286}   ·   回复 ${opts.replies || 342}</div>
+        <div class="p-inter-r" style="top:${interactTop + 9}px">bbs.hupu.com</div>
+        <div class="p-source" style="top:${sourceTop + 6}px">内容来自虎扑社区，版权归原作者所有 · 非官方客户端</div>
+        <div class="p-foot-hair" style="top:${footerY}px"></div>
+        <img src="assets/ic_brand_logo.png" style="position:absolute;left:80px;top:${footerY + 24}px;width:44px;height:44px;border-radius:10px">
+        <div class="p-brand-txt" style="left:140px;top:${footerY + 31}px">一域 ONEFIELD</div>
+        <div class="p-slogan" style="right:80px;top:${footerY + 33}px">不止于比赛</div>
+      </div>
+    </div>`,
+    H,
+  };
+}
+
+const tallTitle = '浓眉这场攻防统治力太强了，来看看他第四节这几个关键回合细节';
+const tallBody = '第四节最后六分钟连续三个回合护筐加转换跟进，湖人这波直接起势拉开分差，防守端覆盖面积真的没得说，把对手篮下命中率压得很低……';
+const wideTitle = '整理了一下本场关键战术跑位图，湖人的强弱侧转移比上一场清晰多了';
+const wideBody = '开局第一阶段连续用无球掩护把防守人带离强侧，弱侧底角接球出手非常坚决。下面这张图标注了第三节连续三次打成同样战术的线路……';
+
+const items = [
+  {
+    title: '现状：竖长图（图片缩在中间）',
+    badge: '旧框 920×460 · 图仅 203×436', bg: '#FCE8E8', fg: '#E03131',
+    p: buildPoster({ isOld: true, imgSrc: 'post_tall.png', imgW: 540, imgH: 1160, totalImg: 3, title: tallTitle, bodyHtml: tallBody }),
+    foot: '图两侧全是灰底，竖长截图根本看不清',
+  },
+  {
+    title: '新规则：竖长图（图宽 = 正文宽 920）',
+    badge: '图 920×1976 · 左右与文字完全对齐', bg: '#EAF5EE', fg: '#1F7A45',
+    p: buildPoster({ isOld: false, imgSrc: 'post_tall.png', imgW: 540, imgH: 1160, totalImg: 3, title: tallTitle, bodyHtml: tallBody }),
+    foot: '图片本身直接拉满 920 宽，无灰底无模糊，海报总高按比例自然增高',
+  },
+  {
+    title: '新规则：16:9 横图（图宽 = 正文宽 920）',
+    badge: '图 920×518 · 比原来宽 146px', bg: '#EAF5EE', fg: '#1F7A45',
+    p: buildPoster({ isOld: false, imgSrc: 'post_wide.png', imgW: 1600, imgH: 900, totalImg: 4, title: wideTitle, bodyHtml: wideBody }),
+    foot: '横图也从 896 内宽直接拉满到 920 外宽，与标题左右零误差对齐',
+  },
+  {
+    title: '新规则：超宽扁图（图宽 = 正文宽 920）',
+    badge: '图 920×161 · 紧贴正文与页脚', bg: '#EAF5EE', fg: '#1F7A45',
+    p: buildPoster({ isOld: false, imgSrc: 'post_banner.png', imgW: 1600, imgH: 280, totalImg: 1, title: wideTitle, bodyHtml: wideBody }),
+    foot: '扁图宽度同样拉满 920，高度 161 无任何上下垫高留白',
+  },
+];
+
+document.getElementById('postersRow').innerHTML = items.map(it => `<div class="col">
+  <div class="col-title">${it.title}</div>
+  <div class="col-badge" style="background:${it.bg};color:${it.fg}">${it.badge}</div>
+  ${it.p.html}
+  <div class="col-foot">${it.foot}<br><span style="font-weight:400;font-size:14px;color:#78808E">海报像素尺寸：1080 × ${it.p.H}</span></div>
+</div>`).join('');
+
+document.title = 'READY';
+</script>
+</body>
+</html>

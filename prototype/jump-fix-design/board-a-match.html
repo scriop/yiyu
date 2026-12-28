@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>比赛相关跳变治理 · 等高骨架样式稿</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #E9ECF2; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: #10141F; }
+  #board { width: 1960px; padding: 38px 44px 34px; background: #E9ECF2; }
+  .h-title { font-size: 38px; font-weight: 700; }
+  .h-sub { font-size: 21px; color: #4E5664; margin-top: 12px; }
+  .h-sub2 { font-size: 19px; color: #78808E; margin-top: 8px; }
+  .row { display: flex; gap: 44px; margin-top: 26px; justify-content: center; align-items: flex-start; }
+  .col { width: 392px; flex: none; }
+  .col-title { text-align: center; font-size: 24px; font-weight: 700; height: 34px; line-height: 34px; margin-bottom: 8px; white-space: nowrap; }
+  .col-badge { margin: 0 auto 14px; width: fit-content; padding: 5px 14px; border-radius: 17px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+
+  .phone {
+    width: 392px; height: 836px; border-radius: 44px; position: relative; overflow: hidden;
+    background: radial-gradient(circle at 15% 6%, rgba(255,236,224,0.65), transparent 45%),
+                radial-gradient(circle at 88% 14%, rgba(218,232,255,0.75), transparent 48%), #EEF1F6;
+    border: 3px solid #1B2230;
+    box-shadow: 0 18px 40px rgba(16,24,32,0.13), inset 0 0 0 1px rgba(255,255,255,0.6);
+  }
+  .statusbar { height: 30px; display: flex; align-items: center; justify-content: space-between; padding: 4px 22px 0; font-size: 12.5px; font-weight: 700; }
+  .topbar { height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+  .big-title { font-size: 23px; font-weight: 700; }
+  .glass-circle { width: 35px; height: 35px; border-radius: 50%; background: rgba(255,255,255,0.88); border: 1px solid rgba(18,28,45,0.08); display: flex; align-items: center; justify-content: center; }
+  .glass-card { background: rgba(255,255,255,0.91); border: 1px solid rgba(18,28,45,0.07); box-shadow: 0 4px 12px rgba(16,24,32,0.04), inset 0 1px 0 rgba(255,255,255,0.9); border-radius: 20px; }
+  .g26 { border-radius: 26px; }
+
+  .m-card { padding: 13px 14px; margin-bottom: 12px; }
+  .teams-row { display: flex; align-items: center; justify-content: space-between; height: 40px; }
+  .t-side { flex: 1; min-width: 0; }
+  .t-top { display: flex; align-items: center; gap: 7px; }
+  .t-side.r .t-top { justify-content: flex-end; }
+  .t-top img { width: 30px; height: 30px; object-fit: contain; }
+  .t-name { font-size: 14.5px; font-weight: 600; }
+  .t-rec { font-size: 11px; color: #8A919E; margin-top: 4px; line-height: 14px; }
+  .t-side.r .t-rec { text-align: right; }
+  .t-center { width: 92px; flex: none; text-align: center; }
+  .t-score { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 22px; }
+  .t-st { font-size: 10.5px; color: #E03131; margin-top: 4px; font-weight: 600; }
+  .inset { margin-top: 8px; height: 67px; background: #F2F4F8; border-radius: 14px; padding: 10px 11px; display: flex; flex-direction: column; }
+  .inset-head { display: flex; justify-content: space-between; align-items: center; height: 13px; font-size: 11px; color: #8A919E; margin-bottom: 7px; flex: none; }
+  .inset-pct { display: flex; justify-content: space-between; align-items: center; height: 16px; margin-bottom: 6px; flex: none; }
+  .pct-l { color: #E03131; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .pct-r { color: #245EA8; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bar-track { width: 100%; height: 5px; border-radius: 3px; position: relative; overflow: hidden; flex: none; background: rgba(36,94,168,0.28); }
+  .bar-fill { position: absolute; left: 0; top: 0; bottom: 0; background: #E03131; }
+  .sk-pill { width: 54px; height: 12px; border-radius: 6px; background: rgba(120,130,150,0.18); }
+  .sk-bar { width: 100%; height: 5px; border-radius: 3px; background: rgba(120,130,150,0.16); }
+
+  .sb-compact { padding: 10px 14px 11px; }
+  .sb-league { text-align: center; font-size: 11px; color: #5A6069; margin-bottom: 8px; }
+  .sb-row { display: flex; align-items: center; justify-content: space-between; }
+  .sb-team { display: flex; flex-direction: column; align-items: center; width: 90px; }
+  .sb-team img { width: 38px; height: 38px; object-fit: contain; }
+  .sb-team span { font-size: 12.5px; font-weight: 700; margin-top: 3px; }
+  .sb-score { font-size: 27px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 32px; }
+  .sb-badge { margin: 4px auto 0; width: fit-content; background: rgba(224,49,49,0.10); color: #E03131; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 8px; }
+  .seg { margin-top: 10px; margin-bottom: 10px; background: rgba(120,130,150,0.13); border-radius: 18px; padding: 3px; height: 36px; display: flex; }
+  .seg-item { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 12.5px; color: #4E5664; border-radius: 14px; font-weight: 500; }
+  .seg-item.on { background: #FFF; color: #E03131; font-weight: 700; box-shadow: 0 1px 4px rgba(16,24,32,0.1); }
+
+  .feed-in-phone { padding: 0 16px; }
+  .phone-foot { margin-top: 13px; text-align: center; font-size: 15.5px; font-weight: 600; line-height: 22px; color: #4E5664; }
+  .home-indicator { position: absolute; bottom: 9px; left: 50%; transform: translateX(-50%); width: 112px; height: 4.5px; border-radius: 3px; background: rgba(16,24,32,0.3); z-index: 9; }
+
+  /* 下半部骨架对照卡 */
+  .sk-row-wrap { display: flex; gap: 22px; margin-top: 30px; justify-content: space-between; align-items: flex-start; }
+  .sk-spec-card { flex: 1; background: rgba(255,255,255,0.95); border: 1.5px solid #CFD8E4; border-radius: 24px; padding: 16px; position: relative; }
+  .spec-head { background: #F6F8FC; border-radius: 14px; padding: 10px 12px; margin-bottom: 14px; }
+  .spec-title { font-size: 16px; font-weight: 700; }
+  .spec-sub { font-size: 12.5px; color: #4E5664; margin-top: 4px; line-height: 18px; }
+  .sk-block { background: rgba(120,130,150,0.16); border-radius: 6px; }
+  .sk-circle { border-radius: 50%; background: rgba(120,130,150,0.18); }
+  .sk-avatar { width: 44px; height: 44px; border-radius: 50%; background: rgba(120,130,150,0.18); flex: none; }
+  .hair { height: 0.5px; background: rgba(20,30,50,0.08); }
+  .insight-h { font-size: 17px; font-weight: 600; line-height: 22px; margin-bottom: 10px; }
+  .insight-sub { font-size: 11px; color: #8A919E; font-weight: 400; margin-left: 6px; }
+</style>
+</head>
+<body>
+<div id="board">
+  <div class="h-title">比赛卡片（LIVE 实时胜率）+ 比赛前瞻「拆整批闸门 · 等高骨架占位」样式稿</div>
+  <div class="h-sub">上半部 4 台手机看整体滚动稳定性：① LIVE 实时胜率内框也与未开赛统一锁死 67dp；②③ 比赛前瞻加载前后首屏位置完全不动；④ summary 自带的伤停/交锋不再被 extras 押着晚出。</div>
+  <div class="h-sub2">下半部展示 4 张骨架卡内部结构：真实标题与标签先到位，数值/头像/轨道画浅灰骨架块；骨架与实卡用同一套尺寸公式计算，删除旧的 84dp / 62dp 小占位。</div>
+
+  <div class="row" id="phonesRow"></div>
+  <div class="sk-row-wrap" id="skCardsRow"></div>
+
+  <div class="row" style="margin-top:26px">
+    <div class="col" style="width:462px;background:#fff;border:1.5px solid #D6DDE8;border-radius:20px;padding:18px 22px">
+      <div style="font-size:20px;font-weight:700;color:#E03131;margin-bottom:8px">① 拆掉 insightsReady 一刀切闸门</div>
+      <div style="font-size:15px;line-height:24px;color:#2C3442">现状是 summary 自带的伤停/交锋/场馆也被绑着等 4 路慢 extras（或硬等 3.5s），最后 62dp 小字卡瞬间换 7 张大卡。改后：<b>summary 数据一到就显示对应 summary 卡</b>；extras 的 3 张卡各自独立判断「已就绪→实卡 / 未就绪→下方等高骨架 / 已就绪且确认无数据→不占位」。删掉 3.5s 强制定时器（或仅作防卡死兜底但不再改变高度结构）。</div>
+    </div>
+    <div class="col" style="width:462px;background:#fff;border:1.5px solid #D6DDE8;border-radius:20px;padding:18px 22px">
+      <div style="font-size:20px;font-weight:700;color:#E03131;margin-bottom:8px">② 胜率卡骨架（删除 84dp wp_loading）</div>
+      <div style="font-size:15px;line-height:24px;color:#2C3442">未开赛无曲线（未出 pregame）与直播/完赛无曲线 loading 时：直接用与 <code>WinProbReplayCard</code> 相同的槽位画骨架（标题槽 + 大百分比槽 + 比例条 + 150dp 内底画布槽 + 滑块槽 + 四枚跳节胶囊槽）。不再用 <code>padding(32.dp)</code> 一行文字卡，骨架与曲线实卡外高误差控制在几 dp 内，不再翻倍暴涨。</div>
+    </div>
+    <div class="col" style="width:462px;background:#fff;border:1.5px solid #D6DDE8;border-radius:20px;padding:18px 22px">
+      <div style="font-size:20px;font-weight:700;color:#E03131;margin-bottom:8px">③ 无数据卡片不再把下方顶来顶去</div>
+      <div style="font-size:15px;line-height:24px;color:#2C3442">骨架只在「确认加载中且尚未有任何数据」时占位；一旦该组请求完成且返回为空/无数据，骨架撤下（最多一次小范围释放该骨架自身的空间，且因为前面骨架已经足够高，用户当前阅读区不会再被「突然插入上千 dp」顶走）。球员数据 Tab 的 playerBoxes/teamStats 同理可用等高表格骨架。</div>
+    </div>
+    <div class="col" style="width:462px;background:#fff;border:1.5px solid #D6DDE8;border-radius:20px;padding:18px 22px">
+      <div style="font-size:20px;font-weight:700;color:#E03131;margin-bottom:8px">④ 顺带修 seriesScoreText 小跳</div>
+      <div style="font-size:15px;line-height:24px;color:#2C3442"><code>MatchHorizontalCard</code> 中央列 <code>seriesScoreText</code>（季后赛系列赛比分）目前非空才画，季后赛富集后多一行让中央列 +13dp。预留固定的文字行槽位（无系列赛比分时留空透明槽或显示赛程轮次信息），常规赛卡片高度完全不变、季后赛也不再长高。纯样式槽位调整，不动卡片点击与一镜到底源。</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// 骨架块 helper
+const sk = (w, h, r = 6) => `<div class="sk-block" style="width:${w}px;height:${h}px;border-radius:${r}px"></div>`;
+
+// 1. LIVE / 未开赛固定 67dp 内框
+function liveInsetReady(hp, hName, aName) {
+  const ap = +(100 - hp).toFixed(1);
+  return `<div class="inset">
+    <div class="inset-head"><span>实时胜率参考</span><span>仅供参考</span></div>
+    <div class="inset-pct"><span class="pct-l">${hName} ${hp}%</span><span class="pct-r">${aName} ${ap}%</span></div>
+    <div class="bar-track"><div class="bar-fill" style="width:${hp}%"></div></div>
+  </div>`;
+}
+function liveInsetLoading() {
+  return `<div class="inset">
+    <div class="inset-head"><span>实时胜率参考</span><span>预加载中…</span></div>
+    <div class="inset-pct">${sk(54, 12, 6)}${sk(54, 12, 6)}</div>
+    <div class="sk-bar"></div>
+  </div>`;
+}
+function liveCard(h, a, score, stage, insetHtml, hl, al) {
+  return `<div class="glass-card m-card">
+    <div class="teams-row">
+      <div class="t-side"><div class="t-top"><img src="${hl}"><span class="t-name">${h}</span></div><div class="t-rec">48胜30负</div></div>
+      <div class="t-center"><div class="t-score">${score}</div><div class="t-st">● ${stage}</div></div>
+      <div class="t-side r"><div class="t-top"><span class="t-name">${a}</span><img src="${al}"></div><div class="t-rec" style="text-align:right">45胜33负</div></div>
+    </div>
+    ${insetHtml}
+  </div>`;
+}
+
+// 2. 胜率曲线卡骨架 / 实卡简化对照（同槽位高度结构）
+function wpSkeleton() {
+  return `<div class="glass-card g26" style="padding:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;height:34px">
+      <span style="font-size:17px;font-weight:600">胜率走势</span><span style="font-size:11px;color:#8A919E">加载中…</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;height:55px">${sk(76, 30, 8)}${sk(76, 30, 8)}</div>
+    <div style="height:8px;border-radius:4px;background:rgba(120,130,150,0.14);margin:8px 0 14px"></div>
+    <div style="background:#F2F4F8;border-radius:18px;padding:6px"><div style="height:150px;border-radius:12px;background:rgba(120,130,150,0.10)"></div></div>
+    <div style="height:24px;display:flex;align-items:center;margin-top:8px"><div style="width:100%;height:6px;border-radius:3px;background:rgba(120,130,150,0.14)"></div></div>
+    <div style="display:flex;gap:6px;padding-top:6px;height:44px">
+      <div class="sk-block" style="flex:1;height:36px;border-radius:12px"></div>
+      <div class="sk-block" style="flex:1;height:36px;border-radius:12px"></div>
+      <div class="sk-block" style="flex:1;height:36px;border-radius:12px"></div>
+      <div class="sk-block" style="flex:1.7;height:36px;border-radius:12px"></div>
+    </div>
+  </div>`;
+}
+
+// 3. 数据王骨架（公式高度严格 = 满配 LeadersCompareShell = 472dp）
+function leadersFormulaHeight() {
+  return 32 + 32 + 0.5 + 52 + 0.5 + 3 * (14*2 + 44 + 8 + 20 + 3 + 15) + 2 * 0.5; // 472
+}
+function leadersSkeleton() {
+  let rowsHtml = '';
+  ['得分', '篮板', '助攻'].forEach((label, i) => {
+    rowsHtml += `<div style="padding:14px 0;height:${118}px;display:flex;flex-direction:column;justify-content:center">
+      <div style="display:flex;align-items:center;justify-content:space-between;height:44px">
+        <div style="display:flex;align-items:center;gap:10px"><div class="sk-avatar"></div>${sk(34, 20, 6)}</div>
+        <span style="font-size:14px;font-weight:500;color:#10141F">${label}</span>
+        <div style="display:flex;align-items:center;gap:10px">${sk(34, 20, 6)}<div class="sk-avatar"></div></div>
+      </div>
+      <div style="height:8px"></div>
+      <div style="display:flex;justify-content:space-between;height:20px;align-items:center">${sk(72, 11, 5)}${sk(72, 11, 5)}</div>
+      <div style="height:3px"></div>
+      <div style="display:flex;justify-content:space-between;height:15px;align-items:center">${sk(96, 9, 4)}${sk(96, 9, 4)}</div>
+    </div>`;
+    if (i < 2) rowsHtml += `<div class="hair"></div>`;
+  });
+  return `<div class="glass-card g26" style="padding:16px;height:${leadersFormulaHeight()}px;display:flex;flex-direction:column">
+    <div style="height:32px"><div class="insight-h">赛季数据王</div></div>
+    <div class="hair"></div>
+    <div style="height:52px;display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;color:#5A6069">
+      <span>湖人</span><span style="font-size:12px;font-weight:500">场均数据</span><span>勇士</span>
+    </div>
+    <div class="hair"></div>
+    ${rowsHtml}
+  </div>`;
+}
+
+// 4. 球队对比骨架（公式严格 501.5dp）
+function seasonProfFormulaHeight() { return 32 + 47 + 0.5 + 44 + 7 * 51 + 21; } // 501.5
+function seasonProfSkeleton() {
+  const labels = ['得分', '失分', '投篮命中率', '篮板', '助攻', '盖帽', '抢断'];
+  const rows = labels.map(l => `<div style="padding:7px 0;height:51px;display:flex;flex-direction:column;justify-content:center">
+    <div style="display:flex;align-items:center;justify-content:space-between;height:24px">
+      <div style="flex:1">${sk(34, 14, 4)}</div><span style="flex:1;text-align:center;font-size:13px;color:#4E5664">${l}</span><div style="flex:1;display:flex;justify-content:flex-end">${sk(34, 14, 4)}</div>
+    </div>
+    <div style="height:5px"></div>
+    <div style="height:8px;border-radius:4px;background:rgba(120,130,150,0.12)"></div>
+  </div>`).join('');
+  return `<div class="glass-card g26" style="padding:16px;height:${seasonProfFormulaHeight()}px">
+    <div style="height:47px"><div class="insight-h" style="margin-bottom:2px">球队对比<span class="insight-sub">加载中…</span></div><div style="font-size:11px;color:#8A919E;line-height:13px">赛季场均数据</div></div>
+    <div class="hair"></div>
+    <div style="height:44px;padding-top:12px;padding-bottom:6px;display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:600;color:#5A6069"><span>湖人</span><span>勇士</span></div>
+    ${rows}
+    <div style="height:21px;padding-top:6px;font-size:11px;color:#8A919E;line-height:15px">场均失分越低越好；命中率按 100% 刻度显示…</div>
+  </div>`;
+}
+
+// 5. 过去 5 场骨架（公式严格 396dp）
+function last5FormulaHeight() { return 32 + (32 + 0.5 + 12 + 38 + 10 + 27 + 0.5) + 200 + 44; } // 396
+function last5Skeleton() {
+  const skRows = Array.from({length: 5}, (_, i) => `<div style="height:40px;display:flex;align-items:center;padding:0 4px;gap:12px;background:${i%2===1 ? 'rgba(242,244,248,0.6)' : 'transparent'}">
+    ${sk(34, 11, 4)}<div style="flex:1;display:flex;align-items:center;gap:6px"><div style="width:20px;height:20px;border-radius:50%;background:rgba(120,130,150,0.16)"></div>${sk(36, 11, 4)}</div>${sk(14, 11, 4)}${sk(38, 12, 4)}
+  </div>`).join('');
+  return `<div class="glass-card g26" style="padding:16px;height:${last5FormulaHeight()}px">
+    <div style="height:32px"><div class="insight-h">过去 5 场对比<span class="insight-sub">加载中…</span></div></div>
+    <div class="hair"></div>
+    <div style="height:12px"></div>
+    <div style="height:38px;display:flex;gap:8px"><div class="sk-block" style="flex:1;height:38px;border-radius:19px"></div><div class="sk-block" style="flex:1;height:38px;border-radius:19px"></div></div>
+    <div style="height:10px"></div>
+    <div style="height:27px;padding:6px 0;display:flex;justify-content:space-between;font-size:11px;color:#8A919E;font-weight:500"><span style="width:62px">日期</span><span style="flex:1">对手</span><span style="width:26px;text-align:center">结果</span><span style="width:66px;text-align:right">比分</span></div>
+    <div class="hair"></div>
+    ${skRows}
+    <div style="height:44px;display:flex;align-items:center;justify-content:center">${sk(84, 12, 6)}</div>
+  </div>`;
+}
+
+function sbCard(home, away, score, badge, hl, al) {
+  return `<div class="glass-card sb-compact">
+    <div class="sb-league">NBA常规赛 · 湖人主场（示意对阵）</div>
+    <div class="sb-row">
+      <div class="sb-team"><img src="${hl}"><span>${home}</span></div>
+      <div style="text-align:center"><div class="sb-score">${score}</div><div class="sb-badge">${badge}</div></div>
+      <div class="sb-team"><img src="${al}"><span>${away}</span></div>
+    </div>
+  </div>`;
+}
+const segHtml = `<div class="seg"><div class="seg-item on">比赛前瞻</div><div class="seg-item">球员数据</div><div class="seg-item">文字直播</div></div>`;
+const phoneTop = (title) => `<div class="statusbar"><span>19:30</span><span>5G ▮▮▮</span></div><div class="topbar"><div class="glass-circle">‹</div><div style="font-size:16px;font-weight:700">${title}</div><div class="glass-circle">⌘</div></div>`;
+
+// 手机 4：summary 已到（顶部胜率已就绪 + summary 伤停提示），extras 还在骨架
+function previewLoadedExtrasLoading() {
+  return `<div class="glass-card g26" style="padding:14px 16px;margin-bottom:10px">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:10px"><span style="font-size:16px;font-weight:600">实时胜率走势</span><span style="font-size:11px;color:#8A919E">已就绪</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:24px;font-weight:800;color:#E03131">58.4%</span><span style="font-size:11px;color:#5A6069">滑块回放已可交互</span><span style="font-size:24px;font-weight:800;color:#245EA8">41.6%</span></div>
+    <div class="bar-track" style="height:8px;margin-top:8px"><div class="bar-fill" style="width:58.4%"></div></div>
+  </div>`;
+}
+
+const phones = [
+  {
+    title: '① 比赛列表 · LIVE 内框也锁 67dp',
+    badge: 'LIVE 实时胜率加载中不再弹高 +75dp', bg: '#E8F1FC', fg: '#245EA8',
+    body: `<div style="padding:0 16px">
+      ${liveCard('掘金', '森林狼', '112 : 108', '第4节 05:12', liveInsetReady(62, '掘金', '森林狼'), 'assets/nba_den.png', 'assets/nba_min.png')}
+      ${liveCard('凯尔特人', '76人', '88 : 90', '第3节 02:40', liveInsetLoading(), 'assets/nba_bos.png', 'assets/nba_phi.png')}
+      ${liveCard('火箭', '尼克斯', '54 : 49', '第2节 08:15', liveInsetLoading(), 'assets/nba_hou.png', 'assets/nba_nyk.png')}
+      <div style="text-align:center;font-size:12px;color:#245EA8;font-weight:600;margin-top:6px">↓ 后续卡片位置从第一帧起固定不动 ↓</div>
+    </div>`,
+    foot: 'LIVE 已出数据 / 加载中 两种内框完全等高（67dp）',
+  },
+  {
+    title: '② 比赛前瞻 · 加载首帧（新骨架）',
+    badge: '去掉 84dp 小字卡与 62dp 大闸门', bg: '#FCE8E8', fg: '#E03131',
+    body: `<div style="padding:0 16px">
+      ${sbCard('湖人', '勇士', '62 : 58', '第3节 08:40', 'assets/nba_lal.png', 'assets/nba_gsw.png')}
+      ${segHtml}
+      ${wpSkeleton()}
+      <div style="margin-top:10px;font-size:12px;color:#8A919E;padding-left:4px">↓ 下方骨架槽已按实卡尺寸连续就位…</div>
+    </div>`,
+    foot: '首屏骨架本身就够高、位置准确，加载后不跳屏',
+  },
+  {
+    title: '③ 比赛前瞻 · 数据回填后',
+    badge: '首卡位置不变 · 内容原位填回', bg: '#EAF5EE', fg: '#1F7A45',
+    body: `<div style="padding:0 16px">
+      ${sbCard('湖人', '勇士', '62 : 58', '第3节 08:40', 'assets/nba_lal.png', 'assets/nba_gsw.png')}
+      ${segHtml}
+      <div class="glass-card g26" style="padding:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;height:32px"><span style="font-size:17px;font-weight:600">胜率走势</span><span style="font-size:11px;color:#8A919E">实时赛况</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;height:55px"><span style="font-size:30px;font-weight:800;color:#E03131">58.4%</span><span style="font-size:30px;font-weight:800;color:#245EA8">41.6%</span></div>
+        <div class="bar-track" style="height:8px;margin:8px 0 14px"><div class="bar-fill" style="width:58.4%"></div></div>
+        <div style="background:#F2F4F8;border-radius:18px;padding:6px;height:162px"><div style="height:150px;border-radius:12px;background:linear-gradient(160deg, rgba(224,49,49,0.16), rgba(224,49,49,0.03) 70%, rgba(36,94,168,0.16));position:relative"><div style="position:absolute;inset:24px 16px;font-size:12px;color:#8A919E;display:flex;align-items:center;justify-content:center">胜率曲线（同一 150.dp 画布槽位）</div></div></div>
+        <div style="height:32px;display:flex;align-items:center;margin-top:8px"><div style="width:100%;height:6px;border-radius:3px;background:rgba(224,49,49,0.25)"></div></div>
+        <div style="display:flex;gap:6px;padding-top:6px">
+          <div style="flex:1;height:36px;border-radius:14px;background:#F2F4F8;text-align:center;line-height:36px;font-size:12px;color:#5A6069">Q1</div>
+          <div style="flex:1;height:36px;border-radius:14px;background:#F2F4F8;text-align:center;line-height:36px;font-size:12px;color:#5A6069">Q2</div>
+          <div style="flex:1;height:36px;border-radius:14px;background:#EEF2F8;text-align:center;line-height:36px;font-size:12px;color:#E03131;font-weight:600">Q3</div>
+          <div style="flex:1.7;height:36px;border-radius:14px;background:#F2F4F8;text-align:center;line-height:36px;font-size:12px;color:#5A6069">Q4 决胜时刻</div>
+        </div>
+      </div>
+    </div>`,
+    foot: '与图②同一手机坐标对比：外框与页签分毫未动',
+  },
+  {
+    title: '④ summary 先到、extras 还在加载',
+    badge: '拆闸门：两组互不绑架、各自就位', bg: '#EEF0F4', fg: '#3E4653',
+    body: `<div style="padding:0 16px">
+      ${sbCard('湖人', '勇士', '62 : 58', '第3节 08:40', 'assets/nba_lal.png', 'assets/nba_gsw.png')}
+      ${segHtml}
+      ${previewLoadedExtrasLoading()}
+      <div style="font-size:12px;color:#5A6069;padding:2px 4px 6px">↓ 赛季数据王（extras）仍在加载 → 用满配骨架占位</div>
+      <div style="transform:scale(0.92);transform-origin:top left;width:108.7%;margin-top:6px">${leadersSkeleton()}</div>
+    </div>`,
+    foot: 'extras 骨架内部公式严格 472dp，满配实卡同高',
+  },
+];
+
+document.getElementById('phonesRow').innerHTML = phones.map(p => `<div class="col">
+  <div class="col-title">${p.title}</div>
+  <div class="col-badge" style="background:${p.bg};color:${p.fg}">${p.badge}</div>
+  <div class="phone">${phoneTop(p.title.startsWith('①') ? '比赛' : '比赛详情')}
+    <div class="feed-in-phone">${p.body.replace('<div style="padding:0 16px">', '').replace(/<\/div>$/, '')}</div>
+    <div class="home-indicator"></div>
+  </div>
+  <div class="phone-foot">${p.foot}</div>
+</div>`).join('');
+
+// 下半部 4 张骨架卡完整 1:1 展示（去 transform 缩放）
+document.getElementById('skCardsRow').innerHTML = [
+  { html: leadersSkeleton(), t: 'A · 赛季数据王骨架（extras）', f: '公式：32+32+0.5+52+0.5 + 3×118 + 2×0.5 = ' + leadersFormulaHeight() + 'dp（旧占位仅 62dp）' },
+  { html: seasonProfSkeleton(), t: 'B · 球队对比骨架（extras）', f: '公式：32+47+0.5+44 + 7×51 + 21 = ' + seasonProfFormulaHeight() + 'dp' },
+  { html: last5Skeleton(), t: 'C · 过去 5 场对比骨架（extras）', f: '公式：外层及表头 152 + 5×40 + 44 = ' + last5FormulaHeight() + 'dp（旧为 0dp 凭空插入）' },
+  { html: wpSkeleton(), t: 'D · 胜率走势骨架（summary 加载槽）', f: '复用 WinProbReplayCard 各槽位高度 · 替代旧 84dp wp_loading 小字卡' },
+].map(x => `<div class="sk-spec-card">
+  <div class="spec-head"><div class="spec-title">${x.t}</div><div class="spec-sub">${x.f}</div></div>
+  ${x.html}
+</div>`).join('');
+
+document.title = 'READY';
+</script>
+</body>
+</html>

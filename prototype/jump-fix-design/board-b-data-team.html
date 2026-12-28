@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>数据页与球队详情跳变治理 · 等高骨架样式稿</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #E9ECF2; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: #10141F; }
+  #board { width: 1960px; padding: 38px 44px 34px; background: #E9ECF2; }
+  .h-title { font-size: 38px; font-weight: 700; }
+  .h-sub { font-size: 21px; color: #4E5664; margin-top: 12px; }
+  .h-sub2 { font-size: 19px; color: #78808E; margin-top: 8px; }
+  .row { display: flex; gap: 44px; margin-top: 26px; justify-content: center; align-items: flex-start; }
+  .col { width: 392px; flex: none; }
+  .col-title { text-align: center; font-size: 24px; font-weight: 700; height: 34px; line-height: 34px; margin-bottom: 8px; white-space: nowrap; }
+  .col-badge { margin: 0 auto 14px; width: fit-content; padding: 5px 14px; border-radius: 17px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+
+  .phone {
+    width: 392px; height: 836px; border-radius: 44px; position: relative; overflow: hidden;
+    background: radial-gradient(circle at 15% 6%, rgba(255,236,224,0.65), transparent 45%),
+                radial-gradient(circle at 88% 14%, rgba(218,232,255,0.75), transparent 48%), #EEF1F6;
+    border: 3px solid #1B2230;
+    box-shadow: 0 18px 40px rgba(16,24,32,0.13), inset 0 0 0 1px rgba(255,255,255,0.6);
+  }
+  .statusbar { height: 30px; display: flex; align-items: center; justify-content: space-between; padding: 4px 22px 0; font-size: 12.5px; font-weight: 700; }
+  .topbar { height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+  .big-title { font-size: 23px; font-weight: 700; }
+  .glass-circle { width: 35px; height: 35px; border-radius: 50%; background: rgba(255,255,255,0.88); border: 1px solid rgba(18,28,45,0.08); display: flex; align-items: center; justify-content: center; }
+  .chan-bar { margin: 2px 16px 10px; height: 40px; border-radius: 20px; background: rgba(120,118,128,0.13); border: 1px solid rgba(196,208,226,0.5); display: flex; align-items: center; padding: 0 6px; gap: 4px; }
+  .ch-pill { height: 31px; flex: 1; border-radius: 15.5px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #4E5664; font-weight: 500; }
+  .ch-pill.on { background: #FAFBFE; color: #E03131; font-weight: 700; box-shadow: 0 1px 4px rgba(16,24,32,0.09); border: 1px solid rgba(196,208,226,0.7); }
+
+  .content { padding: 0 16px; }
+  .sec-label { display: flex; justify-content: space-between; align-items: center; padding: 0 4px; margin-bottom: 8px; height: 24px; }
+  .sec-l { font-size: 14px; font-weight: 600; color: #10141F; }
+  .sec-r { font-size: 11.5px; color: #8A919E; }
+  .sec-r.loading { color: #E03131; font-weight: 600; }
+  .glass-card { background: rgba(255,255,255,0.91); border: 1px solid rgba(18,28,45,0.07); box-shadow: 0 4px 12px rgba(16,24,32,0.04), inset 0 1px 0 rgba(255,255,255,0.9); border-radius: 20px; }
+  .g26 { border-radius: 26px; }
+  .sk-block { background: rgba(120,130,150,0.16); border-radius: 6px; }
+
+  .tbl-title { font-size: 15px; font-weight: 600; line-height: 20px; margin-bottom: 8px; height: 20px; }
+  .th-row { height: 30px; display: flex; align-items: center; font-size: 11px; color: #8A919E; }
+  .hair { height: 0.5px; background: rgba(20,30,50,0.08); }
+
+  .nba-row { height: 48px; display: flex; align-items: center; font-size: 12px; color: #5A6069; }
+  .bar-mini { width: 3px; height: 16px; border-radius: 2px; background: transparent; flex: none; margin-left: 0; }
+  .grp-row { height: 24px; display: flex; align-items: center; font-size: 11px; color: #8A919E; padding-left: 9px; }
+  .sk-c { border-radius: 50%; background: rgba(120,130,150,0.18); flex: none; }
+  .sk-b { background: rgba(120,130,150,0.16); border-radius: 5px; }
+
+  .foot-phone { margin-top: 13px; text-align: center; font-size: 15.5px; font-weight: 600; line-height: 22px; color: #4E5664; min-height: 44px; }
+  .home-indicator { position: absolute; bottom: 9px; left: 50%; transform: translateX(-50%); width: 112px; height: 4.5px; border-radius: 3px; background: rgba(16,24,32,0.3); z-index: 9; }
+
+  .sk-row-wrap { display: flex; gap: 22px; margin-top: 28px; justify-content: space-between; align-items: flex-start; }
+  .sk-spec-card { width: 447px; flex: none; background: rgba(255,255,255,0.95); border: 1.5px solid #CFD8E4; border-radius: 24px; padding: 16px; }
+  .spec-head { background: #F6F8FC; border-radius: 14px; padding: 10px 12px; margin-bottom: 14px; }
+  .spec-title { font-size: 16px; font-weight: 700; }
+  .spec-sub { font-size: 12.5px; color: #4E5664; margin-top: 4px; line-height: 18px; }
+</style>
+</head>
+<body>
+<div id="board">
+  <div class="h-title">数据页（全 ESPN 积分榜）+ 球队详情（5 路并发）跳变治理 · 等高骨架样式稿</div>
+  <div class="h-sub">原则统一：① 删除所有「76dp / 66dp 单行文字 LoadingBox / SimpleMessageCard」顶替大表的做法，改为按实卡行高公式计算的同构骨架表；② 骨架阶段真实标题、表头、分组位置先到位，只有数字/队名画浅灰骨架块；③ 加载文案并入 SectionLabel 右侧状态槽（right），零额外占行。</div>
+  <div class="h-sub2">数值均已按当前代码精确计算：NBA 单分区 15 队表含 2 条 24dp 附加赛分组标签（实高 850.5dp，骨架同公式也是 850.5dp）；足球积分榜行高固定 40dp；球队 6 宫格 202dp、三席数据王 190dp、近 5 场 274dp 全部骨架与实卡严格相等。</div>
+
+  <div class="row" id="phonesRow"></div>
+  <div class="sk-row-wrap" id="skCardsRow"></div>
+
+  <div class="row" style="margin-top:26px">
+    <div class="col" style="width:462px;background:#fff;border:1.5px solid #D6DDE8;border-radius:20px;padding:18px 22px">
+      <div style="font-size:20px;font-weight:700;color:#E03131;margin-bottom:8px">① 数据页 NBA 骨架精确对位</div>
+      <div style="font-size:15px;line-height:24px;color:#2C3442">现有代码每个分区固定 15 队（east/west 各 15），并且行序列中在 rank==7 和 rank==11 前插两条 24dp 分组标签。骨架按完全相同的序列渲染：6 行骨架 + 1 个 24dp 附加赛区标签槽 + 4 行骨架 + 1 个 24dp 标签槽 + 5 行骨架，所以不仅总高 850.5dp 相等，<b>连「附加赛区」那条分割线的屏幕位置都一模一样</b>。</div>
+    </div>
+    <div class="col" style="width:462px;background:#fff;border:1.5px solid #D6DDE8;border-radius:20px;padding:18px 22px">
+      <div style="font-size:20px;font-weight:700;color:#E03131;margin-bottom:8px">② 足球首次切联赛不再「塌再弹」</div>
+      <div style="font-size:15px;line-height:24px;color:#2C3442">现状 <code>soccerStandings = emptyList()</code> 清空旧表换成 76dp LoadingBox，item key 还带联赛后缀。改法：缓存未命中时不画 LoadingBox，而是按目标联赛预期行数画骨架卡（映射常量：英超 20 / 西甲 20 / 德甲 18 / 意甲 20 / 欧冠 36，行高严格 40dp，表头 30dp + hairline 0.5 + 上下 padding 24），<b>骨架容器 key 保持稳定</b>（按槽位 key 固定），返回真实 rows 后原位替换。已有 <code>soccerCache</code> 命中的联赛保持原有秒显逻辑不变。</div>
+    </div>
+    <div class="col" style="width:462px;background:#fff;border:1.5px solid #D6DDE8;border-radius:20px;padding:18px 22px">
+      <div style="font-size:20px;font-weight:700;color:#E03131;margin-bottom:8px">③ 球队详情「概览 / 数据」替换点</div>
+      <div style="font-size:15px;line-height:24px;color:#2C3442">· 概览数据王：<code>vm.loading</code> 且 leaders 未出时把 SimpleMessageCard 换为下方 A 卡（190dp，确认无数据拉完才撤骨架）；<br>· 概览近 5 场：<code>vm.loading</code> 且 last5 为空时补下方 C 卡骨架（274dp），替换原来的 0dp 凭空插入；<br>· 数据页赛季数据：loading 分支换为下方 B 卡 6 宫格骨架（202dp，确认拉完无数据再显示原 ErrorRetryCard）；<br>· 球员场均名单表：roster 未回时骨架按 15 行（或缓存 roster 行数）× 44dp 画，公式 46.5 + N×44，替换 66dp SimpleMessageCard。</div>
+    </div>
+    <div class="col" style="width:462px;background:#fff;border:1.5px solid #D6DDE8;border-radius:20px;padding:18px 22px">
+      <div style="font-size:20px;font-weight:700;color:#E03131;margin-bottom:8px">④ 通用样式与交互约束</div>
+      <div style="font-size:15px;line-height:24px;color:#2C3442">· 骨架块颜色统一用现有 token 派生：浅色 <code>colors.text3.copy(alpha = 0.12f)</code> 或 <code>colors.innerFillStrong</code>（深浅主题自适应，不用硬编码白），圆头像用同色正圆；静态色块，<b>禁止转圈、禁止呼吸闪烁动画</b>（省 GPU 也避免视觉躁动）。<br>· 骨架卡本身不可点击、不拦截滚动手势（普通 Box，不挂 clickable）；骨架行可以挂 contentType 与实卡不同避免 LazyColumn 复用错位。<br>· 骨架→实卡切换无需额外高度动画（高度已相等），文字直接原位显示即可， reduceMotion 与普通模式表现一致。</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const skB = (w, h, r = 5) => `<div class="sk-b" style="width:${w}px;height:${h}px;border-radius:${r}px"></div>`;
+
+// NBA 单分区 15 队高度公式（严格对应代码：vPad24 + title28 + header30 + hairline0.5 + 15*48 + 2条24dp 分组标签）
+function nbaStandingFormulaHeight() { return 24 + 28 + 30 + 0.5 + 15 * 48 + 2 * 24; } // 850.5
+
+function nbaSkeletonTable(title) {
+  const row = () => `<div class="nba-row">
+    <div style="width:3px"></div><div style="width:6px"></div>
+    <div style="width:24px;display:flex;justify-content:center">${skB(10, 10, 4)}</div>
+    <div style="width:30px;display:flex;align-items:center;justify-content:center"><div class="sk-c" style="width:24px;height:24px"></div></div>
+    <div style="width:68px">${skB(38, 12, 4)}</div>
+    <div style="flex:1;display:flex;justify-content:space-between;padding:0 6px">${skB(18, 10, 4)}${skB(18, 10, 4)}${skB(28, 10, 4)}${skB(18, 10, 4)}</div>
+  </div>`;
+  return `<div class="glass-card" style="padding:12px;height:${nbaStandingFormulaHeight()}px">
+    <div class="tbl-title">${title}</div>
+    <div class="th-row" style="padding-left:9px"><span style="width:30px">#</span><span style="width:30px"></span><span style="width:68px">球队</span><div style="flex:1;display:flex;justify-content:space-between;padding:0 6px"><span>胜</span><span>负</span><span>胜率</span><span>胜差</span></div></div>
+    <div class="hair"></div>
+    ${Array.from({length: 6}, row).join('')}
+    <div class="grp-row">附加赛区（第 7–10 名）</div>
+    ${Array.from({length: 4}, row).join('')}
+    <div class="grp-row" style="position:relative;border-top:0.5px solid rgba(20,30,50,0.06)">附加赛资格线以下</div>
+    ${Array.from({length: 5}, row).join('')}
+  </div>`;
+}
+
+const NBA_TEAMS = [
+  ['掘金', 'DEN', 'nba_den.png', '1'], ['凯尔特人', 'BOS', 'nba_bos.png', '2'], ['雷霆', 'OKC', '', '3'],
+  ['森林狼', 'MIN', 'nba_min.png', '4'], ['湖人', 'LAL', 'nba_lal.png', '5'], ['尼克斯', 'NYK', 'nba_nyk.png', '6'],
+  ['勇士', 'GSW', 'nba_gsw.png', '7'], ['火箭', 'HOU', 'nba_hou.png', '8'], ['76人', 'PHI', 'nba_phi.png', '9'],
+  ['雄鹿', 'MIL', 'nba_mil.png', '10'], ['独行侠', 'DAL', '', '11'], ['太阳', 'PHX', '', '12'],
+  ['国王', 'SAC', '', '13'], ['鹈鹕', 'NOP', '', '14'], ['爵士', 'UTA', '', '15'],
+];
+function nbaRealRow(t, i) {
+  const [cn, abbr, png, rank] = t;
+  const win = 50 - i * 2, loss = 30 + i;
+  const badge = png ? `<img src="assets/${png}" style="width:24px;height:24px;object-fit:contain">` : `<div style="width:24px;height:24px;border-radius:50%;background:#EDF1F7;color:#4E5664;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center">${abbr}</div>`;
+  const bar = i < 6 ? 'background:#E03131' : (i < 10 ? 'background:#C98A00' : 'background:transparent');
+  const grp = (i === 6 ? `<div class="grp-row">附加赛区（第 7–10 名）</div>` : '') + (i === 10 ? `<div class="grp-row" style="border-top:0.5px solid rgba(20,30,50,0.08)">附加赛资格线以下</div>` : '');
+  return `${grp}<div class="nba-row">
+    <div class="bar-mini" style="${bar}"></div><div style="width:6px"></div>
+    <div style="width:24px;text-align:center;font-weight:${i<6?'700':'400'}">${rank}</div>
+    <div style="width:30px;display:flex;align-items:center;justify-content:center">${badge}</div>
+    <div style="width:68px;font-size:13px;font-weight:500;color:#10141F;white-space:nowrap">${cn}</div>
+    <div style="flex:1;display:flex;justify-content:space-between;padding:0 6px;font-variant-numeric:tabular-nums"><span>${win}</span><span>${loss}</span><span>${Math.round(win/(win+loss)*100)}%</span><span>${i===0?'—':(i*0.5).toFixed(1)}</span></div>
+  </div>`;
+}
+function nbaRealTable(title) {
+  return `<div class="glass-card" style="padding:12px">
+    <div class="tbl-title">${title}</div>
+    <div class="th-row" style="padding-left:9px"><span style="width:30px">#</span><span style="width:30px"></span><span style="width:68px">球队</span><div style="flex:1;display:flex;justify-content:space-between;padding:0 6px"><span>胜</span><span>负</span><span>胜率</span><span>胜差</span></div></div>
+    <div class="hair"></div>
+    ${NBA_TEAMS.map(nbaRealRow).join('')}
+  </div>`;
+}
+
+// 足球积分榜公式：vPad24 + header30 + hairline0.5 + n*40
+function eplFormulaHeight(n) { return 24 + 30 + 0.5 + n * 40; } // 英超 n=20 → 854.5
+function eplSkeletonCard(n, showFirstCount) {
+  const cnt = showFirstCount || n;
+  const rows = Array.from({length: cnt}, () => `<div style="height:40px;display:flex;align-items:center">
+    <div style="width:3px"></div><div style="width:6px"></div>
+    <div style="width:20px;display:flex;justify-content:center">${skB(10, 10, 4)}</div>
+    <div style="width:30px;display:flex;align-items:center;justify-content:center"><div class="sk-c" style="width:24px;height:24px"></div></div>
+    <div style="flex:1">${skB(44, 12, 4)}</div>
+    <div style="width:180px;display:flex;justify-content:space-between">${skB(12, 10, 4)}${skB(12, 10, 4)}${skB(12, 10, 4)}${skB(12, 10, 4)}${skB(16, 10, 4)}${skB(14, 10, 4)}</div>
+  </div>`).join('');
+  // 当 cnt < n 时在底部补占位 spacer 保持外高公式严格等于 eplFormulaHeight(n)
+  const padRest = cnt < n ? `<div style="height:${(n - cnt) * 40}px"></div>` : '';
+  return `<div class="glass-card" style="padding:12px;height:${eplFormulaHeight(n)}px;box-sizing:border-box">
+    <div class="th-row" style="padding-left:9px"><span style="width:26px">#</span><span style="width:30px"></span><div style="flex:1">球队</div><div style="width:180px;display:flex;justify-content:space-between"><span>赛</span><span>胜</span><span>平</span><span>负</span><span>净胜</span><span>积分</span></div></div>
+    <div class="hair"></div>
+    ${rows}${padRest}
+  </div>`;
+}
+
+// 球队详情各骨架（严格公式）
+function teamLeadersTripleSkeleton() {
+  const col = (label) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center">
+    <div style="height:16px;font-size:12px;color:#8A919E;line-height:16px">${label}</div>
+    <div style="height:6px"></div>
+    <div class="sk-c" style="width:48px;height:48px"></div>
+    <div style="height:6px"></div>
+    <div style="height:30px;display:flex;align-items:center">${skB(38, 16, 5)}</div>
+    <div style="height:4px"></div>
+    <div style="height:18px;display:flex;align-items:center">${skB(42, 10, 5)}</div>
+  </div>`;
+  return `<div class="glass-card g26" style="padding:16px">
+    <div style="height:22px;display:flex;justify-content:space-between;align-items:center"><span style="font-size:17px;font-weight:600;line-height:22px">赛季数据王</span><span style="font-size:11px;color:#8A919E;line-height:16px">常规赛场均</span></div>
+    <div style="height:8px"></div>
+    <div style="display:flex">${col('得分')}${col('篮板')}${col('助攻')}</div>
+  </div>`;
+}
+function teamLeadersTripleHeight() { return 32 + 22 + 8 + (16 + 6 + 48 + 6 + 30 + 4 + 18); } // 190
+
+function teamSixGridSkeleton() {
+  const labels = ['场均得分', '场均失分', '投篮命中率', '场均篮板', '场均助攻', '场均抢断'];
+  const cell = (l) => `<div style="flex:1;height:62px;display:flex;flex-direction:column">
+    <div style="height:16px;font-size:12px;color:#8A919E;line-height:16px">${l}</div>
+    <div style="height:3px"></div>
+    <div style="height:25px;display:flex;align-items:center">${skB(42, 16, 5)}</div>
+    <div style="height:2px"></div>
+    <div style="height:16px"></div>
+  </div>`;
+  const rowHtml = (arr) => `<div style="display:flex">${arr.map(cell).join('')}</div>`;
+  return `<div class="glass-card g26" style="padding:16px;height:${teamSixGridHeight()}px">
+    <div style="height:22px;display:flex;justify-content:space-between;align-items:center"><span style="font-size:17px;font-weight:600;line-height:22px">球队赛季数据</span><span style="font-size:11px;color:#8A919E;line-height:16px">加载中…</span></div>
+    <div style="height:12px"></div>
+    ${rowHtml(labels.slice(0, 3))}
+    <div style="height:12px"></div>
+    ${rowHtml(labels.slice(3, 6))}
+  </div>`;
+}
+function teamSixGridHeight() { return 32 + 22 + 12 + 2 * 62 + 12; } // 202
+
+function teamLast5Skeleton() {
+  const r = Array.from({length: 5}, (_, i) => `<div style="height:44px;display:flex;align-items:center;gap:8px">
+    ${skB(28, 11, 4)}<span style="width:14px;font-size:11px;color:#8A919E">vs</span><div class="sk-c" style="width:20px;height:20px"></div>${skB(36, 11, 4)}
+    <div style="flex:1"></div>${skB(20, 11, 4)}${skB(42, 12, 4)}
+  </div>${i < 4 ? '<div class="hair"></div>' : ''}`).join('');
+  return `<div class="glass-card" style="padding:12px 16px">
+    <div style="height:22px;display:flex;justify-content:space-between;align-items:center"><span style="font-size:17px;font-weight:600;line-height:22px">最近 5 场</span>${skB(34, 10, 4)}</div>
+    <div style="height:6px"></div>
+    ${r}
+  </div>`;
+}
+function teamLast5Height() { return 24 + 22 + 6 + 5 * 44 + 4 * 0.5; } // 274
+
+function teamHeaderCardSkeleton() {
+  return `<div class="glass-card g26" style="padding:16px;margin-bottom:12px;background:linear-gradient(135deg, rgba(243,224,90,0.12), rgba(255,255,255,0.92) 60%)">
+    <div style="height:74px;display:flex;align-items:center;gap:12px">
+      <img src="assets/nba_lal.png" style="width:64px;height:64px;object-fit:contain;flex:none">
+      <div style="flex:1;min-width:0">
+        <div style="font-size:20px;font-weight:700;line-height:25px">湖人</div>
+        <div style="font-size:13px;color:#5A6069;margin-top:3px;line-height:18px">NBA 球队</div>
+        <div style="height:5px"></div>
+        <div style="height:23px;display:flex;align-items:center"><div style="height:23px;width:64px;border-radius:12px;background:rgba(120,130,150,0.14)"></div></div>
+      </div>
+      <div style="height:32px;padding:0 12px;border-radius:16px;background:rgba(120,130,150,0.10);font-size:12px;color:#8A919E;display:flex;align-items:center">+ 关注</div>
+    </div>
+  </div>`;
+}
+
+const topData = (sel) => `<div class="statusbar"><span>19:30</span><span>5G ▮▮▮</span></div>
+  <div class="topbar"><div class="big-title">数据</div><div class="glass-circle">⟳</div></div>
+  <div class="chan-bar">
+    <div class="ch-pill ${sel==='NBA'?'on':''}">NBA</div><div class="ch-pill ${sel==='英超'?'on':''}">英超</div>
+    <div class="ch-pill">西甲</div><div class="ch-pill">德甲</div><div class="ch-pill">意甲</div>
+  </div>`;
+
+const phones = [
+  {
+    title: '① 数据页 NBA 排名加载首帧',
+    badge: '骨架 850.5dp ＝ 实卡 850.5dp', bg: '#FCE8E8', fg: '#E03131',
+    body: `${topData('NBA')}<div class="content">
+      <div class="sec-label"><span class="sec-l">球队排名</span><span class="sec-r loading">加载中…</span></div>
+      ${nbaSkeletonTable('东部联盟')}
+    </div>`,
+    foot: '连「附加赛区」标签位置都与真表一致（旧 LoadingBox 仅 76dp）',
+  },
+  {
+    title: '② 数据页 NBA 排名回填后',
+    badge: '同位置原位填数 · 不推走下方内容', bg: '#EAF5EE', fg: '#1F7A45',
+    body: `${topData('NBA')}<div class="content">
+      <div class="sec-label"><span class="sec-l">球队排名</span><span class="sec-r">胜场 · 负场 · 胜率 · 胜差</span></div>
+      ${nbaRealTable('东部联盟')}
+    </div>`,
+    foot: '与图①逐行对位：第 7 行附加赛标签坐标完全重合',
+  },
+  {
+    title: '③ 首次切「英超」不再塌再弹',
+    badge: '按目标联赛行数给骨架（英超 20 行）', bg: '#E8F1FC', fg: '#245EA8',
+    body: `${topData('英超')}<div class="content">
+      <div class="sec-label"><span class="sec-l">英超积分榜</span><span class="sec-r loading">加载中…</span></div>
+      ${eplSkeletonCard(20)}
+    </div>`,
+    foot: '骨架高 854.5dp = 20×40 实卡高 · 不再清空旧表变 76dp',
+  },
+  {
+    title: '④ 球队详情加载首帧（固定槽+骨架）',
+    badge: '头卡赛区槽恒高 · 下方骨架等高', bg: '#EEF0F4', fg: '#3E4653',
+    body: `<div class="statusbar"><span>19:30</span><span>5G ▮▮▮</span></div>
+      <div class="topbar"><div class="glass-circle">‹</div><div style="font-size:17px;font-weight:600">湖人</div><div style="width:35px"></div></div>
+      <div class="content">
+        ${teamHeaderCardSkeleton()}
+        <div class="seg" style="margin:0 0 12px;background:rgba(120,130,150,0.12);border-radius:18px;padding:3px;height:36px;display:flex">
+          <div style="flex:1;background:#fff;border-radius:14px;text-align:center;line-height:30px;font-size:12px;color:#E03131;font-weight:600">概览</div>
+          <div style="flex:1;text-align:center;line-height:30px;font-size:12px;color:#5A6069">赛程</div>
+          <div style="flex:1;text-align:center;line-height:30px;font-size:12px;color:#5A6069">数据</div>
+          <div style="flex:1;text-align:center;line-height:30px;font-size:12px;color:#5A6069">阵容</div>
+        </div>
+        ${teamLeadersTripleSkeleton()}
+        <div style="margin-top:12px">${teamLast5Skeleton()}</div>
+      </div>`,
+    foot: '数据王骨架 190dp 原地填充 · 近 5 场骨架 274dp 不再凭空插入',
+  },
+];
+
+document.getElementById('phonesRow').innerHTML = phones.map(p => `<div class="col">
+  <div class="col-title">${p.title}</div>
+  <div class="col-badge" style="background:${p.bg};color:${p.fg}">${p.badge}</div>
+  <div class="phone">${p.body}<div class="home-indicator"></div></div>
+  <div class="foot-phone">${p.foot}</div>
+</div>`).join('');
+
+// 下半部：球队详情剩余骨架展示（数据页骨架公式已写在图①③标注与右侧规则卡）
+document.getElementById('skCardsRow').innerHTML = [
+  { title: 'A · 概览三席数据王骨架', sub: `公式 32+22+8+(16+6+48+6+30+4+18) = ${teamLeadersTripleHeight()}dp（旧 SimpleMessageCard 仅 66dp）`, html: teamLeadersTripleSkeleton() },
+  { title: 'B · 数据页球队赛季 6 宫格骨架', sub: `公式 32+22+12 + 2×62 + 12 = ${teamSixGridHeight()}dp（旧占位仅 66dp，与实卡 202dp 严格相等）`, html: teamSixGridSkeleton() },
+  { title: 'C · 概览最近 5 场骨架（补齐 5 行 44dp）', sub: `公式 24+22+6 + 5×44 + 4×0.5 = ${teamLast5Height()}dp（旧代码 0dp 占位、数据到了凭空插入）`, html: teamLast5Skeleton() },
+].map(x => `<div class="sk-spec-card"><div class="spec-head"><div class="spec-title">${x.title}</div><div class="spec-sub">${x.sub}</div></div>${x.html}</div>`).join('') + `<div class="sk-spec-card">
+  <div class="spec-head"><div class="spec-title">D · 球员场均名单表骨架规则</div><div class="spec-sub">替换 66dp 的「正在加载球员名单…」SimpleMessageCard</div></div>
+  <div style="font-size:14px;line-height:24px;color:#2C3442;background:#F8FAFD;border-radius:12px;padding:12px 14px">
+    实表 <code>PlayerAveragesTableCard</code> 公式：<br>上下 padding 6+6 = <b>12dp</b> + 表头 <b>34dp</b> + hairline <b>0.5dp</b> + N 行 × <b>44dp</b><br>→ <b>总高 = 46.5 + N×44</b>（N 为该队 roster 人数）。<br><br>· N 取值：优先用本地已缓存的上次 roster 行数，无缓存取默认 <b>15 行</b>（高 <b>706.5dp</b>）；<br>· 行内骨架：左侧 28dp 圆骨架头像 + 姓名灰条（缩进与行内完全一致），右侧 8 列灰条；<br>· 当真实 <code>vm.roster</code> 到达后按真实行数原位渲染，名字字典异步补齐只改文字不改 44dp 行高；<br>· 同理「头卡赛区胶囊」槽位固定在左侧文字列第 3 槽（5dp 间距 + 23dp 胶囊高），无 divisionLabel 时槽位留空，<b>头卡 Row 高度恒为 74.dp</b>，下方分段控件位置永不动。
+  </div>
+</div>`;
+
+document.title = 'READY';
+</script>
+</body>
+</html>

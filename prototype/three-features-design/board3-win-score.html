@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>负方比分置灰 · 分享海报与 App 内比赛卡片样式稿</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #E9ECF2; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: #10141F; }
+  #board { width: 1980px; padding: 38px 44px 34px; background: #E9ECF2; }
+  .h-title { font-size: 38px; font-weight: 700; }
+  .h-sub { font-size: 21px; color: #4E5664; margin-top: 12px; }
+  .h-sub2 { font-size: 19px; color: #78808E; margin-top: 8px; }
+  .sec-head { font-size: 25px; font-weight: 700; margin-top: 30px; margin-left: 6px; }
+  .row { display: flex; gap: 30px; margin-top: 18px; justify-content: center; align-items: flex-start; }
+  .col { width: 450px; flex: none; }
+  .col-title { text-align: center; font-size: 22px; font-weight: 700; height: 30px; line-height: 30px; margin-bottom: 8px; white-space: nowrap; }
+  .col-badge { margin: 0 auto 12px; width: fit-content; padding: 4px 14px; border-radius: 16px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .spec-box { background: #FFFFFF; border: 1.5px solid #CFD8E4; border-radius: 24px; padding: 18px; }
+  .head-mock { background: #F2F2F7; border-radius: 18px; position: relative; overflow: hidden; }
+  .mock-card { position: absolute; left: 36px; top: 36px; width: 1008px; background: #FFFFFF; border: 2px solid #CFD8E4; border-radius: 56px; box-sizing: border-box; }
+  .pill-lg { position: absolute; left: 80px; top: 80px; height: 52px; border-radius: 26px; background: #F1F3F7; color: #3E4653; font-size: 28px; font-weight: 700; display: flex; align-items: center; padding: 0 24px; box-sizing: border-box; }
+  .date-r { position: absolute; right: 80px; top: 80px; height: 52px; display: flex; align-items: center; font-size: 28px; color: #616975; }
+  .lg-img { position: absolute; width: 150px; height: 150px; object-fit: contain; }
+  .tm-name { position: absolute; width: 220px; text-align: center; font-size: 44px; font-weight: 700; }
+  .big-score { position: absolute; left: 0; width: 1080px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+  .status-pill { position: absolute; left: 390px; width: 300px; height: 46px; border-radius: 23px; background: #F1F3F7; color: #5A6069; font-size: 26px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+
+  .app-grid { display: grid; grid-template-columns: repeat(3, 590px); gap: 26px; justify-content: center; margin-top: 18px; }
+  .app-cell { background: #FFFFFF; border: 1.5px solid #CFD8E4; border-radius: 24px; padding: 18px 20px; }
+  .app-loc { font-size: 17px; font-weight: 700; color: #C11010; margin-bottom: 4px; }
+  .app-desc { font-size: 14px; color: #616975; margin-bottom: 12px; }
+  .phone-bg { background: #F3F5FA; border-radius: 20px; padding: 14px; border: 1px solid #E4E9F2; }
+  .m-card { background: rgba(255,255,255,0.95); border: 1px solid #DFE5F0; border-radius: 20px; padding: 14px 16px; box-shadow: 0 2px 6px rgba(30,40,60,0.04); }
+  .m-card + .m-card { margin-top: 10px; }
+
+  .report-mock { position: relative; border-radius: 20px; overflow: hidden; }
+  .r-box { position: absolute; left: 36px; top: 36px; width: 1008px; border-radius: 56px; box-sizing: border-box; border-width: 2px; border-style: solid; }
+  .r-title { position: absolute; font-size: 40px; font-weight: 700; }
+  .r-sub { position: absolute; font-size: 26px; }
+  .r-list-bg { position: absolute; border-radius: 36px; }
+  .r-logo { position: absolute; width: 52px; height: 52px; object-fit: contain; }
+  .r-name { position: absolute; font-size: 33px; font-weight: 700; line-height: 1; }
+  .r-st { position: absolute; width: 220px; text-align: center; font-size: 22px; }
+  .r-hair { position: absolute; height: 2px; }
+
+  .col-foot { text-align: center; font-size: 15px; color: #4E5664; margin-top: 12px; line-height: 23px; min-height: 44px; }
+  .sum-row { display: flex; gap: 26px; margin-top: 28px; }
+  .sum-card { flex: 1; background: #FFFFFF; border: 1.5px solid #D6DDE8; border-radius: 20px; padding: 20px 24px; }
+  .sum-title { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+  .sum-text { font-size: 15.5px; color: #2C3442; line-height: 24px; margin-top: 5px; }
+</style>
+</head>
+<body>
+<div id="board">
+  <div class="h-title">「负方比分置灰」· 分享海报与 App 内比赛卡片统一规则样式稿</div>
+  <div class="h-sub">统一规则：分出胜负时<strong>只把输的那一边比分置灰</strong>（App 用 <code>colors.text2</code>，海报用 <code>pc.SUB</code>），胜方保持原 <code>colors.text1</code> / <code>pc.INK</code>，<strong>字号、字重、位置全部不变（胜方不变红、不放大）</strong>。</div>
+  <div class="h-sub2">触发条件：双方比分非空且不相等（完赛与 LIVE 进行中都按当前比分判断）；未开赛时刻（如 06:00 / 09:30）、平局、缺分一律回退原整串同色样式。冒号统一用灰色弱化，三段宽度按 measureText 精确排列，与整串绘制位置完全重合。</div>
+
+  <div class="sec-head">一、比分分享海报（比分中心 my+82、88px Bold 原坐标原字号不变）</div>
+  <div class="row" id="headRow"></div>
+
+  <div class="sec-head">二、App 内比赛比分展示（负方 colors.text2 灰 · 胜方 colors.text1 · 同字号同字重）</div>
+  <div class="app-grid" id="appGrid"></div>
+
+  <div class="sec-head">三、今日战报分享海报（40px Bold 与 cy+14 位置完全不变，仅负方换 pc.SUB）</div>
+  <div class="row" id="reportRow"></div>
+
+  <div class="sum-row">
+    <div class="sum-card">
+      <div class="sum-title" style="color:#E03131">① 纯 JVM 统一判定函数</div>
+      <div class="sum-text">· 新增纯 JVM 文件（如 <code>data/ScoreGrayLogic.kt</code>）：<code>splitLoserScore(text: String): ScoreGrayParts?</code></div>
+      <div class="sum-text">· 返回三段原文 <code>(left, sep, right)</code> 与 <code>loser</code> 标记（0=不置灰、1=左输、2=右输）</div>
+      <div class="sum-text">· 正则 <code>^(\d+)(\s*[:：]\s*)(\d+)$</code> 解析：仅当两边整数不等时 loser 为 1 或 2；相等或解析失败返回 loser=0（或 null 走原整串）</div>
+      <div class="sum-text">· <b>防时刻误判</b>：正则也会匹配到 <code>06:00</code>，因此未开赛分支（有 midTime、status=NOT_STARTED）<b>严禁调用</b>，只传给确定是比分的文本</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#E03131">② 海报绘制：measureText 精确居中</div>
+      <div class="sum-text">· 比分海报 <code>PosterBitmapRenderer</code> 只在 <code>midTime</code> 为空的 <code>else</code> 比分分支处理：字号仍 <code>scoreSize</code>、仍 <code>TF_BOLD</code>、中心仍 <code>my + 82f</code></div>
+      <div class="sum-text">· 建一个 <code>pc.INK</code> Paint 和一个 <code>pc.SUB</code> Paint（同 textSize、同 Bold、同 tnum）；左数字用胜方色、右数字用胜方色、输的那段换 SUB，冒号用 SUB</div>
+      <div class="sum-text">· 位置：<code>totalW = wL + wC + wR</code>（各自 measureText 之和），起点 <code>startX = cx - totalW/2</code>，三段依次 <code>Align.LEFT</code> 绘制并用 drawCenterY 垂直居中——比原 drawCenterY 整串绘制宽度只差冒号微小 kerning，位置不漂</div>
+      <div class="sum-text">· 战报海报 <code>ReportPosterRenderer</code> 原行位置 <code>cy + 14f</code> 不动：先对 <code>row.centerText</code> 跑原 <code>fitSize(cp, ..., 220f, 40f, 26f)</code> 得到 textSize，loser=0 时保留原 drawCenterY 行一字不改</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#E03131">③ App 内 Compose 改法与范围</div>
+      <div class="sum-text">· 通用小组件（如 <code>ColoredScoreText</code>）：输入文本、字号/行高/字重/修饰符，内部用 <code>splitLoserScore</code> 拆三段包进居中 <code>Row</code>（字重、字号、<code>tnum</code>、letterSpacing=0.sp + LiquidLineHeightStyle 与原 style 完全一致），loser=0 时直接原样渲染单个 BasicText 保证零差异</div>
+      <div class="sum-text">· 接入 6 处：<b>① MatchHorizontalCard</b>（CommonUi 横卡，未开赛不走比分）<b>② 详情比分牌</b>（MatchDetailScreen 34sp）<b>③ 首页关注赛程小卡</b>（MainShell 仅 started 时）<b>④ 战报挑选行</b>（MatchReportPickScreen 非未开赛）<b>⑤ 球队详情战绩行</b>（TeamDetailScreen 两处 own:opp）<b>⑥ 球员比赛记录行</b>（PlayerDetailScreen own:opp）</div>
+      <div class="sum-text">· 固定宽度容器（76/62/56/96dp 或 widthIn 88~112dp）一律不动，Row 设对应 Center/End 对齐防跳动</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#E03131">④ 色值、测试与红线守卫</div>
+      <div class="sum-text">· App 置灰色统一 <code>colors.text2</code>（浅 #5A6069 / 深 #A6ACB6，比 text3 更清晰）；海报统一 <code>pc.SUB</code>（浅 #616975 / 深 #A8B1BE）——色值全走 <code>pc.</code>，严禁 <code>PosterPalette.</code> 静态引用</div>
+      <div class="sum-text">· 保留 <code>renderMatchPoster(context, spec, dark = colors.isDark)</code> 原字符串与渲染器 <code>dark: Boolean = false</code> 参数（PosterDarkPaletteTest 守卫）；MatchPosterDrawSpec 与 ReportRowItem <b>不需要加新字段</b></div>
+      <div class="sum-text">· 新增纯 JVM 单测覆盖 splitLoserScore：主胜/客胜/平局/带空格冒号/非数字 null；球员单场与球队赛季海报比分可顺带复用同函数（也是 centerText/scoreText），同样只负方置灰</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const INK = '#10141F', SUB = '#616975', T2 = '#5A6069', TXT3 = '#616975';
+
+function headMock(opt) {
+  const W = 450, s = W / 1080, H = 470, my = 164;
+  let centerHtml = '';
+  const txt = opt.scoreText || `${opt.h}:${opt.a}`;
+  const fs = txt.length > 6 ? 76 : 88;
+  if (opt.loser === 0) {
+    centerHtml = `<div class="big-score" style="top:${my + 82 - fs/2}px;font-size:${fs}px;color:${INK}">${txt}</div>`;
+  } else {
+    const hCol = opt.loser === 1 ? SUB : INK;
+    const aCol = opt.loser === 2 ? SUB : INK;
+    centerHtml = `<div class="big-score" style="top:${my + 82 - fs/2}px;font-size:${fs}px">
+      <span style="color:${hCol}">${opt.h}</span><span style="color:${SUB}">${opt.sep}</span><span style="color:${aCol}">${opt.a}</span>
+    </div>`;
+  }
+  return `<div class="head-mock" style="width:${W}px;height:${(H*s).toFixed(1)}px">
+    <div style="position:absolute;left:0;top:0;width:1080px;height:${H}px;transform:scale(${s});transform-origin:top left;background:#F2F2F7">
+      <div class="mock-card" style="height:${H - 72}px"></div>
+      <div class="pill-lg">${opt.league || 'NBA常规赛'}</div>
+      <div class="date-r">${opt.date || '12月28日'}</div>
+      <img class="lg-img" src="assets/nba_lal.png" style="left:115px;top:${my}px">
+      <img class="lg-img" src="assets/nba_gsw.png" style="left:815px;top:${my}px">
+      <div class="tm-name" style="left:80px;top:${my + 160}px;color:${INK}">湖人</div>
+      <div class="tm-name" style="left:780px;top:${my + 160}px;color:${INK}">勇士</div>
+      ${centerHtml}
+      <div class="status-pill" style="top:${my + 146}px">${opt.statusText || '完赛'}</div>
+    </div>
+  </div>`;
+}
+
+document.getElementById('headRow').innerHTML = [
+  { title: '现状：两边同色同字重', badge: '整串 INK 绘制', bg: '#EEF0F4', fg: '#3E4653', opt: { scoreText: '118:105', loser: 0, statusText: '完赛' }, foot: '胜方 118 与负方 105 一样醒目，看不出谁赢' },
+  { title: '主队胜：105 置灰', badge: '胜方仍 88px INK · 负方 88px SUB', bg: '#EAF5EE', fg: '#1F7A45', opt: { h: 118, a: 105, sep: ':', loser: 2, statusText: '完赛' }, foot: '118 保持原色原大，105 变灰——一眼认出胜方且不刺眼' },
+  { title: '客队胜：102 置灰', badge: '左灰右黑 · 同字号同字重', bg: '#EAF5EE', fg: '#1F7A45', opt: { h: 102, a: 115, sep: ':', loser: 1, statusText: '完赛' }, foot: '客胜对称：左边 102 灰、右边 115 黑，颜色跟随输赢不固定边' },
+  { title: '未开赛 / 平局：保持原样', badge: 'midTime 分支与平局不动', bg: '#EEF0F4', fg: '#3E4653', opt: { scoreText: '06:00', loser: 0, statusText: '未开始', league: 'NBA常规赛 · 赛前', date: '12月29日' }, foot: '未开赛 06:00 大时刻与平局（110:110）均不置灰' },
+].map(it => `<div class="col">
+  <div class="col-title">${it.title}</div>
+  <div class="col-badge" style="background:${it.bg};color:${it.fg}">${it.badge}</div>
+  <div class="spec-box">${headMock(it.opt)}</div>
+  <div class="col-foot">${it.foot}</div>
+</div>`).join('');
+
+// App 内比赛卡 mock
+function scoreSpan(l, sep, r, loser, sizePx, weight) {
+  if (loser === 0) return `<span style="font-size:${sizePx}px;font-weight:${weight};color:#10141F;font-variant-numeric:tabular-nums">${l}${sep}${r}</span>`;
+  const lc = loser === 1 ? T2 : '#10141F', rc = loser === 2 ? T2 : '#10141F';
+  return `<span style="font-size:${sizePx}px;font-weight:${weight};font-variant-numeric:tabular-nums;white-space:nowrap"><span style="color:${lc}">${l}</span><span style="color:${T2}">${sep}</span><span style="color:${rc}">${r}</span></span>`;
+}
+const logoImg = (src, sz) => `<img src="assets/${src}" style="width:${sz}px;height:${sz}px;object-fit:contain;flex:none">`;
+const stChip = (txt, accent) => `<span style="font-size:13px;color:${accent ? '#C11010' : TXT3};font-weight:${accent ? 600 : 400}">${txt}</span>`;
+
+const appItems = [
+  {
+    loc: '① 比赛页 / 数据页横卡 MatchHorizontalCard', desc: 'CommonUi.kt · centerMain 拆三段 Row（字号 20sp Bold、宽 88~112dp 不动）',
+    html: `<div class="m-card">
+      <div style="display:flex;justify-content:space-between;font-size:13px;color:${T2};margin-bottom:10px"><span>NBA常规赛</span>${stChip('已结束 · 12月28日', false)}</div>
+      <div style="display:flex;align-items:center">
+        <div style="flex:1;display:flex;align-items:center;gap:8px">${logoImg('nba_lal.png', 32)}<b style="font-size:15px">湖人</b></div>
+        <div style="width:96px;text-align:center">${scoreSpan('118', ' : ', '105', 2, 20, 700)}<div style="font-size:11px;color:${TXT3};margin-top:2px">完赛</div></div>
+        <div style="flex:1;display:flex;align-items:center;justify-content:flex-end;gap:8px"><span style="font-size:15px">勇士</span>${logoImg('nba_gsw.png', 32)}</div>
+      </div>
+    </div>
+    <div class="m-card">
+      <div style="display:flex;align-items:center">
+        <div style="flex:1;display:flex;align-items:center;gap:8px">${logoImg('nba_den.png', 32)}<span style="font-size:15px">掘金</span></div>
+        <div style="width:96px;text-align:center">${scoreSpan('102', ' : ', '118', 1, 20, 700)}<div style="font-size:11px;color:${TXT3};margin-top:2px">完赛</div></div>
+        <div style="flex:1;display:flex;align-items:center;justify-content:flex-end;gap:8px"><b style="font-size:15px">森林狼</b>${logoImg('nba_min.png', 32)}</div>
+      </div>
+    </div>`
+  },
+  {
+    loc: '② 比赛详情比分牌 ScoreboardCard', desc: 'MatchDetailScreen.kt · 34sp ExtraBold 拆三段（34sp / 41sp 不变）',
+    html: `<div class="m-card" style="padding:16px 18px">
+      <div style="text-align:center;font-size:12px;color:${T2};margin-bottom:14px">NBA常规赛</div>
+      <div style="display:flex;align-items:center">
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:8px">${logoImg('nba_lal.png', 56)}<b style="font-size:14px">湖人</b></div>
+        <div style="display:flex;flex-direction:column;align-items:center;padding:0 12px">
+          ${scoreSpan('118', ' : ', '105', 2, 34, 800)}
+          <span style="margin-top:8px;background:rgba(193,16,16,0.1);color:#C11010;font-size:11px;padding:3px 9px;border-radius:10px">已结束</span>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:8px">${logoImg('nba_gsw.png', 56)}<b style="font-size:14px">勇士</b></div>
+      </div>
+    </div>`
+  },
+  {
+    loc: '③ 首页关注球队赛程小卡', desc: 'MainShell.kt · 仅 started 时比分走置灰 Row，时刻原样',
+    html: `<div style="display:flex;gap:10px">
+      <div class="m-card" style="flex:1;margin:0">
+        <div style="display:flex;flex-direction:column;gap:6px;font-size:13px">
+          <div style="display:flex;align-items:center;gap:6px">${logoImg('nba_lal.png', 20)}<span>湖人</span></div>
+          <div style="display:flex;align-items:center;gap:6px">${logoImg('nba_gsw.png', 20)}<span>勇士</span></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:10px">
+          <div>${scoreSpan('118', ':', '105', 2, 14, 700)}<div style="font-size:11px;color:${TXT3}">今天</div></div>
+          ${stChip('已结束', false)}
+        </div>
+      </div>
+      <div class="m-card" style="flex:1;margin:0">
+        <div style="display:flex;flex-direction:column;gap:6px;font-size:13px">
+          <div style="display:flex;align-items:center;gap:6px">${logoImg('nba_hou.png', 20)}<span>火箭</span></div>
+          <div style="display:flex;align-items:center;gap:6px">${logoImg('nba_lal.png', 20)}<span>湖人</span></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:10px">
+          <div><span style="font-size:14px;font-weight:700;color:#10141F">09:30</span><div style="font-size:11px;color:${TXT3}">明天</div></div>
+          ${stChip('未开始', false)}
+        </div>
+      </div>
+    </div>`
+  },
+  {
+    loc: '④ 战报挑选页列表行', desc: 'MatchReportPickScreen.kt · 96dp 居中对齐框不动，20sp Bold',
+    html: `<div class="m-card" style="display:flex;align-items:center;padding:12px 14px">
+      <span style="width:26px;height:26px;border-radius:50%;background:#C11010;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:15px;margin-right:10px">✓</span>
+      <div style="flex:1;display:flex;align-items:center;gap:6px;font-size:14px">${logoImg('nba_lal.png', 26)}<span>湖人</span></div>
+      <div style="width:96px;display:flex;flex-direction:column;align-items:center">${scoreSpan('118', ':', '105', 2, 20, 700)}<span style="font-size:11px;color:${TXT3}">完赛</span></div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:flex-end;gap:6px;font-size:14px"><span>勇士</span>${logoImg('nba_gsw.png', 26)}</div>
+    </div>
+    <div class="m-card" style="display:flex;align-items:center;padding:12px 14px">
+      <span style="width:26px;height:26px;border-radius:50%;border:1.5px solid #8A929E;display:inline-block;margin-right:10px;box-sizing:border-box"></span>
+      <div style="flex:1;display:flex;align-items:center;gap:6px;font-size:14px">${logoImg('nba_hou.png', 26)}<span>火箭</span></div>
+      <div style="width:96px;display:flex;flex-direction:column;align-items:center"><span style="font-size:20px;font-weight:700">09:30</span><span style="font-size:11px;color:${TXT3}">未开始</span></div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:flex-end;gap:6px;font-size:14px"><span>掘金</span>${logoImg('nba_den.png', 26)}</div>
+    </div>`
+  },
+  {
+    loc: '⑤ 球队详情近期战绩 / 赛程行', desc: 'TeamDetailScreen.kt 794 / 936 · own:opp 数值小的一边置灰',
+    html: `<div class="m-card">
+      <div style="font-size:14px;font-weight:600;margin-bottom:8px">近期战绩（球队视角 own:opp）</div>
+      <div style="display:flex;align-items:center;padding:7px 0;border-bottom:0.5px solid #E6EBF2">
+        <span style="font-size:12px;color:${TXT3};width:46px">12-26</span><span style="flex:1;font-size:13px;font-weight:500">vs 勇士</span>
+        <span style="width:26px;text-align:center;font-weight:700;font-size:12px;color:#1F7A45">W</span>
+        <div style="width:76px;text-align:right">${scoreSpan('118', ':', '105', 2, 14, 600)}</div>
+      </div>
+      <div style="display:flex;align-items:center;padding:7px 0">
+        <span style="font-size:12px;color:${TXT3};width:46px">12-24</span><span style="flex:1;font-size:13px;font-weight:500">@ 掘金</span>
+        <span style="width:26px;text-align:center;font-weight:700;font-size:12px;color:#C11010">L</span>
+        <div style="width:76px;text-align:right">${scoreSpan('102', ':', '118', 1, 14, 500)}</div>
+      </div>
+    </div>`
+  },
+  {
+    loc: '⑥ 球员比赛记录比分列 + 附加海报', desc: 'PlayerDetailScreen.kt 1350 · 同规则；球员/球队海报 centerText/scoreText 也可复用',
+    html: `<div class="m-card">
+      <div style="font-size:14px;font-weight:600;margin-bottom:8px">球员近期比赛（own:opp）</div>
+      <div style="display:flex;align-items:center;padding:6px 0">
+        <span style="font-size:11px;color:${TXT3};width:44px">12-26</span><span style="flex:1;font-size:13px;font-weight:500">vs 勇士</span>
+        <div style="width:56px;text-align:center">${scoreSpan('110', ':', '105', 2, 13, 500)}</div>
+        <span style="width:30px;text-align:center;font-size:12px;color:#1F7A45">胜</span>
+      </div>
+      <div style="display:flex;align-items:center;padding:6px 0">
+        <span style="font-size:11px;color:${TXT3};width:44px">12-24</span><span style="flex:1;font-size:13px;font-weight:500">@ 掘金</span>
+        <div style="width:56px;text-align:center">${scoreSpan('108', ':', '121', 1, 13, 500)}</div>
+        <span style="width:30px;text-align:center;font-size:12px;color:#C11010">负</span>
+      </div>
+      <div style="margin-top:8px;font-size:12px;color:${T2};line-height:18px">注：球员单场/球队近况分享海报里若画比分，同样用 splitLoserScore 只把数值小的一边换 pc.SUB 即可，字号不动。</div>
+    </div>`
+  },
+];
+
+document.getElementById('appGrid').innerHTML = appItems.map(it => `<div class="app-cell">
+  <div class="app-loc">${it.loc}</div>
+  <div class="app-desc">${it.desc}</div>
+  <div class="phone-bg">${it.html}</div>
+</div>`).join('');
+
+// 今日战报海报 mock（40px Bold 不变，负方 SUB）
+function reportMock(dark, isNew) {
+  const rows = [
+    { hl: 'nba_lal.png', al: 'nba_gsw.png', h: '湖人', a: '勇士', st: '完赛', hs: 118, as: 105, old: '118:105' },
+    { hl: 'nba_den.png', al: 'nba_min.png', h: '掘金', a: '森林狼', st: '完赛', hs: 102, as: 118, old: '102:118' },
+    { hl: 'nba_bos.png', al: 'nba_phi.png', h: '凯尔特人', a: '76人', st: '第3节 05:12', hs: 88, as: 79, isLive: true, old: '88:79' },
+    { hl: 'nba_hou.png', al: 'nba_lal.png', h: '火箭', a: '湖人', st: '未开始', hs: null, as: null, old: '09:30', noSplit: true },
+    { hl: 'nba_lal.png', al: 'nba_hou.png', h: '湖人', a: '火箭', st: '完赛', hs: 110, as: 110, old: '110:110' },
+  ];
+  const W = 610, s = W / 1080;
+  const listH = 32 + rows.length * 116;
+  const H = 220 + listH + 180 + 76 + 28 + 36 + 40;
+  const bg = dark ? '#111418' : '#F2F2F7';
+  const cardBg = dark ? '#1A1D22' : '#FFFFFF';
+  const innerBg = dark ? '#232832' : '#F4F6F9';
+  const ink = dark ? '#F2F4F8' : '#10141F';
+  const sub = dark ? '#A8B1BE' : '#616975';
+  const red = dark ? '#F66666' : '#C11010';
+  const hair = dark ? '#2D3440' : '#E6EBF2';
+
+  const listTop = 220;
+  const rowsHtml = rows.map((r, i) => {
+    const cy = listTop + 16 + i * 116 + 58;
+    const loser = (r.hs !== null && r.as !== null && r.hs !== r.as) ? (r.hs < r.as ? 1 : 2) : 0;
+    let center = '';
+    if (isNew && loser !== 0) {
+      center = `<div style="position:absolute;left:0;width:1080px;top:${cy + 14 - 24}px;height:48px;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1">
+        <span style="color:${loser === 1 ? sub : ink}">${r.hs}</span><span style="color:${sub}">:</span><span style="color:${loser === 2 ? sub : ink}">${r.as}</span>
+      </div>`;
+    } else {
+      center = `<div style="position:absolute;left:430px;top:${cy + 14 - 20}px;width:220px;text-align:center;font-size:40px;font-weight:700;color:${ink};font-variant-numeric:tabular-nums;line-height:1">${r.old}</div>`;
+    }
+    return `
+      ${i > 0 ? `<div class="r-hair" style="left:104px;width:872px;top:${cy - 58}px;background:${hair}"></div>` : ''}
+      <img class="r-logo" src="assets/${r.hl}" style="left:108px;top:${cy - 26}px">
+      <img class="r-logo" src="assets/${r.al}" style="left:920px;top:${cy - 26}px">
+      <div class="r-name" style="left:174px;top:${cy - 16}px;color:${ink}">${r.h}</div>
+      <div class="r-name" style="left:686px;width:220px;text-align:right;top:${cy - 16}px;color:${ink}">${r.a}</div>
+      <div class="r-st" style="left:430px;top:${cy - 28 - 11}px;color:${r.isLive ? red : sub};font-weight:${r.isLive ? 700 : 400}">${r.isLive ? '● ' : ''}${r.st}</div>
+      ${center}`;
+  }).join('');
+
+  return `<div class="report-mock" style="width:${W}px;height:${(H*s).toFixed(1)}px">
+    <div style="position:absolute;left:0;top:0;width:1080px;height:${H}px;transform:scale(${s});transform-origin:top left;background:${bg}">
+      <div class="r-box" style="height:${H - 72}px;background:${cardBg};border-color:${dark ? '#353D49' : '#CFD8E4'}"></div>
+      <div class="r-title" style="left:80px;top:86px;color:${ink}">精选战报</div>
+      <div class="r-sub" style="right:80px;top:90px;color:${sub}">12月28日</div>
+      <div class="r-sub" style="left:80px;top:159px;color:${sub}">自选 ${rows.length} 场 · 一域赛程精选${dark ? '（深色色板）' : ''}</div>
+      <div class="r-list-bg" style="left:80px;top:${listTop}px;width:920px;height:${listH}px;background:${innerBg}"></div>
+      ${rowsHtml}
+      <div class="r-hair" style="left:80px;width:920px;top:${listTop + listH + 36}px;background:${dark ? '#2D3440' : '#EAEFF5'}"></div>
+      <img src="assets/ic_brand_logo.png" style="position:absolute;left:80px;top:${listTop + listH + 60}px;width:44px;height:44px;border-radius:10px">
+      <div style="position:absolute;left:140px;top:${listTop + listH + 66}px;font-size:30px;font-weight:700;color:${dark ? '#E8ECF2' : '#28303D'}">一域 ONEFIELD</div>
+      <div style="position:absolute;right:80px;top:${listTop + listH + 68}px;font-size:26px;color:${sub}">不止于比赛</div>
+    </div>
+  </div>`;
+}
+
+document.getElementById('reportRow').innerHTML = [
+  { title: '今日战报 · 现状（比分均同色）', badge: '统一 40px INK Bold', bg: '#EEF0F4', fg: '#3E4653', dark: false, isNew: false, foot: '完赛、直播、未开赛时刻、平局比分看起来一样平' },
+  { title: '今日战报 · 新样式（浅色）', badge: '40px Bold 不变 · 负方 pc.SUB 灰', bg: '#EAF5EE', fg: '#1F7A45', dark: false, isNew: true, foot: '行1/2 输方置灰 · 行3 LIVE 落后方 79 置灰 · 行4 时刻 09:30 与行5 平局原样' },
+  { title: '今日战报 · 新样式（深色）', badge: '深色 pc.INK / pc.SUB #A8B1BE', bg: '#2A2F38', fg: '#F2F4F8', dark: true, isNew: true, foot: '深色下输方 #A8B1BE 灰字对比舒适，胜方亮色保持醒目' },
+].map(it => `<div class="col" style="width:610px">
+  <div class="col-title">${it.title}</div>
+  <div class="col-badge" style="background:${it.bg};color:${it.fg}">${it.badge}</div>
+  <div class="spec-box" style="padding:14px">${reportMock(it.dark, it.isNew)}</div>
+  <div class="col-foot">${it.foot}</div>
+</div>`).join('');
+
+document.title = 'READY';
+</script>
+</body>
+</html>

@@ -40,6 +40,7 @@ import coil3.compose.AsyncImage
 import com.kyant.backdrop.Backdrop
 import com.yiyu.app.data.EspnMatchMapping
 import com.yiyu.app.data.LeagueStandingRow
+import com.yiyu.app.data.SkeletonMetrics
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ErrorRetryCard
 import com.yiyu.app.ui.components.MatchTeamBadge
@@ -106,7 +107,10 @@ fun LeagueDataContent(
     ) {
         if (vm.selectedLeague == 0) {
             item(key = "ld_nba_stand_cap", contentType = "cap") {
-                SectionLabel(left = "球队排名", right = "胜场 · 负场 · 胜率 · 胜差")
+                SectionLabel(
+                    left = "球队排名",
+                    right = if (vm.nbaStandings.isEmpty() && vm.nbaStandingsLoading) "加载中…" else "胜场 · 负场 · 胜率 · 胜差",
+                )
             }
 
             val east = vm.nbaStandings.filter { it.groupLabel == "东部" }.ifEmpty { vm.nbaStandings.take(15) }
@@ -114,8 +118,11 @@ fun LeagueDataContent(
 
             when {
                 vm.nbaStandings.isEmpty() && vm.nbaStandingsLoading -> {
-                    item(key = "ld_nba_st_load", contentType = "loading") {
-                        LoadingBox("正在加载 NBA 东西部排名…")
+                    item(key = "ld_nba_east", contentType = "nba_table") {
+                        NbaStandingSkeletonCard("东部联盟")
+                    }
+                    item(key = "ld_nba_west", contentType = "nba_table") {
+                        NbaStandingSkeletonCard("西部联盟")
                     }
                 }
                 vm.nbaStandings.isEmpty() && vm.nbaStandingsError != null -> {
@@ -163,13 +170,16 @@ fun LeagueDataContent(
             val leagueLabel = cur.first
             val keySuffix = "_${cur.second}"
             item(key = "ld_epl_cap$keySuffix", contentType = "cap") {
-                SectionLabel(left = "${leagueLabel}积分榜", right = "场次 · 胜平负 · 净胜球 · 积分")
+                SectionLabel(
+                    left = "${leagueLabel}积分榜",
+                    right = if (vm.soccerStandings.isEmpty() && vm.soccerLoading) "加载中…" else "场次 · 胜平负 · 净胜球 · 积分",
+                )
             }
 
             when {
                 vm.soccerStandings.isEmpty() && vm.soccerLoading -> {
-                    item(key = "ld_epl_load$keySuffix", contentType = "loading") {
-                        LoadingBox("正在加载${leagueLabel}积分榜…")
+                    item(key = "ld_epl_table$keySuffix", contentType = "epl_table") {
+                        LeagueStandingSkeletonCard(SkeletonMetrics.expectedLeagueRows(cur.second))
                     }
                 }
                 vm.soccerStandings.isEmpty() && vm.soccerError != null -> {
@@ -221,17 +231,6 @@ private fun NoteText(text: String) {
         style = TextStyle(color = colors.text3, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
         modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 8.dp),
     )
-}
-
-@Composable
-private fun LoadingBox(text: String) {
-    val colors = LiquidTheme.colors
-    Box(
-        modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(28.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        BasicText(text, style = TextStyle(color = colors.text2, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
-    }
 }
 
 @Composable
@@ -459,21 +458,7 @@ private fun EplStandingsCard(rows: List<LeagueStandingRow>, showZoneBars: Boolea
     Column(
         modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(30.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Spacer(Modifier.width(9.dp))
-            TextCell("#", 20.dp, colors.text3, header = true)
-            Box(Modifier.width(30.dp))
-            BasicText("球队", modifier = Modifier.weight(1f), style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
-            TextCell("赛", 26.dp, colors.text3, header = true)
-            TextCell("胜", 26.dp, colors.text3, header = true)
-            TextCell("平", 26.dp, colors.text3, header = true)
-            TextCell("负", 26.dp, colors.text3, header = true)
-            TextCell("净胜", 34.dp, colors.text3, header = true)
-            TextCell("积分", 38.dp, colors.text3, header = true)
-        }
+        LeagueStandingHeaderRow()
         Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
 
         rows.forEach { row ->
@@ -509,6 +494,111 @@ private fun EplStandingsCard(rows: List<LeagueStandingRow>, showZoneBars: Boolea
                 val gd = row.goalDiff?.let { if (it > 0) "+$it" else it.toString() } ?: "—"
                 TextCell(gd, 34.dp, colors.text2)
                 TextCell((row.points ?: 0).toString(), 38.dp, colors.text1, bold = true)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LeagueStandingHeaderRow() {
+    val colors = LiquidTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth().height(30.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Spacer(Modifier.width(9.dp))
+        TextCell("#", 20.dp, colors.text3, header = true)
+        Box(Modifier.width(30.dp))
+        BasicText("球队", modifier = Modifier.weight(1f), style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
+        TextCell("赛", 26.dp, colors.text3, header = true)
+        TextCell("胜", 26.dp, colors.text3, header = true)
+        TextCell("平", 26.dp, colors.text3, header = true)
+        TextCell("负", 26.dp, colors.text3, header = true)
+        TextCell("净胜", 34.dp, colors.text3, header = true)
+        TextCell("积分", 38.dp, colors.text3, header = true)
+    }
+}
+
+@Composable
+private fun SkSmallBar(widthDp: Dp, heightDp: Dp, modifier: Modifier = Modifier) {
+    val colors = LiquidTheme.colors
+    Box(
+        modifier
+            .width(widthDp)
+            .height(heightDp)
+            .clip(RoundedCornerShape(percent = 50))
+            .background(colors.text3.copy(alpha = 0.12f)),
+    )
+}
+
+@Composable
+private fun NbaStandingSkeletonCard(title: String) {
+    val colors = LiquidTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(SkeletonMetrics.nbaStandingHeightDp().dp)
+            .glassCard(20.dp)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().height(28.dp)) {
+            BasicText(
+                title,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                style = TextStyle(color = colors.text1, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                maxLines = 1,
+            )
+        }
+        NbaStandingHeaderRow()
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+        repeat(6) { NbaStandingSkRow() }
+        NbaStandingGroupLabel("附加赛区（第 7–10 名）", showDivider = false)
+        repeat(4) { NbaStandingSkRow() }
+        NbaStandingGroupLabel("附加赛资格线以下", showDivider = true)
+        repeat(5) { NbaStandingSkRow() }
+    }
+}
+
+@Composable
+private fun NbaStandingSkRow() {
+    val colors = LiquidTheme.colors
+    Row(modifier = Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(3.dp).height(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) { SkSmallBar(12.dp, 11.dp) }
+        Box(Modifier.size(24.dp).clip(CircleShape).background(colors.text3.copy(alpha = 0.12f)))
+        Spacer(Modifier.width(6.dp))
+        Box(Modifier.width(68.dp), contentAlignment = Alignment.CenterStart) { SkSmallBar(38.dp, 12.dp) }
+        Row(modifier = Modifier.weight(1f)) {
+            repeat(4) {
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) { SkSmallBar(20.dp, 12.dp) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LeagueStandingSkeletonCard(expectedRows: Int) {
+    val colors = LiquidTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(SkeletonMetrics.leagueStandingHeightDp(expectedRows).dp)
+            .glassCard(20.dp)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+    ) {
+        LeagueStandingHeaderRow()
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+        repeat(expectedRows) {
+            Row(modifier = Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(3.dp).height(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) { SkSmallBar(10.dp, 11.dp) }
+                Box(Modifier.size(24.dp).clip(CircleShape).background(colors.text3.copy(alpha = 0.12f)))
+                Box(Modifier.weight(1f).padding(start = 6.dp), contentAlignment = Alignment.CenterStart) { SkSmallBar(48.dp, 12.dp) }
+                repeat(4) { w -> Box(Modifier.width(26.dp), contentAlignment = Alignment.Center) { SkSmallBar(12.dp, 12.dp) } }
+                Box(Modifier.width(34.dp), contentAlignment = Alignment.Center) { SkSmallBar(16.dp, 12.dp) }
+                Box(Modifier.width(38.dp), contentAlignment = Alignment.Center) { SkSmallBar(16.dp, 12.dp) }
             }
         }
     }

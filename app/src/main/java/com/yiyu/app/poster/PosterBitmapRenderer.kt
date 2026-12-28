@@ -15,6 +15,7 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import com.yiyu.app.R
 import com.yiyu.app.data.EspnMatchMapping
+import com.yiyu.app.data.splitLoserScore
 import com.yiyu.app.data.TeamBrandColors
 import com.yiyu.app.ui.components.formatProbPct
 import kotlinx.coroutines.CancellationException
@@ -76,6 +77,31 @@ internal fun drawCenterY(canvas: Canvas, text: String, cx: Float, centerY: Float
     val fm = paint.fontMetrics
     val baseline = centerY - (fm.ascent + fm.descent) / 2f
     canvas.drawText(text, cx, baseline, paint)
+}
+
+internal fun drawLoserGrayCentered(
+    canvas: Canvas,
+    text: String,
+    cx: Float,
+    centerY: Float,
+    inkPaint: Paint,
+    subPaint: Paint,
+    allowSplit: Boolean = true,
+) {
+    val p = if (allowSplit) splitLoserScore(text) else null
+    if (p == null || p.loser == 0) {
+        drawCenterY(canvas, text, cx, centerY, inkPaint, Paint.Align.CENTER)
+        return
+    }
+    val leftP = if (p.loser == 1) subPaint else inkPaint
+    val rightP = if (p.loser == 2) subPaint else inkPaint
+    val wL = leftP.measureText(p.left)
+    val wC = subPaint.measureText(p.sep)
+    val wR = rightP.measureText(p.right)
+    val startX = cx - (wL + wC + wR) / 2f
+    drawCenterY(canvas, p.left, startX, centerY, leftP, Paint.Align.LEFT)
+    drawCenterY(canvas, p.sep, startX + wL, centerY, subPaint, Paint.Align.LEFT)
+    drawCenterY(canvas, p.right, startX + wL + wC, centerY, rightP, Paint.Align.LEFT)
 }
 
 internal fun drawRound(canvas: Canvas, left: Float, top: Float, right: Float, bottom: Float, r: Float, fillPaint: Paint) {
@@ -343,7 +369,9 @@ suspend fun renderMatchPoster(context: Context, spec: MatchPosterDrawSpec, dark:
             val scoreSize = if (spec.scoreText.length > 6) 76f else 88f
             val sp = paint(pc.INK, scoreSize, TF_BOLD)
             sp.fontFeatureSettings = "tnum"
-            drawCenterY(canvas, spec.scoreText, cx, my + 82f, sp, Paint.Align.CENTER)
+            val subP = paint(pc.SUB, scoreSize, TF_BOLD)
+            subP.fontFeatureSettings = "tnum"
+            drawLoserGrayCentered(canvas, spec.scoreText, cx, my + 82f, sp, subP)
             if (spec.isLive) {
                 val stp = paint(pc.RED, 28f, TF_BOLD)
                 fitSize(stp, spec.statusText, 340f, 28f, 20f)

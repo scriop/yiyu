@@ -29,6 +29,9 @@ class PlayerDetailViewModel(
     private val repo: AppRepository,
     val athleteId: String,
 ) : ViewModel() {
+    companion object {
+        const val SEASON_SHOT_RANGE = 100
+    }
     var detail by mutableStateOf<NbaPlayerDetail?>(null)
         private set
     var loading by mutableStateOf(true)
@@ -51,6 +54,7 @@ class PlayerDetailViewModel(
     private val loadedShotIds = HashSet<String>()
     private var shotJob: Job? = null
     private var lastShotRange = 10
+    private var shotReqSeq = 0
 
     init {
         load(force = false)
@@ -71,36 +75,59 @@ class PlayerDetailViewModel(
 
     fun ensureShotsLoaded(maxGames: Int, force: Boolean = false) {
         val d = detail ?: return
-        lastShotRange = maxGames.coerceIn(1, 20)
-        val target = d.recentGames.take(maxGames).map { it.eventId }.filter { it.isNotBlank() }.distinct()
-        shotGames = target
-        shotTotalTarget = target.size
-        if (target.isEmpty()) {
-            shotLoading = false
-            shotLoadedGames = 0
-            return
+        lastShotRange = maxGames.coerceIn(1, SEASON_SHOT_RANGE)
+        val seq = ++shotReqSeq
+        shotJob?.cancel()
+
+        val syncTarget = if (maxGames <= 20) {
+            d.recentGames.take(maxGames).map { it.eventId }.filter { it.isNotBlank() }.distinct()
+        } else {
+            emptyList()
         }
-        if (shotJob?.isActive == true && !force) {
-            val done = target.count { loadedShotIds.contains(it) }
-            shotLoadedGames = done
-            shotLoading = done < target.size
-            return
+        if (maxGames <= 20) {
+            shotGames = syncTarget
+            shotTotalTarget = syncTarget.size
+            shotLoadedGames = syncTarget.count { loadedShotIds.contains(it) }
         }
-        if (shotJob?.isActive == true) shotJob?.cancel()
 
         shotJob = viewModelScope.launch {
-            shotLoading = true
+            val target = if (maxGames > 20) {
+                shotLoading = true
+                val logEvents = runCatching {
+                    repo.loadNbaPlayerSeasonGameLog(athleteId, forceRefresh = force)
+                }.getOrDefault(emptyList())
+                if (!isActive || seq != shotReqSeq) return@launch
+                val ids = logEvents.map { it.eventId }.filter { it.isNotBlank() }.distinct()
+                if (ids.isNotEmpty()) ids else d.recentGames.map { it.eventId }.filter { it.isNotBlank() }.distinct()
+            } else {
+                syncTarget
+            }
+            if (!isActive || seq != shotReqSeq) return@launch
+            shotGames = target
+            shotTotalTarget = target.size
+            shotLoadedGames = target.count { loadedShotIds.contains(it) }
+            if (target.isEmpty()) {
+                shotLoading = false
+                shotLoadedGames = 0
+                return@launch
+            }
+
             try {
                 val pending = if (force) target else target.filter { !loadedShotIds.contains(it) }
-                for (batch in pending.chunked(3)) {
-                    if (!isActive) break
+                if (pending.isEmpty()) {
+                    shotLoading = false
+                    return@launch
+                }
+                shotLoading = true
+                for (batch in pending.chunked(5)) {
+                    if (!isActive || seq != shotReqSeq) break
                     coroutineScope {
                         batch.map { eid ->
                             async {
                                 val pts = runCatching {
                                     repo.loadPlayerShotPoints(athleteId, eid, forceRefresh = force)
                                 }.getOrDefault(emptyList())
-                                if (isActive) {
+                                if (isActive && seq == shotReqSeq) {
                                     shotPointsByGame = shotPointsByGame + (eid to pts)
                                     loadedShotIds.add(eid)
                                     val curTarget = shotGames
@@ -113,7 +140,7 @@ class PlayerDetailViewModel(
                     }
                 }
             } finally {
-                if (isActive) {
+                if (isActive && seq == shotReqSeq) {
                     val curTarget = shotGames
                     shotLoadedGames = curTarget.count { loadedShotIds.contains(it) }
                     shotLoading = false

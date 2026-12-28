@@ -44,7 +44,9 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -56,6 +58,7 @@ import com.yiyu.app.data.MatchFilterLogic
 import com.yiyu.app.data.MatchItem
 import com.yiyu.app.data.MatchStatus
 import com.yiyu.app.data.MatchTeam
+import com.yiyu.app.data.splitLoserScore
 import com.yiyu.app.data.FestivalTheme
 import com.yiyu.app.data.LocalTeamLogos
 import com.yiyu.app.data.TeamBrandColors
@@ -361,6 +364,70 @@ fun MatchTeamBadge(
 }
 
 @Composable
+fun ColoredScoreText(
+    text: String,
+    color: Color,
+    mutedColor: Color,
+    fontSize: TextUnit,
+    lineHeight: TextUnit,
+    fontWeight: FontWeight,
+    modifier: Modifier = Modifier,
+    textAlign: TextAlign = TextAlign.Center,
+    enabled: Boolean = true,
+) {
+    val baseStyle = TextStyle(
+        color = color,
+        fontSize = fontSize,
+        fontWeight = fontWeight,
+        fontFeatureSettings = "tnum",
+        lineHeight = lineHeight,
+        letterSpacing = 0.sp,
+        lineHeightStyle = LiquidLineHeightStyle,
+    )
+    val p = if (enabled) splitLoserScore(text) else null
+    if (p == null || p.loser == 0) {
+        BasicText(
+            text = text,
+            style = baseStyle.copy(color = color, textAlign = textAlign),
+            modifier = modifier,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+        return
+    }
+    val leftColor = if (p.loser == 1) mutedColor else color
+    val rightColor = if (p.loser == 2) mutedColor else color
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (textAlign == TextAlign.End) Arrangement.End else if (textAlign == TextAlign.Start) Arrangement.Start else Arrangement.Center,
+    ) {
+        BasicText(
+            text = p.left,
+            style = baseStyle.copy(color = leftColor),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+        BasicText(
+            text = p.sep,
+            style = baseStyle.copy(color = mutedColor),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+        BasicText(
+            text = p.right,
+            style = baseStyle.copy(color = rightColor),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
 fun MatchHorizontalCard(
     match: MatchItem,
     espn: MatchEspnOverlay?,
@@ -370,6 +437,7 @@ fun MatchHorizontalCard(
     festivalEnabled: Boolean = true,
     festivalTheme: FestivalTheme? = null,
     motionReduced: Boolean = false,
+    probDone: Boolean = false,
 ) {
     val colors = LiquidTheme.colors
     val started = (match.status == MatchStatus.LIVE || match.status == MatchStatus.FINISHED) &&
@@ -498,33 +566,23 @@ fun MatchHorizontalCard(
                         .padding(horizontal = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    BasicText(
+                    ColoredScoreText(
                         text = centerMain,
-                        style = TextStyle(
-                            color = if (centerIsScore) colors.text1 else colors.text2,
-                            fontSize = if (centerIsScore) (if (centerMain.length > 7) 17.sp else 20.sp) else 16.sp,
-                            lineHeight = 24.sp,
-                            fontWeight = if (centerIsScore) FontWeight.Bold else FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum",
-                            letterSpacing = 0.sp,
-                            lineHeightStyle = LiquidLineHeightStyle,
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        color = if (centerIsScore) colors.text1 else colors.text2,
+                        mutedColor = colors.text2,
+                        fontSize = if (centerIsScore) (if (centerMain.length > 7) 17.sp else 20.sp) else 16.sp,
+                        lineHeight = 24.sp,
+                        fontWeight = if (centerIsScore) FontWeight.Bold else FontWeight.SemiBold,
+                        enabled = centerIsScore,
                     )
-                    if (!match.seriesScoreText.isNullOrBlank()) {
-                        BasicText(
-                            text = match.seriesScoreText!!,
-                            style = TextStyle(color = colors.text2, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                     Spacer(Modifier.height(2.dp))
+                    val seriesText = match.seriesScoreText?.takeIf { it.isNotBlank() }
+                    fun withSeries(stText: String): String =
+                        if (seriesText != null && !stText.contains(seriesText)) "$seriesText · $stText" else stText
                     when (match.status) {
-                        MatchStatus.NOT_STARTED -> StatusText(match.statusDesc.ifBlank { "未开始" }, colors.text3)
-                        MatchStatus.FINISHED -> StatusText("$timeText · ${match.statusDesc.ifBlank { "已结束" }}", colors.text3)
-                        MatchStatus.CANCELED -> StatusText(match.statusDesc.ifBlank { "已取消" }, colors.text3)
+                        MatchStatus.NOT_STARTED -> StatusText(withSeries(match.statusDesc.ifBlank { "未开始" }), colors.text3)
+                        MatchStatus.FINISHED -> StatusText(withSeries("$timeText · ${match.statusDesc.ifBlank { "已结束" }}"), colors.text3)
+                        MatchStatus.CANCELED -> StatusText(withSeries(match.statusDesc.ifBlank { "已取消" }), colors.text3)
                         MatchStatus.LIVE -> Row(
                             modifier = Modifier.widthIn(max = 110.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
@@ -536,9 +594,10 @@ fun MatchHorizontalCard(
                                     .background(colors.accent, RoundedCornerShape(percent = 50))
                             )
                             BasicText(
-                                text = match.liveStageText ?: match.statusDesc.ifBlank { "直播中" },
+                                text = withSeries(match.liveStageText ?: match.statusDesc.ifBlank { "直播中" }),
                                 style = TextStyle(color = colors.accentText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),
                             )
@@ -596,8 +655,17 @@ fun MatchHorizontalCard(
                 }
             }
 
-            if (espn != null) {
-                WinProbInset(match = match, espn = espn, motionReduced = motionReduced)
+            when {
+                MatchFilterLogic.isNbaMatch(match) &&
+                    (match.status == MatchStatus.NOT_STARTED || match.status == MatchStatus.LIVE) -> {
+                    FixedNbaProbInset(
+                        match = match,
+                        espn = espn,
+                        probDone = probDone,
+                        motionReduced = motionReduced,
+                    )
+                }
+                espn != null -> WinProbInset(match = match, espn = espn, motionReduced = motionReduced)
             }
         }
 
@@ -629,8 +697,105 @@ private fun StatusText(text: String, color: Color) {
         text = text,
         style = TextStyle(color = color, fontSize = 11.sp, fontFeatureSettings = "tnum", lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
         maxLines = 1,
+        softWrap = false,
         overflow = TextOverflow.Ellipsis,
     )
+}
+
+@Composable
+private fun FixedNbaProbInset(
+    match: MatchItem,
+    espn: MatchEspnOverlay?,
+    probDone: Boolean,
+    motionReduced: Boolean = false,
+) {
+    val colors = LiquidTheme.colors
+    val isLive = match.status == MatchStatus.LIVE
+    val title = if (isLive) "实时胜率参考" else "赛前模型预测"
+    val pre = espn?.preGameProb
+    val liveHp = espn?.liveHomePct
+    val skeletonColor = colors.text3.copy(alpha = 0.12f)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .height(67.dp)
+            .background(color = colors.innerFill, shape = RoundedCornerShape(14.dp))
+            .padding(horizontal = 11.dp, vertical = 10.dp),
+    ) {
+        when {
+            isLive && liveHp != null -> {
+                val hp = kotlin.math.round(liveHp).toInt().coerceIn(0, 100)
+                val ap = 100 - hp
+                InsetHeader("实时胜率参考", "仅供参考")
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(22.dp).padding(bottom = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BasicText(
+                        "${match.home.name} $hp%",
+                        style = TextStyle(color = colors.accentText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum", lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    )
+                    BasicText(
+                        "${match.away.name} $ap%",
+                        style = TextStyle(color = colors.awayBlue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum", lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    )
+                }
+                TwoWayBar(hp.toFloat(), motionReduced = motionReduced)
+            }
+            !isLive && pre != null -> {
+                InsetHeader(left = "赛前模型预测", right = "仅供参考")
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(22.dp).padding(bottom = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BasicText(
+                        "${match.home.name} ${formatProbPct(pre.homePct)}%",
+                        style = TextStyle(color = colors.accentText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum", lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    )
+                    BasicText(
+                        "${match.away.name} ${formatProbPct(pre.awayPct)}%",
+                        style = TextStyle(color = colors.awayBlue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum", lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    )
+                }
+                TwoWayBar(pre.homePct.toFloat(), motionReduced = motionReduced)
+            }
+            !probDone -> {
+                InsetHeader(title, "预加载中…")
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(22.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.width(54.dp).height(12.dp).clip(RoundedCornerShape(6.dp)).background(skeletonColor))
+                    Box(Modifier.width(54.dp).height(12.dp).clip(RoundedCornerShape(6.dp)).background(skeletonColor))
+                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(colors.text3.copy(alpha = 0.10f)),
+                )
+            }
+            else -> {
+                InsetHeader(title, "仅供参考")
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(27.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    BasicText(
+                        text = if (isLive) "实时胜率暂未提供" else "本场暂无赛前模型预测",
+                        style = TextStyle(color = colors.text3, fontSize = 12.sp, fontWeight = FontWeight.Normal, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

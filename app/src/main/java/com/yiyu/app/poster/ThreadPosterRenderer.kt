@@ -4,7 +4,13 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
+import coil3.BitmapImage
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,15 +29,50 @@ data class ThreadPosterDrawSpec(
     val totalImageCount: Int = 0,
 )
 
+private suspend fun loadThreadPosterImage(appContext: Context, u: String): Bitmap? = withTimeoutOrNull(2500L) {
+    try {
+        val result = SingletonImageLoader.get(appContext).execute(
+            ImageRequest.Builder(appContext)
+                .data(u)
+                .size(1080, 2400)
+                .scale(coil3.size.Scale.FIT)
+                .allowHardware(false)
+                .build(),
+        )
+        if (result !is SuccessResult) return@withTimeoutOrNull null
+        val image = result.image
+        if (image is BitmapImage) {
+            val b = image.bitmap
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                if (b.config == Bitmap.Config.HARDWARE) b.copy(Bitmap.Config.ARGB_8888, false) else b
+            } else {
+                b
+            }
+        } else if (image.width > 0 && image.height > 0) {
+            val w = image.width.coerceAtMost(1080)
+            val h = image.height.coerceAtMost(2400)
+            val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = Canvas(out)
+            c.scale(w.toFloat() / image.width, h.toFloat() / image.height)
+            image.draw(c)
+            out
+        } else {
+            null
+        }
+    } catch (ce: CancellationException) {
+        throw ce
+    } catch (_: Exception) {
+        null
+    }
+}
+
 suspend fun renderThreadPoster(context: Context, spec: ThreadPosterDrawSpec, dark: Boolean = false): Bitmap = withContext(Dispatchers.IO) {
     val pc = posterColorsFor(dark)
     val appContext = context.applicationContext
     val loadedImg: Bitmap? = if (!spec.imageUrl.isNullOrBlank()) {
+        val u = normImgUrl(spec.imageUrl) ?: spec.imageUrl
         try {
-            withTimeoutOrNull(2500L) {
-                val u = normImgUrl(spec.imageUrl) ?: spec.imageUrl
-                loadOneImage(appContext, u, 1080)
-            }
+            loadThreadPosterImage(appContext, u)
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: Exception) {
@@ -87,17 +128,18 @@ suspend fun renderThreadPoster(context: Context, spec: ThreadPosterDrawSpec, dar
     }
 
     if (L.imgBox != null && hasImg && boxSpec != null) {
-        drawRound(canvas, L.imgBox.left.toFloat(), L.imgBox.top.toFloat(), L.imgBox.right.toFloat(), L.imgBox.bottom.toFloat(), 28f, paint(pc.INNER, 10f, TF_NORMAL))
-        val cxImg = L.imgBox.left + L.imgBox.width / 2f
-        val cyImg = L.imgBox.top + L.imgBox.height / 2f
         val dst = RectF(
-            cxImg - boxSpec.drawW / 2f,
-            cyImg - boxSpec.drawH / 2f,
-            cxImg + boxSpec.drawW / 2f,
-            cyImg + boxSpec.drawH / 2f,
+            L.imgBox.left.toFloat(),
+            L.imgBox.top.toFloat(),
+            L.imgBox.right.toFloat(),
+            L.imgBox.bottom.toFloat(),
         )
         val imgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val clip = Path().apply { addRoundRect(dst, 28f, 28f, Path.Direction.CW) }
+        canvas.save()
+        canvas.clipPath(clip)
         canvas.drawBitmap(loadedImg, null, dst, imgPaint)
+        canvas.restore()
 
         if (spec.totalImageCount > 1) {
             val countTxt = "共 ${minOf(spec.totalImageCount, 99)} 图 · 查看原帖"

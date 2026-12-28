@@ -159,7 +159,9 @@ suspend fun renderPlayerSinglePoster(context: Context, d: PlayerSinglePosterData
     val scoreP = paint(if (d.isPre) pc.SUB else pc.INK, scoreSize, TF_BOLD)
     scoreP.fontFeatureSettings = "tnum"
     fitSize(scoreP, d.centerText, 256f, scoreSize, 40f)
-    drawCenterY(canvas, d.centerText, cx, b.top + 62f, scoreP, Paint.Align.CENTER)
+    val subScoreP = paint(pc.SUB, scoreP.textSize, TF_BOLD)
+    subScoreP.fontFeatureSettings = "tnum"
+    drawLoserGrayCentered(canvas, d.centerText, cx, b.top + 62f, scoreP, subScoreP, allowSplit = !d.isPre)
 
     if (d.isLive) {
         val stp = paint(pc.RED, 24f, TF_BOLD)

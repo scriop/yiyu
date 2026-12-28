@@ -83,13 +83,9 @@ fun posterImageUrls(blocks: List<ContentBlock>): List<String> {
 
 fun posterImageBoxSpec(imgW: Int, imgH: Int): PosterImageBoxSpec {
     if (imgW <= 0 || imgH <= 0) return PosterImageBoxSpec(boxH = 120, drawW = 0, drawH = 0)
-    val maxImgW = 920 - 24
-    val maxImgH = 460 - 24
-    val sc = minOf(maxImgW.toFloat() / imgW.toFloat(), maxImgH.toFloat() / imgH.toFloat())
-    val dw = (imgW * sc).roundToInt()
-    val dh = (imgH * sc).roundToInt()
-    val boxH = (dh + 24).coerceAtMost(460).coerceAtLeast(120)
-    return PosterImageBoxSpec(boxH = boxH, drawW = dw, drawH = dh)
+    val dw = 920
+    val dh = (imgH * 920.0 / imgW).roundToInt().coerceAtLeast(1)
+    return PosterImageBoxSpec(boxH = dh, drawW = dw, drawH = dh)
 }
 
 fun computeThreadPosterLayout(titleLines: Int, bodyLines: Int, imageBoxH: Int?): ThreadPosterLayout {
