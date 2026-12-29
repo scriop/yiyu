@@ -14,6 +14,29 @@ val keyProps = Properties().apply {
     if (keyPropsFile.exists()) FileInputStream(keyPropsFile).use { load(it) }
 }
 
+val releaseVersionCode = 35
+val releaseVersionName = "1.0.7"
+val betaBaseVersionName = releaseVersionName.substringBeforeLast('.') + "." + (releaseVersionName.substringAfterLast('.').toIntOrNull()?.plus(1) ?: 1)
+val betaVersionFile = rootProject.file("build/beta-version.properties")
+val betaProps = Properties().apply {
+    if (betaVersionFile.exists()) FileInputStream(betaVersionFile).use { load(it) }
+}
+val requestedTaskNames = gradle.startParameter.taskRequests.flatMap { it.args }.map { it.substringAfterLast(':') }
+val debugApkRequested = requestedTaskNames.any { it in setOf("assembleDebug", "installDebug") }
+val releaseApkRequested = "assembleRelease" in requestedTaskNames
+val savedMaxVersionCode = betaProps.getProperty("versionCode")?.toIntOrNull() ?: (releaseVersionCode - 1)
+val savedBetaNumber = betaProps.getProperty("betaVersion")?.toIntOrNull() ?: 0
+val nextDebugVersionCode = maxOf(savedMaxVersionCode + 1, releaseVersionCode + 1)
+val nextBetaNumber = savedBetaNumber + 1
+if (debugApkRequested) {
+    betaVersionFile.parentFile.mkdirs()
+    betaVersionFile.writeText("versionCode=$nextDebugVersionCode\nbetaVersion=$nextBetaNumber\n")
+} else if (releaseApkRequested) {
+    betaVersionFile.parentFile.mkdirs()
+    betaVersionFile.writeText("versionCode=${maxOf(savedMaxVersionCode, releaseVersionCode)}\nbetaVersion=0\n")
+}
+val betaVersionName = "$betaBaseVersionName-beta.$nextBetaNumber"
+
 android {
     namespace = "com.yiyu.app"
     compileSdk = 37
@@ -23,8 +46,8 @@ android {
         applicationId = "com.yiyu.app"
         minSdk = 24
         targetSdk = 37
-        versionCode = 7
-        versionName = "1.0.6"
+        versionCode = if (debugApkRequested) nextDebugVersionCode else releaseVersionCode
+        versionName = if (debugApkRequested) betaVersionName else releaseVersionName
     }
 
     signingConfigs {

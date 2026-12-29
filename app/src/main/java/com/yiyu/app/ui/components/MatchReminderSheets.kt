@@ -25,11 +25,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -52,6 +54,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,10 +65,14 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yiyu.app.data.MatchStatus
 import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.remind.MatchReminderManager
 import com.yiyu.app.remind.MatchReminderItem
+import com.yiyu.app.remind.MatchResultReminderLogic
+import com.yiyu.app.remind.MatchResultReminderManager
 import com.yiyu.app.ui.liquidglass.AppHapticLogic
+import com.yiyu.app.ui.liquidglass.GlassSwitch
 import com.yiyu.app.ui.liquidglass.LargeSegmentedControl
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
@@ -92,6 +99,10 @@ fun MatchReminderSheetDialog(
     settingsStore: SettingsStore,
     onOpenCalendar: () -> Unit,
     onDismiss: () -> Unit,
+    matchStatus: MatchStatus = MatchStatus.NOT_STARTED,
+    liveStageText: String? = null,
+    homeScore: Int? = null,
+    awayScore: Int? = null,
 ) {
     val colors = LiquidTheme.colors
     val context = LocalContext.current
@@ -108,12 +119,31 @@ fun MatchReminderSheetDialog(
     }
     var stage by remember { mutableStateOf("main") }
     var permanentlyDenied by rememberSaveable { mutableStateOf(false) }
+    var permPurpose by rememberSaveable { mutableStateOf("pre") }
 
     val routeWithEvent = remember(route) {
         route.copy(homeName = homeName, awayName = awayName, startTimeMs = startTimeMs)
     }
 
+    val resultId = MatchResultReminderLogic.resultIdOf(reminderId)
+    val existingResultItem = remember(settings.matchResultRemindersJson) {
+        MatchResultReminderManager.activeItems(settingsStore).firstOrNull { it.id == resultId }
+    }
+    val resultEnabled = existingResultItem != null
+    val resultSupported = route.matchId.isNotBlank() && (route.sportKind == "BASKETBALL" || route.leaguePath == "soccer/eng.1")
+
+    val view = LocalView.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+
+    fun canNotifyNow(): Boolean {
+        val enabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        val perm = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        return enabled && perm
+    }
+
     fun doSchedule(lead: Int) {
+        permPurpose = "pre"
         val now = System.currentTimeMillis()
         val trig = MatchReminderManager.triggerAtMs(startTimeMs, lead, now)
         if (trig == null) {
@@ -144,20 +174,64 @@ fun MatchReminderSheetDialog(
         }
     }
 
-    fun canNotifyNow(): Boolean {
-        val enabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
-        val perm = Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        return enabled && perm
+    fun enableResult() {
+        val now = System.currentTimeMillis()
+        val trig = MatchResultReminderLogic.initialTriggerAtMs(
+            startTimeMs,
+            now,
+            route.sportKind == "BASKETBALL",
+        )
+        if (trig == null) {
+            LiquidToastBus.show("提醒设置失败，请稍后重试")
+            return
+        }
+        val item = com.yiyu.app.remind.MatchResultReminderItem(
+            id = resultId,
+            homeName = homeName,
+            awayName = awayName,
+            startTimeMs = startTimeMs,
+            triggerAtMs = trig,
+            expireAtMs = startTimeMs + MatchResultReminderLogic.RESULT_EXPIRE_WINDOW_MS,
+            routeJson = MatchReminderManager.encodeRoute(routeWithEvent),
+        )
+        val ok = MatchResultReminderManager.schedule(context, settingsStore, item)
+        if (ok) {
+            stage = "main"
+            LiquidToastBus.show("已开启完赛比分提醒")
+        } else {
+            LiquidToastBus.show("提醒设置失败，请稍后重试")
+        }
     }
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         stage = "main"
         if (granted) {
-            doSchedule(selectedLead)
+            if (permPurpose == "result") enableResult() else doSchedule(selectedLead)
         } else {
             permanentlyDenied = true
             LiquidToastBus.show("未获得通知权限，可在系统设置中开启")
+        }
+    }
+
+    val onResultToggle: (Boolean) -> Unit = { enable ->
+        if (!enable) {
+            MatchResultReminderManager.cancel(context, settingsStore, resultId)
+            LiquidToastBus.show("已关闭完赛比分提醒")
+        } else if (canNotifyNow()) {
+            enableResult()
+        } else {
+            permPurpose = "result"
+            if (!settings.remindPermGuideShown) {
+                settingsStore.setRemindPermGuideShown(true)
+                stage = "perm"
+            } else {
+                if (permanentlyDenied || !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+                    openSystemNotificationSettings(context)
+                    LiquidToastBus.show("请在系统设置中开启通知权限")
+                } else {
+                    permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
         }
     }
 
@@ -172,8 +246,6 @@ fun MatchReminderSheetDialog(
     }
 
     val reduceMotion = LocalMotionReduced.current
-    val view = LocalView.current
-    val hapticsEnabled = LocalHapticsEnabled.current
     val density = LocalDensity.current
     val dragY = remember { Animatable(0f, Float.VectorConverter) }
     var panelHeightPx by remember { mutableIntStateOf(600) }
@@ -333,15 +405,25 @@ fun MatchReminderSheetDialog(
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 Column(modifier = Modifier.padding(start = 8.dp, end = 8.dp)) {
-                                    BasicText("比赛开赛提醒", style = sText(colors.text1, 17, 22, FontWeight.SemiBold), maxLines = 1)
+                                    BasicText("比赛提醒", style = sText(colors.text1, 17, 22, FontWeight.SemiBold), maxLines = 1)
                                     Spacer(Modifier.height(10.dp))
-                                    BasicText(
-                                        "${homeName} vs ${awayName} · ${formatFullDateTime(startTimeMs)}",
-                                        style = sText(colors.text2, 15, 22, FontWeight.Normal),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    if (existing != null) {
+                                    if (matchStatus == MatchStatus.NOT_STARTED) {
+                                        BasicText(
+                                            "${homeName} vs ${awayName} · ${formatFullDateTime(startTimeMs)}",
+                                            style = sText(colors.text2, 15, 22, FontWeight.Normal),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    } else {
+                                        val stLabel = liveStageText?.takeIf { it.isNotBlank() } ?: "进行中"
+                                        BasicText(
+                                            text = if (homeScore != null && awayScore != null) "$homeName $homeScore - $awayScore $awayName · $stLabel" else "$homeName vs $awayName · 进行中",
+                                            style = sText(colors.text2, 15, 22, FontWeight.Normal),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    if (existing != null && matchStatus == MatchStatus.NOT_STARTED) {
                                         Spacer(Modifier.height(4.dp))
                                         BasicText(
                                             "已开启本机提醒 · ${formatClockHm(existing.triggerAtMs)} 通知",
@@ -351,19 +433,25 @@ fun MatchReminderSheetDialog(
                                         )
                                     }
                                 }
-                                Spacer(Modifier.height(24.dp))
-                                LargeSegmentedControl(
-                                    options = listOf("15 分钟", "30 分钟", "1 小时"),
-                                    selectedIndex = listOf(15, 30, 60).indexOf(selectedLead).coerceAtLeast(0),
-                                    onSelected = onSegmentChange,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    backdrop = null,
-                                )
-                                Spacer(Modifier.height(14.dp))
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+
+                                if (matchStatus == MatchStatus.NOT_STARTED) {
+                                    BasicText(
+                                        text = "开赛提醒",
+                                        style = sText(colors.text2, 13, 18, FontWeight.SemiBold),
+                                        modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 8.dp),
+                                        maxLines = 1,
+                                    )
+                                    LargeSegmentedControl(
+                                        options = listOf("15 分钟", "30 分钟", "1 小时"),
+                                        selectedIndex = listOf(15, 30, 60).indexOf(selectedLead).coerceAtLeast(0),
+                                        onSelected = onSegmentChange,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        backdrop = null,
+                                    )
+                                    Spacer(Modifier.height(14.dp))
                                     if (isEnabled) {
                                         LiquidDialogButton(
-                                            text = "关闭本机提醒",
+                                            text = "关闭开赛提醒",
                                             primary = false,
                                             destructive = true,
                                             modifier = Modifier.fillMaxWidth(),
@@ -375,7 +463,7 @@ fun MatchReminderSheetDialog(
                                         )
                                     } else {
                                         LiquidDialogButton(
-                                            text = "开启本机提醒",
+                                            text = "开启开赛提醒",
                                             primary = true,
                                             modifier = Modifier.fillMaxWidth(),
                                             onClick = {
@@ -383,11 +471,12 @@ fun MatchReminderSheetDialog(
                                                     LiquidToastBus.show("比赛已开始，无需设置提醒")
                                                 } else if (canNotifyNow()) {
                                                     doSchedule(selectedLead)
-                                                } else if (!settings.remindPermGuideShown) {
-                                                    settingsStore.setRemindPermGuideShown(true)
-                                                    stage = "perm"
                                                 } else {
-                                                    if (permanentlyDenied || !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+                                                    permPurpose = "pre"
+                                                    if (!settings.remindPermGuideShown) {
+                                                        settingsStore.setRemindPermGuideShown(true)
+                                                        stage = "perm"
+                                                    } else if (permanentlyDenied || !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
                                                         openSystemNotificationSettings(context)
                                                         LiquidToastBus.show("请在系统设置中开启通知权限")
                                                     } else {
@@ -397,17 +486,94 @@ fun MatchReminderSheetDialog(
                                             },
                                         )
                                     }
-                                    LiquidDialogButton(
-                                        text = "写入系统日历",
-                                        primary = false,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        onClick = {
-                                            onDismiss()
-                                            onOpenCalendar()
-                                        },
+                                }
+
+                                Spacer(Modifier.height(16.dp))
+                                val resultSubText = when {
+                                    !resultSupported -> "本赛事暂不支持完赛比分提醒"
+                                    existingResultItem != null -> "已开启 · 约 ${formatClockHm(existingResultItem.triggerAtMs)} 起自动检查比分"
+                                    else -> {
+                                        val now = System.currentTimeMillis()
+                                        val trig = MatchResultReminderLogic.initialTriggerAtMs(
+                                            startTimeMs,
+                                            now,
+                                            route.sportKind == "BASKETBALL",
+                                        )
+                                        when {
+                                            trig == null -> "本赛事暂不支持完赛比分提醒"
+                                            trig - now < 60_000L -> "完赛自动推送比分 · 开启后 10 秒首次检查"
+                                            else -> "完赛自动推送比分 · 预计约 ${formatClockHm(trig)}"
+                                        }
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(colors.innerFill)
+                                        .heightIn(min = 64.dp)
+                                        .toggleable(
+                                            value = resultEnabled,
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            enabled = resultSupported,
+                                            role = Role.Switch,
+                                            onValueChange = { v ->
+                                                if (hapticsEnabled) view.performHapticFeedback(AppHapticLogic.constantForToggle())
+                                                onResultToggle(v)
+                                            },
+                                        )
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        BasicText("完赛比分提醒", style = sText(colors.text1, 15, 20, FontWeight.Medium), maxLines = 1, softWrap = false)
+                                        Spacer(Modifier.height(3.dp))
+                                        BasicText(
+                                            text = resultSubText,
+                                            style = sText(colors.text3, 12, 16),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    GlassSwitch(
+                                        checked = resultEnabled,
+                                        onCheckedChange = onResultToggle,
+                                        enabled = resultSupported,
+                                        reduceMotion = LocalMotionReduced.current,
                                     )
+                                }
+
+                                if (matchStatus == MatchStatus.NOT_STARTED) {
+                                    Spacer(Modifier.height(14.dp))
+                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        LiquidDialogButton(
+                                            text = "写入系统日历",
+                                            primary = false,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            onClick = {
+                                                onDismiss()
+                                                onOpenCalendar()
+                                            },
+                                        )
+                                        LiquidDialogButton(
+                                            text = "取消",
+                                            primary = false,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            onClick = onDismiss,
+                                        )
+                                    }
+                                } else {
+                                    BasicText(
+                                        text = "本机定时检查比分，若届时未结束（如加时）将每 30 分钟自动重查，完赛后立即推送最终比分通知。",
+                                        style = sText(colors.text3, 12, 16),
+                                        modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
+                                    )
+                                    Spacer(Modifier.height(14.dp))
                                     LiquidDialogButton(
-                                        text = "取消",
+                                        text = "完成",
                                         primary = false,
                                         modifier = Modifier.fillMaxWidth(),
                                         onClick = onDismiss,
@@ -433,10 +599,17 @@ fun MatchReminderSheetDialog(
                         LiquidDialogPanel(modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(14.dp)) {
                                 Column(modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
-                                    BasicText("开启开赛提醒通知", style = sText(colors.text1, 17, 22, FontWeight.SemiBold))
+                                    BasicText(
+                                        if (permPurpose == "result") "开启完赛比分通知" else "开启开赛提醒通知",
+                                        style = sText(colors.text1, 17, 22, FontWeight.SemiBold),
+                                    )
                                     Spacer(Modifier.height(10.dp))
                                     BasicText(
-                                        "需要发送系统通知，才能在你设定的开赛前时间提醒。通知仅由本机定时触发，不收集任何信息。",
+                                        if (permPurpose == "result") {
+                                            "需要发送系统通知，才能在比赛结束后推送最终比分与单节比分。通知仅由本机定时检查触发，不收集任何信息。"
+                                        } else {
+                                            "需要发送系统通知，才能在你设定的开赛前时间提醒。通知仅由本机定时触发，不收集任何信息。"
+                                        },
                                         style = sText(colors.text2, 15, 22, FontWeight.Normal),
                                     )
                                 }
@@ -450,7 +623,7 @@ fun MatchReminderSheetDialog(
                                         text = "暂不开启",
                                         primary = false,
                                         modifier = Modifier.weight(1f),
-                                        onClick = onDismiss,
+                                        onClick = { if (permPurpose == "result") stage = "main" else onDismiss() },
                                     )
                                     LiquidDialogButton(
                                         text = if (permanentlyDenied) "去系统设置" else "开启通知",

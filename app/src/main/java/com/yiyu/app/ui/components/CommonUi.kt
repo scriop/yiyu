@@ -665,7 +665,20 @@ fun MatchHorizontalCard(
                         motionReduced = motionReduced,
                     )
                 }
-                espn != null -> WinProbInset(match = match, espn = espn, motionReduced = motionReduced)
+                MatchFilterLogic.isNbaMatch(match) &&
+                    match.status == MatchStatus.FINISHED &&
+                    MatchFilterLogic.shouldShowPreGameProbOnCard(match) &&
+                    espn?.preGameProb != null -> {
+                    FixedNbaProbInset(
+                        match = match,
+                        espn = espn,
+                        probDone = true,
+                        motionReduced = motionReduced,
+                    )
+                }
+                !MatchFilterLogic.isNbaMatch(match) && espn != null -> {
+                    WinProbInset(match = match, espn = espn, motionReduced = motionReduced)
+                }
             }
         }
 

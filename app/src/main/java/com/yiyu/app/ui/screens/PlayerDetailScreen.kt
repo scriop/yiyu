@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -57,14 +60,18 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.yiyu.app.data.EspnMatchMapping
@@ -72,6 +79,7 @@ import com.yiyu.app.data.NbaPlayerCareerSeason
 import com.yiyu.app.data.NbaPlayerDetail
 import com.yiyu.app.data.NbaPlayerGameLogItem
 import com.yiyu.app.data.NbaPlayerProfile
+import com.yiyu.app.data.NbaPlayerSeasonAverages
 import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.data.ShotChartMath
 import com.yiyu.app.data.ShotPoint
@@ -93,6 +101,7 @@ import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.TopBarIconButton
 import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.components.pressScaleFeedback
+import com.yiyu.app.ui.components.liquidRowPress
 import com.yiyu.app.ui.liquidglass.solidGlassButton
 import com.yiyu.app.ui.navigation.MatchDetailRoute
 import com.yiyu.app.ui.navigation.TeamDetailRoute
@@ -338,11 +347,65 @@ fun PlayerDetailScreen(
                     }
                 }
 
+                item(key = "pd_season_type_seg", contentType = "season_type_seg") {
+                    Box(modifier = Modifier.fillMaxWidth().height(44.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .fillMaxWidth()
+                                .height(32.dp)
+                                .clip(Capsule())
+                                .background(colors.innerFill),
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            listOf(
+                                Pair(PlayerDetailViewModel.REG_TYPE, "常规赛"),
+                                Pair(PlayerDetailViewModel.POST_TYPE, "季后赛"),
+                            ).forEach { (type, label) ->
+                                val selected = vm.statSeasonType == type
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .clickable(interactionSource = null, indication = null, role = Role.Tab) { vm.setSeasonType(type) },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(28.dp)
+                                            .then(if (selected) Modifier.solidGlassButton(Capsule()) else Modifier),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        BasicText(
+                                            text = label,
+                                            style = TextStyle(
+                                                color = if (selected) colors.accentText else colors.text2,
+                                                fontSize = 13.sp,
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                lineHeight = 18.sp,
+                                                letterSpacing = 0.sp,
+                                                lineHeightStyle = LiquidLineHeightStyle,
+                                            ),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if (d != null) {
                     item(key = "pd_avg", contentType = "averages") {
                         SeasonAveragesCard(
+                            vm = vm,
                             d = d,
-                            onRetry = { vm.refresh() },
+                            onRetry = { vm.retrySeason() },
                             motionReduced = motionReduced,
                         )
                     }
@@ -355,13 +418,15 @@ fun PlayerDetailScreen(
                         }
                     }
                     item(key = "pd_trend", contentType = "trend") {
-                        TrendCard(games = d.recentGames, motionReduced = motionReduced)
+                        TrendCard(games = vm.displayGames, motionReduced = motionReduced)
                     }
                     item(key = "pd_recent", contentType = "recent") {
                         RecentGamesCard(
                             detail = d,
                             onOpenMatch = onOpenMatch,
                             motionReduced = motionReduced,
+                            overrideGames = vm.displayGames,
+                            isPlayoff = vm.statSeasonType == PlayerDetailViewModel.POST_TYPE,
                         )
                     }
                 } else if (vm.loading) {
@@ -536,92 +601,233 @@ private fun hexColorOrNull(hex: String?): Color? =
     hex?.let { runCatching { Color(it.removePrefix("#").toLong(16) or 0xFF000000L) }.getOrNull() }
 
 @Composable
-private fun SeasonAveragesCard(d: NbaPlayerDetail, onRetry: () -> Unit, motionReduced: Boolean) {
+private fun SeasonAveragesCard(vm: PlayerDetailViewModel, d: NbaPlayerDetail, onRetry: () -> Unit, motionReduced: Boolean) {
     val colors = LiquidTheme.colors
-    val av = d.averages
+    val density = LocalDensity.current
+    val isPost = vm.statSeasonType == PlayerDetailViewModel.POST_TYPE
+    val isCareer = vm.selectedSeasonYear == PlayerDetailViewModel.CAREER_YEAR
+    val av = vm.displayedAverages ?: NbaPlayerSeasonAverages()
+    var menuOpen by remember { mutableStateOf(false) }
+
     Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(16.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            BasicText("赛季场均", style = pStyle(colors.text1, 17, 22, FontWeight.SemiBold), maxLines = 1)
-            val rightText = if (av.seasonLabel.isNotBlank()) {
-                "${av.seasonLabel} · 出场 ${av.stats["gamesPlayed"] ?: "—"} 场"
-            } else {
-                "出场 ${av.stats["gamesPlayed"] ?: "—"} 场"
-            }
-            BasicText(rightText, style = pStyle(colors.text3, 11, 16), maxLines = 1, softWrap = false)
-        }
-
-        if (av.stats.isEmpty()) {
-            Spacer(Modifier.height(14.dp))
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                BasicText("暂无本赛季场均数据", style = pStyle(colors.text2, 13, 18), maxLines = 1)
-            }
-            Spacer(Modifier.height(8.dp))
-            PdChip(text = "重试", selected = true, onClick = onRetry, motionReduced = motionReduced, visualHeight = 32.dp)
-            return@Column
-        }
-
-        Row(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
-            listOf(
-                Triple("avgPoints", "得分", true),
-                Triple("avgRebounds", "篮板", false),
-                Triple("avgAssists", "助攻", false),
-            ).forEach { (key, label, primary) ->
-                val rank = d.averagesRanks[key]
-                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    BasicText(
-                        av.stats[key] ?: "—",
-                        style = pStyle(if (primary) colors.accentText else colors.text1, 24, 30, FontWeight.ExtraBold, TextAlign.Center, tnum = true),
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    BasicText(label, style = pStyle(colors.text2, 12, 16), maxLines = 1)
-                    Spacer(Modifier.height(2.dp))
-                    Box(modifier = Modifier.height(16.dp), contentAlignment = Alignment.Center) {
-                        if (rank != null && rank > 0) {
-                            BasicText(
-                                "联盟第 $rank",
-                                style = pStyle(
-                                    if (primary && rank == 1) colors.accentText else colors.text3,
-                                    11,
-                                    15,
-                                    if (primary && rank == 1) FontWeight.Medium else FontWeight.Normal,
-                                    TextAlign.Center,
-                                ),
-                                maxLines = 1,
-                                softWrap = false,
-                            )
+            BasicText(if (isCareer) "生涯场均" else if (isPost) "季后赛场均" else "赛季场均", style = pStyle(colors.text1, 17, 22, FontWeight.SemiBold), maxLines = 1)
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 44.dp)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { menuOpen = !menuOpen },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .height(32.dp)
+                        .solidGlassButton(Capsule())
+                        .padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BasicText(
+                            text = vm.selectedSeasonLabel.ifBlank { "—" },
+                            style = TextStyle(color = colors.text1, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        BasicText(
+                            text = "▾",
+                            style = TextStyle(color = colors.text2, fontSize = 11.sp, fontWeight = FontWeight.Normal, lineHeight = 14.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+                if (menuOpen) {
+                    val years = vm.currentAvgMap.keys.sortedDescending()
+                    Popup(
+                        alignment = Alignment.TopEnd,
+                        offset = IntOffset(0, with(density) { 38.dp.roundToPx() }),
+                        onDismissRequest = { menuOpen = false },
+                        properties = PopupProperties(focusable = true),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .width(216.dp)
+                                .shadow(10.dp, RoundedCornerShape(32.dp))
+                                .clip(RoundedCornerShape(32.dp))
+                                .background(colors.l1Bg.copy(alpha = 1f))
+                                .border(0.5.dp, colors.edgeRing, RoundedCornerShape(32.dp))
+                                .heightIn(max = 360.dp)
+                                .verticalScroll(rememberScrollState())
+                                .padding(8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(42.dp)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(if (isCareer) colors.innerFill else Color.Transparent)
+                                    .liquidRowPress(RoundedCornerShape(20.dp), role = Role.Button) { menuOpen = false; vm.setSeasonYear(PlayerDetailViewModel.CAREER_YEAR) }
+                                    .padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(modifier = Modifier.width(22.dp), contentAlignment = Alignment.Center) {
+                                    if (isCareer) {
+                                        AppIcon(pathData = AppIcons.Check, tint = colors.accentText, size = 16.dp, strokeWidth = 2.4f)
+                                    }
+                                }
+                                BasicText(
+                                    text = "生涯",
+                                    style = TextStyle(
+                                        color = if (isCareer) colors.accentText else colors.text1,
+                                        fontSize = 15.sp,
+                                        fontWeight = if (isCareer) FontWeight.SemiBold else FontWeight.Normal,
+                                        lineHeight = 20.sp,
+                                        letterSpacing = 0.sp,
+                                        lineHeightStyle = LiquidLineHeightStyle,
+                                    ),
+                                    maxLines = 1,
+                                )
+                            }
+                            if (years.isNotEmpty()) {
+                                Spacer(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+                            }
+                            if (years.isEmpty()) {
+                                Box(modifier = Modifier.fillMaxWidth().height(42.dp).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
+                                    BasicText(
+                                        text = "暂无赛季列表",
+                                        style = TextStyle(color = colors.text3, fontSize = 15.sp, fontWeight = FontWeight.Normal, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                        maxLines = 1,
+                                    )
+                                }
+                            } else {
+                                years.forEach { y ->
+                                    val selected = vm.selectedSeasonYear == y
+                                    val label = vm.currentAvgMap[y]?.seasonLabel?.takeIf { it.isNotBlank() } ?: "${y - 1}-${(y % 100).toString().padStart(2, '0')}"
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(42.dp)
+                                            .clip(RoundedCornerShape(20.dp))
+                                            .background(if (selected) colors.innerFill else Color.Transparent)
+                                            .liquidRowPress(RoundedCornerShape(20.dp), role = Role.Button) { menuOpen = false; vm.setSeasonYear(y) }
+                                            .padding(horizontal = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Box(modifier = Modifier.width(22.dp), contentAlignment = Alignment.Center) {
+                                            if (selected) {
+                                                AppIcon(pathData = AppIcons.Check, tint = colors.accentText, size = 16.dp, strokeWidth = 2.4f)
+                                            }
+                                        }
+                                        BasicText(
+                                            text = label,
+                                            style = TextStyle(
+                                                color = if (selected) colors.accentText else colors.text1,
+                                                fontSize = 15.sp,
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                                lineHeight = 20.sp,
+                                                letterSpacing = 0.sp,
+                                                lineHeightStyle = LiquidLineHeightStyle,
+                                            ),
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
 
-        Spacer(Modifier.height(10.dp))
-        Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
-        Spacer(Modifier.height(10.dp))
-        Row(modifier = Modifier.fillMaxWidth()) {
-            listOf(
-                Triple("avgSteals", "抢断", false),
-                Triple("avgBlocks", "盖帽", false),
-                Triple("avgMinutes", "时间", false),
-            ).forEach { (key, label, _) ->
-                Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    BasicText(av.stats[key] ?: "—", style = pStyle(colors.text1, 15, 20, FontWeight.Bold, tnum = true), maxLines = 1)
-                    Spacer(Modifier.width(4.dp))
-                    BasicText(label, style = pStyle(colors.text3, 11, 16), maxLines = 1)
+        BasicText(
+            text = if (isCareer) "生涯累计出场 ${av.stats["gamesPlayed"] ?: "—"} 场" else "${if (vm.selectedSeasonLabel.isNotBlank()) vm.selectedSeasonLabel + " · " else ""}出场 ${av.stats["gamesPlayed"] ?: "—"} 场",
+            modifier = Modifier.padding(top = 2.dp),
+            style = pStyle(colors.text3, 11, 16),
+            maxLines = 1,
+        )
+
+        when {
+            vm.seasonLoading && av.stats.isEmpty() -> {
+                Box(modifier = Modifier.fillMaxWidth().height(221.dp), contentAlignment = Alignment.Center) {
+                    BasicText(
+                        text = "正在加载场均数据…",
+                        style = TextStyle(color = colors.text2, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        maxLines = 1,
+                    )
                 }
             }
-        }
+            av.stats.isEmpty() -> {
+                Box(modifier = Modifier.fillMaxWidth().height(221.dp), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        BasicText(if (isCareer) "暂无生涯场均数据" else if (isPost) "暂无季后赛场均数据" else "暂无常规赛场均数据", style = pStyle(colors.text2, 13, 18), maxLines = 1)
+                        Spacer(Modifier.height(8.dp))
+                        PdChip(text = "重试", selected = true, onClick = onRetry, motionReduced = motionReduced, visualHeight = 32.dp)
+                    }
+                }
+            }
+            else -> {
+                Row(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                    listOf(
+                        Triple("avgPoints", "得分", true),
+                        Triple("avgRebounds", "篮板", false),
+                        Triple("avgAssists", "助攻", false),
+                    ).forEach { (key, label, primary) ->
+                        val rank = if (isPost || isCareer) null else d.averagesRanks[key]
+                        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            BasicText(
+                                av.stats[key] ?: "—",
+                                style = pStyle(if (primary) colors.accentText else colors.text1, 24, 30, FontWeight.ExtraBold, TextAlign.Center, tnum = true),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            BasicText(label, style = pStyle(colors.text2, 12, 16), maxLines = 1)
+                            Spacer(Modifier.height(2.dp))
+                            Box(modifier = Modifier.height(16.dp), contentAlignment = Alignment.Center) {
+                                if (rank != null && rank > 0) {
+                                    BasicText(
+                                        "联盟第 $rank",
+                                        style = pStyle(
+                                            if (primary && rank == 1) colors.accentText else colors.text3,
+                                            11,
+                                            15,
+                                            if (primary && rank == 1) FontWeight.Medium else FontWeight.Normal,
+                                            TextAlign.Center,
+                                        ),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
 
-        Spacer(Modifier.height(10.dp))
-        Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
-        Spacer(Modifier.height(8.dp))
-        listOf(
-            Triple("fieldGoalPct", "投篮", d.averagesRanks["fieldGoalPct"]),
-            Triple("threePointFieldGoalPct", "三分", d.averagesRanks["threePointFieldGoalPct"]),
-            Triple("freeThrowPct", "罚球", d.averagesRanks["freeThrowPct"]),
-        ).forEach { (key, label, rank) ->
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+                Spacer(Modifier.height(10.dp))
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    listOf(
+                        Triple("avgSteals", "抢断", false),
+                        Triple("avgBlocks", "盖帽", false),
+                        Triple("avgMinutes", "时间", false),
+                    ).forEach { (key, label, _) ->
+                        Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            BasicText(av.stats[key] ?: "—", style = pStyle(colors.text1, 15, 20, FontWeight.Bold, tnum = true), maxLines = 1)
+                            Spacer(Modifier.width(4.dp))
+                            BasicText(label, style = pStyle(colors.text3, 11, 16), maxLines = 1)
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+                Spacer(Modifier.height(8.dp))
+                listOf(
+                    Triple("fieldGoalPct", "投篮", if (isPost || isCareer) null else d.averagesRanks["fieldGoalPct"]),
+                    Triple("threePointFieldGoalPct", "三分", if (isPost || isCareer) null else d.averagesRanks["threePointFieldGoalPct"]),
+                    Triple("freeThrowPct", "罚球", if (isPost || isCareer) null else d.averagesRanks["freeThrowPct"]),
+                ).forEach { (key, label, rank) ->
             val rawNum = av.stats[key]?.removeSuffix("%")?.trim()?.toFloatOrNull()
             val targetFrac = ((rawNum ?: 0f) / 100f).coerceIn(0f, 1f)
             val animFrac by animateFloatAsState(
@@ -650,6 +856,8 @@ private fun SeasonAveragesCard(d: NbaPlayerDetail, onRetry: () -> Unit, motionRe
                     }
                 }
             }
+        }
+        }
         }
     }
 }
@@ -1272,10 +1480,12 @@ private fun RecentGamesCard(
     detail: NbaPlayerDetail,
     onOpenMatch: (MatchDetailRoute) -> Unit,
     motionReduced: Boolean,
+    overrideGames: List<NbaPlayerGameLogItem>? = null,
+    isPlayoff: Boolean = false,
 ) {
     val colors = LiquidTheme.colors
     var recentCount by rememberSaveable { mutableIntStateOf(10) }
-    val games = detail.recentGames.take(recentCount)
+    val games = (overrideGames ?: detail.recentGames).take(recentCount)
     val winGreen = Color(0xFF2E9E5B)
 
     Column(
@@ -1285,7 +1495,7 @@ private fun RecentGamesCard(
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            BasicText("近期比赛", style = pStyle(colors.text1, 17, 22, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+            BasicText(if (isPlayoff) "季后赛比赛" else "近期比赛", style = pStyle(colors.text1, 17, 22, FontWeight.SemiBold), maxLines = 1, softWrap = false)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 PdChip(
                     text = "近 10 场",
@@ -1323,7 +1533,7 @@ private fun RecentGamesCard(
 
         if (games.isEmpty()) {
             Box(modifier = Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
-                BasicText("暂无逐场数据", style = pStyle(colors.text3, 12, 16))
+                BasicText("暂无该赛季逐场记录", style = pStyle(colors.text3, 12, 16), maxLines = 1)
             }
         } else {
             games.forEachIndexed { idx, g ->

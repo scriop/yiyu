@@ -10,6 +10,7 @@ import com.yiyu.app.data.AppRepository
 import com.yiyu.app.data.EspnEvent
 import com.yiyu.app.data.LeagueStandingRow
 import com.yiyu.app.data.NbaPlayerDetail
+import com.yiyu.app.data.NbaPlayerGameLogItem
 import com.yiyu.app.data.NbaPlayerSeasonAverages
 import com.yiyu.app.data.NbaRosterPlayer
 import com.yiyu.app.data.ShotPoint
@@ -31,12 +32,33 @@ class PlayerDetailViewModel(
 ) : ViewModel() {
     companion object {
         const val SEASON_SHOT_RANGE = 100
+        const val REG_TYPE = 2
+        const val POST_TYPE = 3
+        const val CAREER_YEAR = -1
     }
+
     var detail by mutableStateOf<NbaPlayerDetail?>(null)
         private set
     var loading by mutableStateOf(true)
         private set
     var error by mutableStateOf<String?>(null)
+        private set
+
+    var statSeasonType by mutableIntStateOf(REG_TYPE)
+        private set
+    var selectedSeasonYear by mutableStateOf<Int?>(null)
+        private set
+    var regAvgMap by mutableStateOf<Map<Int, NbaPlayerSeasonAverages>>(emptyMap())
+        private set
+    var postAvgMap by mutableStateOf<Map<Int, NbaPlayerSeasonAverages>>(emptyMap())
+        private set
+    var regCareerAvg by mutableStateOf<NbaPlayerSeasonAverages?>(null)
+        private set
+    var postCareerAvg by mutableStateOf<NbaPlayerSeasonAverages?>(null)
+        private set
+    var currentGames by mutableStateOf<List<NbaPlayerGameLogItem>>(emptyList())
+        private set
+    var seasonLoading by mutableStateOf(false)
         private set
 
     var shotPointsByGame by mutableStateOf<Map<String, List<ShotPoint>>>(emptyMap())
@@ -50,11 +72,39 @@ class PlayerDetailViewModel(
     var shotTotalTarget by mutableIntStateOf(0)
         private set
 
+    val currentAvgMap: Map<Int, NbaPlayerSeasonAverages>
+        get() = if (statSeasonType == REG_TYPE) regAvgMap else postAvgMap
+
+    val displayedAverages: NbaPlayerSeasonAverages?
+        get() = if (selectedSeasonYear == CAREER_YEAR) {
+            if (statSeasonType == REG_TYPE) regCareerAvg else postCareerAvg
+        } else {
+            currentAvgMap[selectedSeasonYear] ?: (if (statSeasonType == REG_TYPE && !loadedRegMap) detail?.averages else null)
+        }
+
+    val selectedSeasonLabel: String
+        get() = selectedYearLabel()
+
+    val displayGames: List<NbaPlayerGameLogItem>
+        get() = if (currentGames.isNotEmpty()) currentGames else (if (statSeasonType == REG_TYPE && !seasonLoading) detail?.recentGames.orEmpty() else currentGames)
+
+    fun selectedYearLabel(): String {
+        val y = selectedSeasonYear
+        if (y == CAREER_YEAR) return "生涯"
+        return if (y != null) "${y - 1}-${(y % 100).toString().padStart(2, '0')}" else displayedAverages?.seasonLabel.orEmpty()
+    }
+
     private var dictTick by mutableIntStateOf(0)
     private val loadedShotIds = HashSet<String>()
     private var shotJob: Job? = null
     private var lastShotRange = 10
     private var shotReqSeq = 0
+    private var seasonReqSeq = 0
+    private var seasonJob: Job? = null
+    private var loadedRegMap = false
+    private var loadedPostMap = false
+    private var loadedRegCareer = false
+    private var loadedPostCareer = false
 
     init {
         load(force = false)
@@ -69,49 +119,120 @@ class PlayerDetailViewModel(
         }
     }
 
-    fun refresh() = load(force = true)
+    fun refresh() {
+        load(force = true)
+        loadSelection(force = true)
+    }
 
     fun refreshShots() = ensureShotsLoaded(lastShotRange, force = true)
 
+    fun setSeasonType(type: Int) {
+        if (type != REG_TYPE && type != POST_TYPE) return
+        if (statSeasonType == type) return
+        statSeasonType = type
+        loadSelection(force = false)
+    }
+
+    fun setSeasonYear(year: Int) {
+        if (year != CAREER_YEAR && year <= 0) return
+        if (selectedSeasonYear == year) return
+        selectedSeasonYear = year
+        loadSelection(force = false)
+    }
+
+    fun retrySeason() {
+        loadSelection(force = true)
+    }
+
+    private suspend fun loadAveragesMapIfNeeded(reg: Boolean, force: Boolean): Map<Int, NbaPlayerSeasonAverages> {
+        if (!force) {
+            if (reg && loadedRegMap) return regAvgMap
+            if (!reg && loadedPostMap) return postAvgMap
+        }
+        val m = repo.loadPlayerSeasonAveragesMap(athleteId, reg, forceRefresh = force)
+        if (reg) {
+            regAvgMap = m
+            loadedRegMap = true
+        } else {
+            postAvgMap = m
+            loadedPostMap = true
+        }
+        return m
+    }
+
+    private suspend fun loadCareerAvgIfNeeded(reg: Boolean, force: Boolean): NbaPlayerSeasonAverages? {
+        if (!force) {
+            if (reg && loadedRegCareer) return regCareerAvg
+            if (!reg && loadedPostCareer) return postCareerAvg
+        }
+        val av = repo.loadPlayerCareerAverages(athleteId, reg, forceRefresh = force)
+        if (reg) {
+            if (av != null) {
+                regCareerAvg = av
+                loadedRegCareer = true
+            }
+        } else {
+            if (av != null) {
+                postCareerAvg = av
+                loadedPostCareer = true
+            }
+        }
+        return av
+    }
+
+    private fun loadSelection(force: Boolean) {
+        val seq = ++seasonReqSeq
+        seasonJob?.cancel()
+        seasonJob = viewModelScope.launch {
+            seasonLoading = true
+            try {
+                val type = statSeasonType
+                val map = loadAveragesMapIfNeeded(reg = type == REG_TYPE, force = force)
+                if (!isActive || seq != seasonReqSeq) return@launch
+                var y = selectedSeasonYear
+                if (y == null || (y != CAREER_YEAR && y !in map.keys && map.isNotEmpty())) {
+                    y = map.keys.maxOrNull()
+                    selectedSeasonYear = y
+                }
+                val kw = if (type == REG_TYPE) "Regular Season" else "Postseason"
+                if (y == CAREER_YEAR) {
+                    loadCareerAvgIfNeeded(reg = type == REG_TYPE, force = force)
+                    if (!isActive || seq != seasonReqSeq) return@launch
+                }
+                val gameYear = if (y == CAREER_YEAR) null else y
+                val games = if (y != null) repo.loadNbaPlayerGameLogForSeason(athleteId, gameYear, force, kw) else emptyList()
+                if (!isActive || seq != seasonReqSeq) return@launch
+                currentGames = games
+                ensureShotsLoaded(lastShotRange, force = force)
+            } finally {
+                if (seq == seasonReqSeq) seasonLoading = false
+            }
+        }
+    }
+
+    private fun shotSourceGames(): List<NbaPlayerGameLogItem> = when {
+        currentGames.isNotEmpty() -> currentGames
+        statSeasonType == REG_TYPE -> detail?.recentGames.orEmpty()
+        else -> emptyList()
+    }
+
     fun ensureShotsLoaded(maxGames: Int, force: Boolean = false) {
-        val d = detail ?: return
         lastShotRange = maxGames.coerceIn(1, SEASON_SHOT_RANGE)
         val seq = ++shotReqSeq
         shotJob?.cancel()
 
-        val syncTarget = if (maxGames <= 20) {
-            d.recentGames.take(maxGames).map { it.eventId }.filter { it.isNotBlank() }.distinct()
-        } else {
-            emptyList()
-        }
-        if (maxGames <= 20) {
-            shotGames = syncTarget
-            shotTotalTarget = syncTarget.size
-            shotLoadedGames = syncTarget.count { loadedShotIds.contains(it) }
-        }
+        val target = shotSourceGames().take(lastShotRange).map { it.eventId }.filter { it.isNotBlank() }.distinct()
+        shotGames = target
+        shotTotalTarget = target.size
+        shotLoadedGames = target.count { loadedShotIds.contains(it) }
+        shotLoading = target.any { !loadedShotIds.contains(it) }
 
         shotJob = viewModelScope.launch {
-            val target = if (maxGames > 20) {
-                shotLoading = true
-                val logEvents = runCatching {
-                    repo.loadNbaPlayerSeasonGameLog(athleteId, forceRefresh = force)
-                }.getOrDefault(emptyList())
-                if (!isActive || seq != shotReqSeq) return@launch
-                val ids = logEvents.map { it.eventId }.filter { it.isNotBlank() }.distinct()
-                if (ids.isNotEmpty()) ids else d.recentGames.map { it.eventId }.filter { it.isNotBlank() }.distinct()
-            } else {
-                syncTarget
-            }
-            if (!isActive || seq != shotReqSeq) return@launch
-            shotGames = target
-            shotTotalTarget = target.size
-            shotLoadedGames = target.count { loadedShotIds.contains(it) }
             if (target.isEmpty()) {
                 shotLoading = false
                 shotLoadedGames = 0
                 return@launch
             }
-
             try {
                 val pending = if (force) target else target.filter { !loadedShotIds.contains(it) }
                 if (pending.isEmpty()) {
@@ -131,9 +252,7 @@ class PlayerDetailViewModel(
                                     shotPointsByGame = shotPointsByGame + (eid to pts)
                                     loadedShotIds.add(eid)
                                     val curTarget = shotGames
-                                    val done = curTarget.count { loadedShotIds.contains(it) }
-                                    shotLoadedGames = done
-                                    shotLoading = done < curTarget.size
+                                    shotLoadedGames = curTarget.count { loadedShotIds.contains(it) }
                                 }
                             }
                         }.awaitAll()
@@ -162,7 +281,8 @@ class PlayerDetailViewModel(
                 d.profile?.let { p ->
                     repo.settingsStore.recordRecentPlayer(athleteId, displayName(p.nameEn).ifBlank { p.nameEn }, p.headshotUrl.orEmpty().ifBlank { "https://a.espncdn.com/i/headshots/nba/players/full/$athleteId.png" })
                 }
-                ensureShotsLoaded(if (force) lastShotRange else 10, force = force)
+                ensureShotsLoaded(lastShotRange, force = false)
+                if (!force) loadSelection(force = false)
             } else if (detail == null) {
                 error = "球员数据加载失败，请稍后重试"
             }

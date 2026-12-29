@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>比赛页顶栏分享战报 + 原位置隐藏已完赛 · 设计稿 v2</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #E9ECF2; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: #10141F; }
+  #board { width: 2140px; padding: 38px 44px 34px; background: #E9ECF2; }
+  .h-title { font-size: 38px; font-weight: 700; }
+  .h-sub { font-size: 21px; color: #4E5664; margin-top: 12px; }
+  .h-sub2 { font-size: 19px; color: #78808E; margin-top: 8px; }
+  .row { display: flex; gap: 26px; margin-top: 28px; justify-content: center; align-items: flex-start; }
+  .col { width: 490px; flex: none; }
+  .col-title { text-align: center; font-size: 22px; font-weight: 700; margin-bottom: 8px; white-space: nowrap; }
+  .col-badge { margin: 0 auto 14px; width: fit-content; padding: 5px 14px; border-radius: 16px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .phone { background: #F2F2F7; border: 2px solid #CFD8E4; border-radius: 34px; padding: 12px 14px 18px; position: relative; }
+  .top-title { display: flex; justify-content: space-between; align-items: center; height: 56px; padding: 0 2px; }
+  .rbtn { width: 44px; height: 44px; border-radius: 22px; background: rgba(249,250,253,0.98); border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px rgba(30,40,60,0.05); }
+  .d-strip { background: rgba(118,118,128,0.14); border-radius: 22px; height: 44px; display: flex; align-items: center; padding: 3px; position: relative; margin: 4px 0 12px; }
+  .d-cell { flex: 1; text-align: center; font-size: 11px; color: #5A6069; position: relative; z-index: 2; line-height: 14px; }
+  .d-cell b { display: block; font-size: 13px; color: #10141F; }
+  .d-cell.on b, .d-cell.on { color: #C11010; font-weight: 600; }
+  .d-thumb { position: absolute; left: 3px; top: 3px; height: 38px; width: calc((100% - 6px) / 7); background: #F9FAFD; border-radius: 17px; border: 1px solid #E2E8F0; }
+  .sports { display: flex; gap: 6px; align-items: center; height: 44px; padding: 2px 0; margin-bottom: 6px; }
+  .sp { height: 30px; padding: 0 11px; border-radius: 15px; display: inline-flex; align-items: center; font-size: 12px; background: rgba(255,255,255,0.8); border: 0.5px solid #D6DDE8; color: #10141F; white-space: nowrap; }
+  .sp.on { background: #F9FAFD; color: #C11010; font-weight: 600; border: 1px solid #C4D0E2; }
+  .hf-chip { height: 30px; padding: 0 10px; border-radius: 15px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; color: #3E4653; background: rgba(255,255,255,0.8); border: 0.5px solid #D6DDE8; white-space: nowrap; }
+  .hf-chip.on { background: #F9FAFD; color: #C11010; border: 1px solid #C4D0E2; box-shadow: 0 2px 4px rgba(16,24,32,0.06); }
+  .grp { font-size: 12px; font-weight: 600; color: #5A6069; margin: 8px 4px 6px; }
+  .m-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; padding: 12px 14px; margin-bottom: 10px; }
+  .m-team { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .m-team img { width: 28px; height: 28px; object-fit: contain; }
+  .empty-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; padding: 28px 20px; text-align: center; margin-top: 18px; }
+  .pill-btn { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 18px; border-radius: 18px; background: #F9FAFD; border: 1px solid #C4D0E2; color: #C11010; font-size: 13px; font-weight: 600; }
+  .tab-bar { margin-top: 16px; height: 58px; border-radius: 29px; background: rgba(255,255,255,0.95); border: 1px solid #CFD8E4; display: flex; align-items: center; justify-content: space-around; font-size: 11px; color: #5A6069; }
+  .tab-bar span.on { color: #C11010; font-weight: 700; }
+  .sum-row { display: flex; gap: 26px; margin-top: 28px; }
+  .sum-card { flex: 1; background: #FFFFFF; border: 1.5px solid #D6DDE8; border-radius: 20px; padding: 20px 24px; }
+  .sum-title { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+  .sum-text { font-size: 15.5px; color: #2C3442; line-height: 24px; margin-top: 5px; }
+  code { background: #F0F3F8; padding: 0 4px; border-radius: 4px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="board">
+  <div class="h-title">比赛页顶栏换「分享战报」圆钮 + 原「战报图」位放「隐藏已完赛」设计稿</div>
+  <div class="h-sub">顶栏右侧两圆钮从左到右改为：<strong>筛选球队漏斗圆钮（左，原位不动）+ 分享战报圆钮（右，替换最右原「联赛数据」柱状图圆钮）</strong>；联赛数据直接从底栏「数据」Tab 进。生成战报入口固定在顶栏 chrome 层，不随列表滚动。</div>
+  <div class="h-sub2">运动胶囊行恢复原高度：<code>全部 / 篮球 / 足球 / 电竞</code> + 弹簧 <code>Spacer(weight(1f))</code> + 原「战报图」位置放<strong>「隐藏已完赛」胶囊</strong>——不再新增独立 44dp 筛选行，列表首项上方总高度与改版前完全一致。</div>
+
+  <div class="row" id="cols"></div>
+
+  <div class="sum-row">
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">① 顶栏圆钮改动与入口迁移</div>
+      <div class="sum-text">· 位置：比赛页 <code>MatchTopChrome</code> 的 <code>MainTabHeaderBar</code> 右侧动作 Row（保留间距 10dp、<code>TopBarIconButton</code> 44dp 统一玻璃圆钮样式）</div>
+      <div class="sum-text">· 保留最左「筛选球队」漏斗圆钮原位不动；把<strong>最右侧</strong>原 <code>contentDescription="联赛数据"</code> 柱状图圆钮替换为 <code>contentDescription="分享战报"</code>（用现有 <code>AppIcons</code> 分享/战报矢量图标，不引新资源；主题色规范下图标默认 tint 或 <code>colors.text1</code>）</div>
+      <div class="sum-text">· 点击行为直接搬原运动行「战报图」逻辑：以当前 <code>ui.selectedDay</code> 与未隐藏过滤的 <code>baseVisible</code> 拼 <code>matchIdsCsv</code> 调 <code>onShareReport(day, csv)</code>；<code>baseVisible</code> 为空时 Toast「当日暂无比赛可生成战报」（若加了球队漏斗筛选则按漏斗后的列表传，保持原逻辑）</div>
+      <div class="sum-text">· 「联赛数据」功能不丢：底栏第 3 个 Tab「数据」原样直达；<code>MainShell</code> 顶栏原 <code>handleTabClick(2)</code> 分支只移除比赛页这一处圆钮调用，其它不动</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">② 「隐藏已完赛」在原「战报图」位</div>
+      <div class="sum-text">· 直接在 <code>MatchSportChips</code> 内最右 <code>Spacer(Modifier.weight(1f))</code> 后渲染，替换掉原「战报图」胶囊与回调（<code>MatchSportChips</code> 原 <code>onShareReport</code> 参数可移除或保留不用，清理死代码）</div>
+      <div class="sum-text">· 胶囊规格沿用原「战报图」节奏：视觉高 <b>30dp</b> 圆角 15dp、字号 <b>12/16</b> SemiBold、文字「隐藏已完赛」（5 字），外层 <code>heightIn(min = 44.dp).widthIn(min = 56.dp)</code> 热区挂 <code>liquidButtonPress</code> 或 <code>clickable(Role.Button)</code></div>
+      <div class="sum-text">· 未选中用中性半透底字 <code>text1</code>；选中用 <code>solidGlassButton</code> 奶白底 + 字 <code>colors.accentText</code>，<code>pressScaleFeedback</code> 参数参照原战报图胶囊</div>
+      <div class="sum-text">· 5 字胶囊在 384dp 逻辑宽屏上：4 颗运动胶囊约 216dp + 间距 + 隐藏胶囊约 78dp &lt; 352dp 内宽，不挤压不折行（内部 <code>softWrap=false, maxLines=1</code>）</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">③ 过滤规则与专属空态</div>
+      <div class="sum-text">· 纯 JVM <code>filterFinishedMatches(list, hide)</code> 只过滤 <code>status == FINISHED</code>；LIVE、未开赛、延期/取消保留</div>
+      <div class="sum-text">· 数据源拆 <code>baseVisible</code>（运动+球队漏斗后）与 <code>visible</code>（再过滤已完赛供列表与分组用）；顶栏分享战报传 <code>baseVisible</code></div>
+      <div class="sum-text">· 全被开关隐藏时（<code>baseVisible</code> 非空而 <code>visible</code> 空且开关开）<code>m_empty</code> 显示图③专属文案与「显示已完赛」恢复胶囊，不显示跳最近比赛日按钮</div>
+      <div class="sum-text">· 开关切换只过滤列表，不触发日期/运动切换的滚回顶部副作用（<code>scrollToItem(0)</code> 的 <code>snapshotFlow</code> 仍只观察 <code>selectedDay to sportFilter</code>）</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">④ 持久化与边界提示</div>
+      <div class="sum-text">· <code>SettingsStore.AppSettings</code> 加 <code>hideFinishedMatches: Boolean = false</code>（默认关），默认值 / <code>read()</code> / <code>update()</code> 三处同步写</div>
+      <div class="sum-text">· 开启开关时若一次隐藏了多场比赛，可用一次性轻 Toast 提示「已隐藏 N 场完赛」（仅用户手动点开关时提示，冷启动恢复状态不弹 Toast），弥补胶囊右侧不放计数小字的空间</div>
+      <div class="sum-text">· 与漏斗球队筛选/暂停横幅、底栏「数据」Tab 切页兼容；顶栏改图标后真机 uiautomator 若有按旧「联赛数据」<code>contentDescription</code> 找按钮的脚本需同步改找「分享战报」</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const shareSvg = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M6 10H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1"/></svg>`;
+const filterSvg = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6.5 7.5V19l-3 1.5v-8z"/></svg>`;
+
+const topChrome = (isReportPage) => `<div class="top-title"><b style="font-size:23px">比赛</b><div style="display:flex;gap:10px">
+  <span class="rbtn">${filterSvg}</span><span class="rbtn">${shareSvg}</span></div></div>`;
+
+const dStrip = `<div class="d-strip"><div class="d-thumb" style="left:calc(3px + (100% - 6px)/7)"></div>
+  <div class="d-cell">周四<b>24</b></div><div class="d-cell on">周五<b>25</b></div><div class="d-cell">周六<b>26</b></div><div class="d-cell">周日<b>27</b></div><div class="d-cell">周一<b>28</b></div><div class="d-cell">周二<b>29</b></div><div class="d-cell">周三<b>30</b></div>
+</div>`;
+
+const sportsRow = (on) => `<div class="sports"><span class="sp on">全部</span><span class="sp">篮球</span><span class="sp">足球</span><span class="sp">电竞</span><span style="flex:1"></span><span class="hf-chip ${on?'on':''}">隐藏已完赛</span></div>`;
+
+const tabBar = `<div class="tab-bar"><span>首页</span><span class="on">比赛</span><span>数据</span><span>专区</span><span>我的</span></div>`;
+
+function matchCard(st, league, hl, hn, al, an, score, liveTxt) {
+  let centerHtml = '';
+  if (score) {
+    const p = score.split(':');
+    const hWin = +p[0] > +p[1];
+    centerHtml = `<div style="font-size:20px;font-weight:700;font-variant-numeric:tabular-nums"><span style="color:${hWin ? '#10141F' : '#5A6069'}">${p[0]}</span><span style="color:#5A6069"> : </span><span style="color:${hWin ? '#5A6069' : '#10141F'}">${p[1]}</span></div>`;
+  } else {
+    centerHtml = `<div style="font-size:16px;font-weight:600;color:#5A6069">${liveTxt}</div>`;
+  }
+  const stColor = st === 'LIVE' ? '#C11010' : '#616975';
+  return `<div class="m-card">
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:#5A6069;margin-bottom:8px"><span>${league}</span><span style="color:${stColor};font-weight:${st==='LIVE'?600:400}">${liveTxt}</span></div>
+    <div style="display:flex;align-items:center">
+      <div class="m-team" style="flex:1"><img src="assets/${hl}"><span>${hn}</span></div>
+      <div style="width:108px;text-align:center">${centerHtml}</div>
+      <div class="m-team" style="flex:1;justify-content:flex-end"><span>${an}</span><img src="assets/${al}"></div>
+    </div>
+  </div>`;
+}
+
+const finished1 = matchCard('FINISHED', 'NBA常规赛', 'nba_lal.png', '湖人', 'nba_gsw.png', '勇士', '118:105', '完赛');
+const finished2 = matchCard('FINISHED', 'NBA常规赛', 'nba_den.png', '掘金', 'nba_min.png', '森林狼', '102:118', '完赛');
+const live1 = matchCard('LIVE', 'NBA常规赛', 'nba_bos.png', '凯尔特人', 'nba_phi.png', '76人', '88:79', '第3节 05:12');
+const pre1 = matchCard('NOT_STARTED', 'NBA常规赛', 'nba_hou.png', '火箭', 'nba_lal.png', '湖人', null, '明天 06:00');
+const pre2 = matchCard('NOT_STARTED', 'NBA常规赛', 'nba_den.png', '掘金', 'nba_gsw.png', '勇士', null, '明天 09:00');
+
+document.getElementById('cols').innerHTML = [
+  {
+    title: '① 默认：右二筛选 + 最右分享', badge: '顺序「筛选 | 分享」· 分享与帖子详情同在最右', bg: '#EEF0F4', fg: '#3E4653',
+    html: topChrome(false) + dStrip + sportsRow(false) + `<div class="grp">NBA常规赛</div>` + finished1 + finished2 + live1 + pre1 + tabBar,
+  },
+  {
+    title: '② 开启「隐藏已完赛」（原战报图位置选中）', badge: '开关高亮红字 · 列表只剩 LIVE 与未开赛', bg: '#EAF5EE', fg: '#1F7A45',
+    html: topChrome(false) + dStrip + sportsRow(true) + `<div class="grp">NBA常规赛</div>` + live1 + pre1 + pre2 +
+      `<div style="margin:8px auto 0;background:rgba(24,28,36,0.88);color:#fff;font-size:12px;padding:8px 14px;border-radius:18px;width:fit-content;text-align:center">已隐藏 2 场完赛（轻 Toast 提示，仅手动点开关弹）</div>` + tabBar,
+  },
+  {
+    title: '③ 全部完赛日期下开启开关的空态', badge: '专属提示 + 一键恢复显示', bg: '#FCE8E8', fg: '#E03131',
+    html: topChrome(false) + dStrip + sportsRow(true) +
+      `<div class="empty-card">
+        <div style="font-size:15px;font-weight:600;color:#10141F;line-height:22px">当日比赛均已完赛</div>
+        <div style="font-size:13px;color:#5A6069;line-height:20px;margin-top:6px">已开启「隐藏已完赛」过滤</div>
+        <div style="margin-top:18px"><span class="pill-btn">显示已完赛</span></div>
+      </div>` +
+      `<div style="text-align:center;font-size:11px;color:#616975;margin-top:14px;line-height:18px">即使开着「隐藏已完赛」，点最右「分享战报」圆钮依然能生成今日完赛战报 ↓</div>` +
+      tabBar,
+  },
+  {
+    title: '④ 点最右「分享战报」圆钮直达多选页', badge: '完赛比赛仍在候选且可勾选', bg: '#EAF5EE', fg: '#1F7A45',
+    html: `<div class="top-title"><div style="display:flex;align-items:center;gap:8px"><span class="rbtn" style="width:36px;height:36px;font-size:17px">‹</span><b style="font-size:17px">分享今日战报</b></div><span style="font-size:13px;color:#C11010;font-weight:600">全选本页</span></div>` +
+      `<div style="display:flex;gap:8px;margin-bottom:12px;height:38px"><span class="sp on">全部</span><span class="sp">NBA</span><span class="sp">英超</span></div>` +
+      [finished1, finished2, live1].map((m, i) => `<div style="position:relative"><div style="position:absolute;left:22px;top:36px;z-index:5;width:24px;height:24px;border-radius:50%;background:${i<2?'#E81313':'#fff'};border:1.5px solid ${i<2?'#E81313':'#616975'};color:#fff;font-size:13px;text-align:center;line-height:21px">${i<2?'✓':''}</div><div style="padding-left:34px">${m}</div></div>`).join('') +
+      `<div style="height:52px;border-radius:26px;background:#E81313;color:#fff;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:16px">生成选中 2 场战报</div>` + tabBar,
+  },
+].map(it => `<div class="col">
+  <div class="col-title">${it.title}</div>
+  <div class="col-badge" style="background:${it.bg};color:${it.fg}">${it.badge}</div>
+  <div class="phone">${it.html}</div>
+</div>`).join('');
+document.title = 'READY';
+</script>
+</body>
+</html>

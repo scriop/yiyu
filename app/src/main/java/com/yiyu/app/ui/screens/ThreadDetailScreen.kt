@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -53,7 +54,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.input.pointer.pointerInput
@@ -79,6 +87,7 @@ import coil3.compose.AsyncImage
 import com.kyant.shapes.Capsule
 import com.yiyu.app.data.ContentBlock
 import com.yiyu.app.data.ThreadDetail
+import com.yiyu.app.data.ThreadReplySortLogic
 import com.yiyu.app.poster.ThreadPosterDrawSpec
 import com.yiyu.app.poster.posterImageUrls
 import com.yiyu.app.poster.posterPlainBody
@@ -96,12 +105,14 @@ import com.yiyu.app.ui.components.RichTextContent
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.components.formatCompactCount
 import com.yiyu.app.ui.components.liquidRowPress
+import com.yiyu.app.ui.liquidglass.LiquidIconButton
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.TopBarIconButton
 import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.liquidglass.scheme1Thumb
 import com.yiyu.app.ui.liquidglass.scheme1TrackCapsule
+import com.yiyu.app.ui.liquidglass.solidGlassButton
 import com.yiyu.app.ui.state.ThreadDetailViewModel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -133,9 +144,15 @@ fun ThreadDetailScreen(
     onOpenBoard: (String, String) -> Unit = { _, _ -> },
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val savedList by vm.savedItems.collectAsStateWithLifecycle()
     val colors = LiquidTheme.colors
     val context = LocalContext.current
     val d = ui.detail
+    val shownReplies = remember(ui.replies, ui.hotSort, ui.onlyStarter, d?.authorName) {
+        ThreadReplySortLogic.displayReplies(ui.replies, ui.onlyStarter, d?.authorName.orEmpty(), ui.hotSort)
+    }
+    var activeVideoUrl by remember(d?.tid) { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { vm.ensureSavedLoaded() }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val currentUi by rememberUpdatedState(ui)
@@ -171,7 +188,7 @@ fun ThreadDetailScreen(
             val info = listState.layoutInfo
             (info.visibleItemsInfo.lastOrNull()?.index ?: 0) to info.totalItemsCount
         }.distinctUntilChanged().collect { (lastIdx, total) ->
-            if (!currentUi.onlyStarter && total > 0 && lastIdx >= total - 3) {
+            if ((!currentUi.onlyStarter || currentUi.hotSort) && total > 0 && lastIdx >= total - 3) {
                 vm.loadMore()
             }
         }
@@ -250,12 +267,40 @@ fun ThreadDetailScreen(
             onBack = onBack,
             rightAction = { bd ->
                 if (d != null) {
-                    TopBarIconButton(
-                        iconPath = AppIcons.Share,
-                        contentDescription = "分享",
-                        onClick = { showThreadShareSheet = true },
-                        backdrop = bd,
-                    )
+                    val isSaved = savedList.any { it.tid == d.tid }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        LiquidIconButton(
+                            onClick = {
+                                val r = vm.toggleCurrentSaved()
+                                LiquidToastBus.show(
+                                    when {
+                                        r == null -> "帖子尚未加载完成"
+                                        r.trimmedOldest -> "已收藏（已满 200 条，移除最早一条）"
+                                        r.added -> "已收藏到本机"
+                                        else -> "已取消收藏"
+                                    },
+                                )
+                            },
+                            backdrop = bd,
+                            contentDescription = if (isSaved) "取消收藏" else "收藏帖子",
+                            icon = {
+                                BookmarkGlyph(
+                                    saved = isSaved,
+                                    savedColor = colors.accentText,
+                                    outlineColor = colors.text1,
+                                )
+                            },
+                        )
+                        TopBarIconButton(
+                            iconPath = AppIcons.Share,
+                            contentDescription = "分享",
+                            onClick = { showThreadShareSheet = true },
+                            backdrop = bd,
+                        )
+                    }
                 }
             },
         ) { pad ->
@@ -288,6 +333,9 @@ fun ThreadDetailScreen(
                                 d = d,
                                 onOpenBoard = boardUrl?.let { u -> { onOpenBoard(u, d.topicName) } },
                                 onImageClick = onImageClick,
+                                activeVideoUrl = activeVideoUrl,
+                                onActiveVideoChange = { activeVideoUrl = it },
+                                onRefreshVideoSource = { cb -> vm.refreshVideoSource(cb) },
                             )
                         }
                         item(key = "sp_1") { Spacer(Modifier.height(12.dp)) }
@@ -299,11 +347,14 @@ fun ThreadDetailScreen(
                                 totalPages = ui.totalPages,
                                 onToggleStarter = { vm.setOnlyStarter(it) },
                                 onOpenJump = { showJumpDialog = true },
+                                hotSort = ui.hotSort,
+                                loadedCount = ui.replies.size,
+                                onToggleHotSort = { vm.setHotSort(it) },
                             )
                         }
                         item(key = "sp_2") { Spacer(Modifier.height(12.dp)) }
 
-                        if (ui.replies.isEmpty()) {
+                        if (shownReplies.isEmpty()) {
                             item(key = "reply_empty", contentType = "empty") {
                                 Box(
                                     modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(24.dp),
@@ -321,14 +372,14 @@ fun ThreadDetailScreen(
                             }
                         } else {
                             itemsIndexed(
-                                items = ui.replies,
+                                items = shownReplies,
                                 key = { _, r -> r.pid },
                                 contentType = { _, _ -> "reply_row" },
                             ) { idx, r ->
                                 ReplyRowItem(
                                     r = r,
                                     idx = idx,
-                                    totalCount = ui.replies.size,
+                                    totalCount = shownReplies.size,
                                     uiExpanded = r.pid in ui.expandedFloors,
                                     ui = ui,
                                     vm = vm,
@@ -352,6 +403,36 @@ fun ThreadDetailScreen(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 when {
+                                    ui.hotSort && ui.loadingMore -> {
+                                        BasicText(text = "正在汇总分页…", style = tStyle(colors.text3, 12, 16))
+                                    }
+                                    ui.hotSort && ui.hasMore -> {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 44.dp)
+                                                .liquidRowPress(Capsule(), role = Role.Button) { vm.loadMore() },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .height(30.dp)
+                                                    .solidGlassButton(Capsule())
+                                                    .padding(horizontal = 12.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                BasicText(
+                                                    text = "继续汇总后续分页",
+                                                    style = tStyle(colors.accentText, 13, 18, FontWeight.Medium),
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    ui.hotSort -> {
+                                        BasicText(text = "已加载全部回复", style = tStyle(colors.text3, 12, 16))
+                                    }
                                     ui.loadingMore -> {
                                         BasicText(
                                             text = if (ui.onlyStarter) "正在查找楼主回复…" else "加载更多中…",
@@ -417,44 +498,87 @@ private fun ReplyControlBar(
     totalPages: Int,
     onToggleStarter: (Boolean) -> Unit,
     onOpenJump: () -> Unit,
+    hotSort: Boolean = false,
+    loadedCount: Int = 0,
+    onToggleHotSort: (Boolean) -> Unit = {},
 ) {
     val colors = LiquidTheme.colors
-    Row(
-        modifier = Modifier.fillMaxWidth().height(48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier
-                .height(36.dp)
-                .scheme1TrackCapsule(colors.isDark)
-                .padding(horizontal = 2.dp),
+            modifier = Modifier.fillMaxWidth().height(48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ControlSegSlot(
-                label = "全部回复",
-                selected = !onlyStarter,
-                onClick = { onToggleStarter(false) },
-            )
-            ControlSegSlot(
-                label = "只看楼主",
-                selected = onlyStarter,
-                onClick = { onToggleStarter(true) },
-            )
+            Row(
+                modifier = Modifier
+                    .height(36.dp)
+                    .scheme1TrackCapsule(colors.isDark)
+                    .padding(horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ControlSegSlot(
+                    label = "全部回复",
+                    selected = !onlyStarter,
+                    onClick = { onToggleStarter(false) },
+                )
+                ControlSegSlot(
+                    label = "只看楼主",
+                    selected = onlyStarter,
+                    onClick = { onToggleStarter(true) },
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            if (!hotSort) {
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .liquidRowPress(Capsule(), role = Role.Button, onClick = onOpenJump)
+                        .padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        text = "第 ${displayPage} / ${totalPages.coerceAtLeast(1)} 页 · 跳页",
+                        style = tStyle(colors.text2, 13, 18),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
         }
-        Spacer(Modifier.weight(1f))
-        Box(
-            modifier = Modifier
-                .heightIn(min = 44.dp)
-                .liquidRowPress(Capsule(), role = Role.Button, onClick = onOpenJump)
-                .padding(horizontal = 10.dp),
-            contentAlignment = Alignment.Center,
+        Row(
+            modifier = Modifier.fillMaxWidth().height(48.dp).padding(end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            BasicText(
-                text = "第 ${displayPage} / ${totalPages.coerceAtLeast(1)} 页 · 跳页",
-                style = tStyle(colors.text2, 13, 18),
-                maxLines = 1,
-                softWrap = false,
-            )
+            Row(
+                modifier = Modifier
+                    .height(36.dp)
+                    .scheme1TrackCapsule(colors.isDark)
+                    .padding(horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.widthIn(min = 64.dp), contentAlignment = Alignment.Center) {
+                    ControlSegSlot(
+                        label = "正序",
+                        selected = !hotSort,
+                        onClick = { onToggleHotSort(false) },
+                    )
+                }
+                Box(modifier = Modifier.widthIn(min = 64.dp), contentAlignment = Alignment.Center) {
+                    ControlSegSlot(
+                        label = "亮评",
+                        selected = hotSort,
+                        onClick = { onToggleHotSort(true) },
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            if (hotSort) {
+                BasicText(
+                    text = "已加载 $loadedCount 条",
+                    style = tStyle(colors.text3, 12, 16),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
         }
     }
 }
@@ -635,10 +759,32 @@ private fun JumpQuickPill(label: String, modifier: Modifier = Modifier, onClick:
 }
 
 @Composable
+private fun BookmarkGlyph(saved: Boolean, savedColor: Color, outlineColor: Color) {
+    val path = remember { PathParser().parsePathString(AppIcons.Bookmark).toPath(Path()) }
+    Canvas(modifier = Modifier.size(22.dp)) {
+        val s = size.minDimension / 24f
+        scale(s, s, pivot = Offset.Zero) {
+            if (saved) {
+                drawPath(path = path, color = savedColor, style = Fill)
+            } else {
+                drawPath(
+                    path = path,
+                    color = outlineColor,
+                    style = Stroke(width = 1.9f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun MainPostCard(
     d: ThreadDetail,
     onOpenBoard: (() -> Unit)?,
     onImageClick: (String) -> Unit,
+    activeVideoUrl: String? = null,
+    onActiveVideoChange: (String?) -> Unit = {},
+    onRefreshVideoSource: ((String?) -> Unit) -> Unit = {},
 ) {
     val colors = LiquidTheme.colors
     Column(
@@ -711,6 +857,9 @@ private fun MainPostCard(
                     lineHeight = 22.sp,
                     imageMaxHeight = 480.dp,
                     onImageClick = onImageClick,
+                    activeVideoUrl = activeVideoUrl,
+                    onActiveVideoChange = onActiveVideoChange,
+                    onRefreshVideoSource = onRefreshVideoSource,
                 )
             }
         }
@@ -730,6 +879,9 @@ fun ContentBlocksView(
     lineHeight: TextUnit,
     imageMaxHeight: Dp,
     onImageClick: (String) -> Unit = {},
+    activeVideoUrl: String? = null,
+    onActiveVideoChange: (String?) -> Unit = {},
+    onRefreshVideoSource: ((String?) -> Unit) -> Unit = {},
 ) {
     val colors = LiquidTheme.colors
     val context = LocalContext.current
@@ -764,6 +916,15 @@ fun ContentBlocksView(
                                 role = Role.Button,
                             ) { onImageClick(b.url) },
                         contentScale = ContentScale.FillWidth,
+                    )
+                }
+                is ContentBlock.Video -> {
+                    VideoBlockView(
+                        video = b,
+                        isPlayingSlot = activeVideoUrl == b.url,
+                        onRequestActive = { onActiveVideoChange(b.url) },
+                        onStopActive = { if (activeVideoUrl == b.url) onActiveVideoChange(null) },
+                        onRefreshSource = onRefreshVideoSource,
                     )
                 }
             }
@@ -838,7 +999,8 @@ private fun ReplyRowItem(
                     r.location.takeIf { it.isNotBlank() },
                 )
                 val base = metaParts.joinToString(" · ")
-                val line = if (base.isNotBlank()) "$base #${idx + 1}" else "#${idx + 1}"
+                val floorNo = if (r.replyNum > 0) r.replyNum else idx + 1
+                val line = if (base.isNotBlank()) "$base #$floorNo" else "#$floorNo"
                 BasicText(
                     text = line,
                     style = tStyle(colors.text3, 12, 16),

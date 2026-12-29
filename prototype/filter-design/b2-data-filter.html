@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>数据页联赛胶囊（图片 2）展示内容筛选 · 设计稿</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #E9ECF2; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: #10141F; }
+  #board { width: 2140px; padding: 38px 44px 34px; background: #E9ECF2; }
+  .h-title { font-size: 38px; font-weight: 700; }
+  .h-sub { font-size: 21px; color: #4E5664; margin-top: 12px; }
+  .h-sub2 { font-size: 19px; color: #78808E; margin-top: 8px; }
+  .row { display: flex; gap: 34px; margin-top: 28px; justify-content: center; align-items: flex-start; }
+  .col { width: 650px; flex: none; }
+  .col-title { text-align: center; font-size: 23px; font-weight: 700; margin-bottom: 8px; white-space: nowrap; }
+  .col-badge { margin: 0 auto 14px; width: fit-content; padding: 5px 14px; border-radius: 16px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .phone { background: #F2F2F7; border: 2px solid #CFD8E4; border-radius: 34px; padding: 14px 16px 18px; position: relative; overflow: hidden; height: 1060px; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; height: 56px; }
+  .rbtn { width: 44px; height: 44px; border-radius: 22px; background: rgba(249,250,253,0.98); border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px rgba(30,40,60,0.05); flex: none; }
+  .rbtn.mark { box-shadow: 0 0 0 3px rgba(193,16,16,0.18), 0 2px 4px rgba(30,40,60,0.06); border-color: #C11010; }
+  .channel-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin-top: 4px; }
+  .ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; }
+  .ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08); }
+  .grp-title { font-size: 16px; font-weight: 700; margin: 14px 4px 8px; display: flex; justify-content: space-between; }
+  .grp-title small { font-size: 11px; color: #5A6069; font-weight: 400; }
+  .t-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; overflow: hidden; }
+  .t-row { height: 40px; display: flex; align-items: center; padding: 0 12px; font-size: 12px; border-top: 0.5px solid #EEF1F6; }
+  .t-row:first-child { border-top: none; }
+  .tab-bar { position: absolute; left: 16px; right: 16px; bottom: 14px; height: 58px; border-radius: 29px; background: rgba(255,255,255,0.95); border: 1px solid #CFD8E4; display: flex; align-items: center; justify-content: space-around; font-size: 11px; color: #5A6069; }
+  .tab-bar span.on { color: #C11010; font-weight: 700; }
+
+  .dim { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: rgba(15,20,30,0.23); }
+  .sheet { position: absolute; left: 10px; right: 10px; bottom: 10px; background: #F7F8FB; border-radius: 34px; padding: 10px 14px 14px; border: 1px solid #D6DDE8; box-shadow: 0 -10px 34px rgba(15,23,42,0.16); }
+  .grab { width: 36px; height: 5px; border-radius: 3px; background: #C7CDD6; margin: 0 auto 8px; }
+  .s-title { text-align: center; font-size: 17px; font-weight: 600; }
+  .s-sub { text-align: center; font-size: 12px; color: #5A6069; margin: 3px 0 10px; }
+  .card { background: rgba(255,255,255,0.97); border: 0.5px solid #D6DDE8; border-radius: 20px; overflow: hidden; }
+  .opt { height: 48px; display: flex; align-items: center; padding: 0 12px; font-size: 15px; }
+  .hair { height: 0.5px; background: #E4E7EE; margin-left: 44px; }
+  .ck { width: 23px; height: 23px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; margin-right: 10px; flex: none; }
+  .arr { width: 34px; height: 40px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; color: #5A6069; }
+  .bottom-btns { display: flex; gap: 10px; margin-top: 10px; }
+  .btn-p { flex: 1; height: 46px; border-radius: 23px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; }
+  .sum-row { display: flex; gap: 26px; margin-top: 28px; }
+  .sum-card { flex: 1; background: #FFFFFF; border: 1.5px solid #D6DDE8; border-radius: 20px; padding: 20px 24px; }
+  .sum-title { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+  .sum-text { font-size: 15.5px; color: #2C3442; line-height: 24px; margin-top: 5px; }
+  code { background: #F0F3F8; padding: 0 4px; border-radius: 4px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="board">
+  <div class="h-title">数据页联赛胶囊（图片 2）「展示内容筛选」· 设计稿</div>
+  <div class="h-sub">数据页顶栏的 6 个联赛胶囊（NBA / 英超 / 西甲 / 德甲 / 意甲 / 欧冠）目前写死不可改——现在与首页一样在<strong>右上「刷新」圆钮左边加一颗「滑块」圆钮</strong>，点开原地底部面板自定义显隐、顺序和默认联赛。</div>
+  <div class="h-sub2">勾选后的顶栏继续用原 <code>GlassChannelBar</code> 轨道：剩下几项就等宽平分轨道（如剩 4 个联赛则 4 枚等宽胶囊带滑块），不会挤在左半边；内部仍把点击映射回 <code>LeagueTabs</code> 原全局下标传给 <code>LeagueDataViewModel</code>，VM 加载逻辑零改动。</div>
+
+  <div class="row" id="cols"></div>
+
+  <div class="sum-row">
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">① 入口与顶栏映射（防索引错位关键）</div>
+      <div class="sum-text">· <code>DataTopChrome</code> 右上动作改为 <code>Row(spacedBy(10.dp))</code>：左 <code>TopBarIconButton(AppIcons.Sliders, "筛选联赛胶囊")</code>，右原「刷新数据」圆钮（<code>AppIcons.Refresh</code>）不动</div>
+      <div class="sum-text">· <code>DataTopChrome</code> 加默认参数 <code>visibleGlobalIndices: List&lt;Int&gt; = (0 until LeagueTabs.size).toList()</code>：内部给 <code>GlassChannelBar</code> 传 <code>items = visibleGlobalIndices.map { LeagueTabs[it].first }</code></div>
+      <div class="sum-text">· <code>selectedIndex</code> 传槽位下标 <code>visibleGlobalIndices.indexOf(selectedLeague).coerceAtLeast(0)</code>；<code>onSelected</code> 回调里把槽位 <code>i</code> 映射回 <code>visibleGlobalIndices[i]</code>（原全局下标）再调 <code>onSelectLeague(原下标)</code>——<code>LeagueDataViewModel.selectedLeague</code> 含义与足球/篮球加载分支完全不用改</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">② 持久化与纯函数（新键不污染旧键）</div>
+      <div class="sum-text">· <code>AppSettings</code> 新增 <code>dataLeagueVisibleIds: String = ""</code>（存联赛 <code>id</code> 如 <code>"nba,eng.1,es.1"</code> 的稳定短 id，比下标安全）与 <code>dataDefaultLeagueId: String = ""</code>（空 = 默认 NBA）</div>
+      <div class="sum-text">· <code>AppSettings</code> 默认值、<code>read()</code> 的 <code>prefs.getString</code>、<code>update()</code> 的 <code>.putString</code> <b>三处必须同步写</b>，加封装 setter（同首页 setters 结构）</div>
+      <div class="sum-text">· 纯 JVM 解析/勾选/移动函数参照 <code>parseVisibleHomeChannelIds</code> 三件套（参数传 <code>allIds</code> 保证纯函数可单测；空串回退 <code>allIds</code> 默认全显）——<code>HomeChannelPrefsTest</code> 一行不动，为数据页新函数另写单测</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">③ 与面板实时联动的边界处理</div>
+      <div class="sum-text">· 面板交互与首页完全一致：勾选圆 + ↑↓ 排序（可见项在前隐藏项在后、至少保留 1 项、重新勾选按 <code>allIds</code> 池序插回）+ 默认启动联赛内嵌单选 + 恢复默认 + 完成</div>
+      <div class="sum-text">· 若用户取消勾选的是当前正在看的联赛（例如当前在看「西甲」然后把西甲勾掉）：<code>LeagueDataContent</code>（或 <code>MainShell</code> 顶栏层）用 <code>LaunchedEffect(visibleGlobalIndices)</code> 检查 <code>if (vm.selectedLeague !in visibleGlobalIndices)</code> 自动调一次 <code>dataVm.selectLeague(visibleGlobalIndices.first())</code> 切到剩余第一项并加载其数据</div>
+      <div class="sum-text">· 重新勾选顺序若把默认联赛排到别的位置，<code>GlassChannelBar</code> 的 <code>LaunchedEffect(selectedIndex, items.size)</code> 会自动把滑块动画到新槽位</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">④ 默认启动联赛生效时机</div>
+      <div class="sum-text">· <code>dataDefaultLeagueId</code> 在冷启动创建 <code>LeagueDataViewModel</code> 时生效：把 <code>selectedLeague</code> 的初值从写死 <code>0</code> 改为按默认 id 查 <code>LeagueTabs</code> 原下标（找不到或该联赛被隐藏则取第一个可见联赛原下标，再兜底 <code>0</code>）</div>
+      <div class="sum-text">· 与首页「冷启动默认打开页 / 切底栏再回数据 Tab 保持当前浏览联赛」现有体验一致：只在 VM 首次创建时读一次默认项，切 Tab 来回不重置你正在看的联赛</div>
+      <div class="sum-text">· 「恢复默认」把 <code>dataLeagueVisibleIds</code> 与 <code>dataDefaultLeagueId</code> 都写回 <code>""</code>，顶栏恢复全 6 项原序；当前正在看的联赛若仍可见则保持不变不闪列表</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const slidersSvg = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h5m6 0h5M4 17h7m6 0h3"/><circle cx="12" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></svg>`;
+const refreshSvg = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9m0-4.5V9H15"/></svg>`;
+const channelBar = (labels, defLabel) => `<div class="channel-bar">${labels.map(l => `<div class="ch-cell ${l===defLabel?'on':''}">${l}</div>`).join('')}</div>`;
+const topBarHtml = (mark) => `<div class="topbar"><b style="font-size:24px">数据</b><div style="display:flex;gap:10px"><span class="rbtn ${mark?'mark':''}">${slidersSvg}</span><span class="rbtn">${refreshSvg}</span></div></div>`;
+const tabBar = `<div class="tab-bar"><span>首页</span><span>比赛</span><span class="on">数据</span><span>专区</span><span>我的</span></div>`;
+
+const tableMock = (league) => {
+  const rows = league === 'NBA'
+    ? [['1','雷霆','28-5','84.8%'],['2','骑士','27-6','81.8%'],['3','凯尔特人','25-8','75.8%'],['4','湖人','23-10','69.7%'],['5','掘金','22-11','66.7%']]
+    : [['1','利物浦','16-3-2','51'],['2','阿森纳','15-4-2','49'],['3','切尔西','13-6-2','45'],['4','曼城','13-5-3','44'],['5','纽卡斯尔','12-5-4','41']];
+  return `<div class="grp-title"><span>${league}积分榜</span><small>胜 · 负/平 · 积分</small></div>
+  <div class="t-card">${rows.map((r, i) => `<div class="t-row"><b style="width:24px;color:#5A6069">${r[0]}</b><span style="flex:1;font-weight:${i<2?600:400}">${r[1]}</span><span style="width:64px;text-align:center;color:#5A6069">${r[2]}</span><b style="width:44px;text-align:right">${r[3]}</b></div>`).join('')}</div>
+  <div class="grp-title"><span>${league}球员场均榜</span><small>得分 · 篮板 · 助攻</small></div>
+  <div class="t-card">${rows.slice(0,3).map((r, i) => `<div class="t-row"><b style="width:24px;color:#5A6069">${i+1}</b><span style="flex:1">示例球员 ${i+1}</span><b style="color:#C11010">${(31.2-i*2.1).toFixed(1)}</b></div>`).join('')}</div>`;
+};
+
+const d1 = `<div class="phone">${topBarHtml(true)}${channelBar(['NBA','英超','西甲','德甲','意甲','欧冠'], 'NBA')}${tableMock('NBA')}${tabBar}</div>`;
+
+const opts = [
+  { label: 'NBA', vis: true, canUp: false, canDown: true },
+  { label: '英超', vis: true, def: true, canUp: true, canDown: true },
+  { label: '德甲', vis: true, canUp: true, canDown: true },
+  { label: '欧冠', vis: true, canUp: true, canDown: true },
+  { label: '西甲', vis: false },
+  { label: '意甲', vis: false },
+];
+function sheetItems(opts) {
+  return opts.map((o, i) => {
+    const bg = o.vis ? '#E81313' : '#FFFFFF';
+    const bd = o.vis ? '#E81313' : '#616975';
+    return `${i>0?'<div class="hair"></div>':''}<div class="opt">
+      <span class="ck" style="background:${bg};border:1.5px solid ${bd}">${o.vis?'✓':''}</span>
+      <span style="flex:1;color:${o.vis?'#10141F':'#616975'}">${o.label}</span>
+      ${o.def ? `<span style="font-size:11px;color:#616975;margin-right:6px">默认</span>` : ''}
+      ${o.vis ? `<span class="arr" style="color:${o.canUp?'#5A6069':'#C3C8D0'}">↑</span><span class="arr" style="color:${o.canDown?'#5A6069':'#C3C8D0'}">↓</span>` : `<span style="width:68px;display:inline-block"></span>`}
+    </div>`;
+  }).join('');
+}
+
+const d2 = `<div class="phone">${topBarHtml(false)}${channelBar(['NBA','英超'], 'NBA')}
+  ${tableMock('NBA')}
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="s-title">数据页联赛展示</div>
+    <div class="s-sub">勾选顶栏显示的联赛并排序 · 至少保留 1 个</div>
+    <div style="margin-bottom:10px">${channelBar(['NBA','英超','德甲','欧冠'], '英超')}</div>
+    <div class="card">${sheetItems(opts)}</div>
+    <div class="card" style="margin-top:10px"><div class="opt"><span style="flex:1">默认启动联赛</span><span style="color:#5A6069">英超 ›</span></div></div>
+    <div class="bottom-btns"><div class="btn-p" style="background:#FFFFFF;border:1px solid #C4D0E2;color:#10141F">恢复默认</div><div class="btn-p" style="background:#E81313;color:#FFFFFF">完成</div></div>
+  </div>
+</div>`;
+
+const d3 = `<div class="phone">${topBarHtml(false)}${channelBar(['NBA','英超','德甲','欧冠'], '英超')}${tableMock('英超')}
+  <div style="margin-top:12px;padding:10px 12px;background:rgba(193,16,16,0.07);border-radius:14px;font-size:12px;color:#5A6069;line-height:19px">顶栏变为 4 枚等宽胶囊；若刚才正看「西甲」被取消勾选，会自动切到剩余第一项「NBA」加载。</div>
+${tabBar}</div>`;
+
+document.getElementById('cols').innerHTML = [
+  { title: '① 数据页入口：刷新钮左边加「滑块」圆钮', badge: '默认顶栏仍是 NBA 等 6 项原序', bg: '#EEF0F4', fg: '#3E4653', html: d1 },
+  { title: '② 底部面板筛选联赛（演示只留 4 个）', badge: '隐藏西甲/意甲 · 默认英超带小标', bg: '#EAF5EE', fg: '#1F7A45', html: d2 },
+  { title: '③ 应用后的数据页顶栏', badge: '剩余 4 项等宽铺满轨道 · 滑块正常', bg: '#EAF5EE', fg: '#1F7A45', html: d3 },
+].map(it => `<div class="col">
+  <div class="col-title">${it.title}</div>
+  <div class="col-badge" style="background:${it.bg};color:${it.fg}">${it.badge}</div>
+  ${it.html}
+</div>`).join('');
+document.title = 'READY';
+</script>
+</body>
+</html>

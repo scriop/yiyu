@@ -16,3 +16,4 @@ key.properties
 .tmp-research/
 .verification/
 .reference/
+__pycache__/

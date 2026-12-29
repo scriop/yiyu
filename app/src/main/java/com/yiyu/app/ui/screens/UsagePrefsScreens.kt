@@ -1,10 +1,5 @@
 package com.yiyu.app.ui.screens
 
-import android.content.Intent
-import android.os.Build
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -21,16 +16,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -41,17 +31,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.app.NotificationManagerCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.shapes.Capsule
-import com.yiyu.app.data.AppRepository
 import com.yiyu.app.data.SettingsStore
-import com.yiyu.app.data.parseVisibleHomeChannelIds
-import com.yiyu.app.data.decodeRecentEntries
 import com.yiyu.app.remind.MatchReminderManager
+import com.yiyu.app.remind.MatchResultReminderManager
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.SubPageScaffold
@@ -59,10 +43,8 @@ import com.yiyu.app.ui.components.liquidButtonPress
 import com.yiyu.app.ui.components.liquidRowPress
 import com.yiyu.app.ui.liquidglass.AppHapticLogic
 import com.yiyu.app.ui.liquidglass.GlassSwitch
-import com.yiyu.app.ui.liquidglass.LargeSegmentedControl
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
-import com.yiyu.app.ui.liquidglass.LocalContentBackdrop
 import com.yiyu.app.ui.liquidglass.LocalHapticsEnabled
 import com.yiyu.app.ui.liquidglass.LocalMotionReduced
 import com.yiyu.app.ui.liquidglass.glassCard
@@ -148,52 +130,15 @@ private fun USwitchRow(title: String, checked: Boolean, subtitle: String? = null
     }
 }
 
-private fun openAppNotificationSettings(context: android.content.Context) {
-    runCatching {
-        context.startActivity(
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-        )
-    }
-}
-
 @Composable
 fun UsagePrefsScreen(
     settingsStore: SettingsStore,
     onBack: () -> Unit,
     onOpenStartupPicker: () -> Unit,
     onOpenSportPicker: () -> Unit,
-    onOpenReminders: () -> Unit,
-    onOpenFollowHub: () -> Unit = {},
     motionReduced: Boolean = false,
-    onOpenHomeChannels: () -> Unit = {},
 ) {
-    val colors = LiquidTheme.colors
-    val context = LocalContext.current
     val settings by settingsStore.settings.collectAsStateWithLifecycle()
-
-    var notifEnabled by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
-    var resumeTick by remember { mutableIntStateOf(0) }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                notifEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
-                resumeTick++
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        notifEnabled = granted && NotificationManagerCompat.from(context).areNotificationsEnabled()
-        if (!notifEnabled) openAppNotificationSettings(context)
-    }
-
-    val activeReminderCount = remember(settings.matchRemindersJson, resumeTick) {
-        MatchReminderManager.activeItems(settingsStore).size
-    }
 
     SubPageScaffold(title = "使用偏好", onBack = onBack) { pad ->
         LazyColumn(
@@ -227,22 +172,9 @@ fun UsagePrefsScreen(
                 }
             }
 
-            item(key = "up_group_home_channels", contentType = "group") {
-                Column {
-                    GroupCaption("首页内容")
-                    Column(Modifier.fillMaxWidth().glassCard(26.dp)) {
-                        val visibleCount = parseVisibleHomeChannelIds(
-                            settings.homeVisibleChannelIds,
-                            AppRepository.HOME_CHANNELS.map { it.id },
-                        ).size
-                        UNavRow("首页顶栏频道", "$visibleCount 项", onOpenHomeChannels)
-                    }
-                }
-            }
-
             item(key = "up_group_filter", contentType = "group") {
                 Column {
-                    GroupCaption("比赛筛选")
+                    GroupCaption("筛选与首页赛程")
                     Column(Modifier.fillMaxWidth().glassCard(26.dp)) {
                         USwitchRow("启动时自动应用球队筛选", settings.autoApplyTeamFilter) {
                             settingsStore.setAutoApplyTeamFilter(it)
@@ -251,42 +183,6 @@ fun UsagePrefsScreen(
                         USwitchRow("当天无赛程跳到最近比赛日", settings.autoNearestMatchDay) {
                             settingsStore.setAutoNearestMatchDay(it)
                         }
-                    }
-                    SectionFooter("关闭自动应用后，已选球队仍保留，可在比赛页随时恢复筛选。")
-                }
-            }
-
-            item(key = "up_group_lead", contentType = "group") {
-                Column {
-                    GroupCaption("默认提前提醒时间")
-                    Box(Modifier.fillMaxWidth().glassCard(26.dp).padding(horizontal = 12.dp, vertical = 10.dp)) {
-                        LargeSegmentedControl(
-                            options = listOf("15 分钟", "30 分钟", "1 小时"),
-                            selectedIndex = listOf(15, 30, 60).indexOf(settings.remindLeadMinutes).coerceAtLeast(0),
-                            onSelected = { i -> settingsStore.setRemindLeadMinutes(listOf(15, 30, 60)[i]) },
-                            modifier = Modifier.fillMaxWidth(),
-                            backdrop = LocalContentBackdrop.current,
-                            reduceMotion = motionReduced,
-                        )
-                    }
-                }
-            }
-
-            item(key = "up_group_notify", contentType = "group") {
-                Column {
-                    GroupCaption("通知与提醒")
-                    Column(Modifier.fillMaxWidth().glassCard(26.dp)) {
-                        UNavRow("本地通知权限", if (notifEnabled) "已开启" else "未开启") {
-                            if (notifEnabled) {
-                                openAppNotificationSettings(context)
-                            } else if (Build.VERSION.SDK_INT >= 33) {
-                                permLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                openAppNotificationSettings(context)
-                            }
-                        }
-                        URowHairline()
-                        UNavRow("已设开赛提醒", "${activeReminderCount} 场", onOpenReminders)
                         URowHairline()
                         USwitchRow(
                             "首页显示关注球队赛程",
@@ -295,22 +191,20 @@ fun UsagePrefsScreen(
                         ) {
                             settingsStore.setHomeFavSchedule(it)
                         }
-                        URowHairline()
-                        val followTotal = remember(settings.followedTeamsJson, settings.followedPlayersJson) {
-                            decodeRecentEntries(settings.followedTeamsJson).size + decodeRecentEntries(settings.followedPlayersJson).size
-                        }
-                        UNavRow(
-                            title = "管理我的关注",
-                            value = if (followTotal == 0) "未添加" else "$followTotal 项",
-                            onClick = onOpenFollowHub,
-                        )
                     }
-                    SectionFooter("本机定时通知不使用推送服务器；若系统限制后台运行可能影响准时送达。设备重启后闹钟将在下次打开应用时恢复调度。")
+                    SectionFooter("关闭自动应用后，已选球队仍保留，可在比赛页随时恢复筛选。首页显示关注球队赛程与比赛页筛选互不影响。")
                 }
             }
         }
     }
 }
+
+private data class UsageOptionSpec(
+    val title: String,
+    val options: List<Pair<String, String>>,
+    val currentValue: String,
+    val footer: String,
+)
 
 @Composable
 fun UsageOptionScreen(
@@ -320,19 +214,30 @@ fun UsageOptionScreen(
 ) {
     val colors = LiquidTheme.colors
     val settings by settingsStore.settings.collectAsStateWithLifecycle()
-    val isStartup = kind != "matchSport"
-    val title = if (isStartup) "启动时打开" else "比赛页默认赛事"
-    val options = if (isStartup) {
-        listOf("首页" to "home", "比赛" to "match", "数据" to "data", "专区" to "zone", "我的" to "me", "上次离开的页面" to "last")
-    } else {
-        listOf("全部赛事" to "all", "记住上次选择" to "remember", "篮球" to "basket", "足球" to "football", "电竞" to "esport")
+    val cfg = when (kind) {
+        "matchSport" -> UsageOptionSpec(
+            title = "比赛页默认赛事",
+            options = listOf("全部赛事" to "all", "记住上次选择" to "remember", "篮球" to "basket", "足球" to "football", "电竞" to "esport"),
+            currentValue = settings.matchDefaultSport,
+            footer = "「全部赛事」为每次默认全部；「记住上次选择」会沿用你在比赛页手动切换的运动筛选。",
+        )
+        "remindLead" -> UsageOptionSpec(
+            title = "默认提前提醒",
+            options = listOf("15 分钟" to "15", "30 分钟" to "30", "1 小时" to "60"),
+            currentValue = settings.remindLeadMinutes.toString(),
+            footer = "新建开赛提醒时默认按此提前时间通知；已设置的提醒保持原时间不变。",
+        )
+        else -> UsageOptionSpec(
+            title = "启动时打开",
+            options = listOf("首页" to "home", "比赛" to "match", "数据" to "data", "专区" to "zone", "我的" to "me", "上次离开的页面" to "last"),
+            currentValue = settings.startupTab,
+            footer = "选择「上次离开的页面」时，冷启动会恢复上次退出应用时所在的底栏页面；其余选项固定从所选页面启动。",
+        )
     }
-    val currentValue = if (isStartup) settings.startupTab else settings.matchDefaultSport
-    val footer = if (isStartup) {
-        "选择「上次离开的页面」时，冷启动会恢复上次退出应用时所在的底栏页面；其余选项固定从所选页面启动。"
-    } else {
-        "「全部赛事」为每次默认全部；「记住上次选择」会沿用你在比赛页手动切换的运动筛选。"
-    }
+    val title = cfg.title
+    val options = cfg.options
+    val currentValue = cfg.currentValue
+    val footer = cfg.footer
 
     SubPageScaffold(title = title, onBack = onBack) { pad ->
         LazyColumn(
@@ -349,7 +254,11 @@ fun UsageOptionScreen(
                                 .fillMaxWidth()
                                 .height(52.dp)
                                 .liquidRowPress(shape = RoundedCornerShape(0.dp), role = Role.RadioButton) {
-                                    if (isStartup) settingsStore.setStartupTab(value) else settingsStore.setMatchDefaultSport(value)
+                                    when (kind) {
+                                        "matchSport" -> settingsStore.setMatchDefaultSport(value)
+                                        "remindLead" -> settingsStore.setRemindLeadMinutes(value.toIntOrNull() ?: 15)
+                                        else -> settingsStore.setStartupTab(value)
+                                    }
                                     onBack()
                                 }
                                 .padding(horizontal = 16.dp),
@@ -458,6 +367,100 @@ fun MatchRemindersScreen(
                             }
                         }
                         SectionFooter("本机闹钟定时触发；切换页面或重启应用后会自动恢复未过期的提醒。")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun MatchResultRemindersScreen(
+    settingsStore: SettingsStore,
+    onBack: () -> Unit,
+    onOpenMatch: (com.yiyu.app.ui.navigation.MatchDetailRoute) -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    val context = LocalContext.current
+    val settings by settingsStore.settings.collectAsStateWithLifecycle()
+    val items = remember(settings.matchResultRemindersJson) {
+        MatchResultReminderManager.activeItems(settingsStore)
+    }
+
+    SubPageScaffold(title = "已设完赛提醒", onBack = onBack) { pad ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = pad,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (items.isEmpty()) {
+                item(key = "mrr_empty", contentType = "empty") {
+                    Column {
+                        Box(Modifier.fillMaxWidth().glassCard(26.dp).padding(24.dp), contentAlignment = Alignment.Center) {
+                            BasicText("暂无已设的完赛提醒", style = uStyle(colors.text2, 15, 20))
+                        }
+                        SectionFooter("在未开始或进行中的比赛详情右上角点铃铛即可开启完赛比分提醒。")
+                    }
+                }
+            } else {
+                item(key = "mrr_list", contentType = "list") {
+                    Column {
+                        Column(Modifier.fillMaxWidth().glassCard(26.dp)) {
+                            items.forEachIndexed { idx, item ->
+                                val targetRoute = MatchReminderManager.decodeRoute(item.routeJson)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 60.dp)
+                                        .padding(start = 16.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .liquidRowPress(shape = RoundedCornerShape(8.dp), enabled = targetRoute != null, role = Role.Button) {
+                                                targetRoute?.let(onOpenMatch)
+                                            },
+                                    ) {
+                                        BasicText(
+                                            "${item.homeName} vs ${item.awayName}",
+                                            style = uStyle(colors.text1, 15, 20, FontWeight.Medium),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        BasicText(
+                                            "${com.yiyu.app.ui.components.formatFullDateTime(item.startTimeMs)} 开赛 · 预计 ${com.yiyu.app.ui.components.formatClockHm(item.triggerAtMs)} 后检查",
+                                            style = uStyle(colors.text3, 12, 16),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .heightIn(min = 44.dp)
+                                            .widthIn(min = 56.dp)
+                                            .liquidButtonPress {
+                                                MatchResultReminderManager.cancel(context, settingsStore, item.id)
+                                                com.yiyu.app.ui.components.LiquidToastBus.show("已关闭完赛比分提醒")
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .height(30.dp)
+                                                .solidGlassButton(Capsule())
+                                                .padding(horizontal = 12.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            BasicText("取消", style = uStyle(colors.accentText, 12, 16, FontWeight.Medium), maxLines = 1, softWrap = false)
+                                        }
+                                    }
+                                }
+                                if (idx < items.lastIndex) URowHairline()
+                            }
+                        }
+                        SectionFooter("本机定时检查比分，完赛后自动推送最终比分通知；若届时未结束（如加时）将每 30 分钟重试，超过最长等待时间自动清理。")
                     }
                 }
             }

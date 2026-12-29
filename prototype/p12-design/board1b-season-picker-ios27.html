@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>iOS 27 赛季选择器三种原生布局对比 · 设计参考稿</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #E9ECF2; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: #10141F; }
+  #board { width: 2260px; padding: 38px 44px 34px; background: #E9ECF2; }
+  .h-title { font-size: 38px; font-weight: 700; }
+  .h-sub { font-size: 21px; color: #4E5664; margin-top: 12px; }
+  .h-sub2 { font-size: 19px; color: #78808E; margin-top: 8px; }
+  .row { display: flex; gap: 28px; margin-top: 26px; justify-content: center; align-items: flex-start; }
+  .col { width: 526px; flex: none; }
+  .col-title { text-align: center; font-size: 23px; font-weight: 700; margin-bottom: 8px; white-space: nowrap; }
+  .col-badge { margin: 0 auto 14px; width: fit-content; padding: 5px 14px; border-radius: 16px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .col-foot { font-size: 15px; color: #4E5664; line-height: 23px; margin-top: 12px; padding: 0 8px; }
+
+  /* 按 iPhone 402pt 原尺寸绘制再整体等比缩放到 526px */
+  .screen { width: 402px; background: #F2F2F7; padding: 10px 16px 20px; position: relative; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; overflow: hidden; }
+
+  /* Apple iOS 27 Kit Small Segmented Control: track 32h, pad 2, gap 4, seg 28h, corners max */
+  .seg-track { height: 32px; border-radius: 999px; background: rgba(118,118,128,0.12); padding: 2px; display: flex; gap: 4px; margin-bottom: 10px; }
+  .seg-item { flex: 1; height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 13px; line-height: 18px; font-weight: 500; color: #000; }
+  .seg-item.on { background: #FFFFFF; box-shadow: 0 2px 8px rgba(0,0,0,0.08), 0 2px 20px rgba(0,0,0,0.06); font-weight: 600; }
+
+  .row52 { height: 52px; display: flex; align-items: center; padding: 0 16px; gap: 16px; }
+  .sep { height: 0.5px; background: #E4E7EE; margin-left: 16px; }
+  .r-title { font-size: 17px; line-height: 22px; color: #10141F; flex: 1; }
+  .r-detail { font-size: 17px; line-height: 22px; color: #5A6069; }
+  .chev-d { font-size: 14px; color: #8A929E; margin-left: 5px; font-weight: 600; }
+  .chev-r { font-size: 16px; color: #B0B7C3; margin-left: 4px; }
+
+  .bignum-row { display: flex; text-align: center; padding: 8px 0 12px; }
+  .bnc { flex: 1; }
+  .bnv { font-size: 24px; line-height: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .bnl { font-size: 12px; line-height: 16px; color: #5A6069; margin-top: 2px; }
+
+  /* iOS 27 iPhone Menu: Liquid Glass, corners 32, width 250, pad 10; item h 42; checkmark 14 */
+  .popup-menu { position: absolute; width: 216px; background: rgba(250,251,253,0.95); border: 1px solid rgba(255,255,255,0.9); box-shadow: 0 10px 32px rgba(15,23,42,0.16), 0 2px 6px rgba(15,23,42,0.06); border-radius: 32px; padding: 10px 8px; backdrop-filter: blur(18px); }
+  .pm-item { height: 42px; border-radius: 20px; display: flex; align-items: center; padding: 0 10px; font-size: 15px; color: #10141F; }
+  .pm-item .chk { width: 20px; font-size: 14px; font-weight: 700; }
+  .pm-item.sel { background: rgba(118,118,128,0.10); font-weight: 600; }
+  .pm-sep { height: 0.5px; background: #E0E4EC; margin: 4px 8px; }
+
+  .sum-row { display: flex; gap: 26px; margin-top: 28px; }
+  .sum-card { flex: 1; background: #FFFFFF; border: 1.5px solid #D6DDE8; border-radius: 20px; padding: 20px 24px; }
+  .sum-title { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+  .sum-text { font-size: 15.5px; color: #2C3442; line-height: 24px; margin-top: 5px; }
+  code { background: #F0F3F8; padding: 0 4px; border-radius: 4px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="board">
+  <div class="h-title">iOS 27 里「选赛季」怎么排？三种原生布局对比（按官方 UI Kit 实测数值绘制）</div>
+  <div class="h-sub">关键原则：① <strong>Segmented Control 在 iOS 官方规范里整行铺开</strong>（Small 轨道高 32pt、分段高 28pt、pad 2pt、标签 13/18pt），不建议缩成半宽再与另一颗胶囊拼一行；② <strong>选持续状态值用 Pop-up Button / Pop-up Menu</strong>（菜单圆角 32、行高 42、Checkmark 勾选），底部 Action Sheet 留给「执行动作命令」。</div>
+  <div class="h-sub2">项目适配保留点：标签字号取整为 13/18、行高显式 LiquidLineHeightStyle；选中分段文字色沿用你定稿的「主题色只染字」<code>accentText</code>（官方 kit 纯黑字），玻璃材质沿用项目现有玻璃组件。</div>
+
+  <div class="row" id="cols"></div>
+
+  <div class="sum-row">
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">方案 A（推荐）：卡外整行分段 + 卡内 52pt Pop-up 行</div>
+      <div class="sum-text">· 上方整行 Small Segmented Control 32pt 切「常规赛 / 季后赛」；场均卡第一行标准 52pt 列表行放「赛季」+ 右侧 <code>2025-26 ⌄</code> Pop-up Button</div>
+      <div class="sum-text">· 点赛季行原地弹出锚点下拉菜单（宽约 210~230pt、圆角 32、行高 42、左侧 ✓ 红勾、当前行浅底高亮），点菜单外遮罩或选中后自动收起</div>
+      <div class="sum-text">· 优点：控件层级最标准、热区 ≥44pt（整行 52pt 都是热区）、菜单贴按钮弹出有明确空间锚点，与卡片标题不挤</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#5A6069">方案 B（省高度备选）：卡标题右侧紧凑赛季胶囊</div>
+      <div class="sum-text">· 卡外同样整行 Small Segmented Control 32pt；卡内原标题行左侧「赛季场均」、右侧直接放一颗 34pt 高赛季胶囊（文字 13/16 + ▾），替换原右侧小灰字</div>
+      <div class="sum-text">· 「出场 X 场」移到副行小字或右下小注；点击胶囊弹同一款原地 Pop-up Menu</div>
+      <div class="sum-text">· 优点：少占一行 52pt、卡片更紧凑；缺点：「出场 X 场」要另找位置，标题行与选择器视觉分区不如方案 A 清晰</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#5A6069">方案 C（多级列表备选）：Disclosure 跳二级选择页</div>
+      <div class="sum-text">· 卡外分段控件同上；卡内第一行 <code>MeNavRow</code> 式 Disclosure 行：左「赛季」、右 <code>2025-26</code> + 右箭头 <code>›</code>，push 二级页「选择赛季」单选列表（52pt 行 + Checkmark）</div>
+      <div class="sum-text">· 与项目内「使用偏好 → 启动时打开」选值方式完全一致，适合以后赛季行要带副标题（如「季后赛 · 已夺冠」）的情况</div>
+      <div class="sum-text">· 缺点：选一个年份要多跳一层页面、多一次返回手势，操作链路比原地 Pop-up Menu 长</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const s = 526 / 402; // 原 402pt 宽缩放到 526px
+
+function bigStats() {
+  return `<div class="bignum-row">
+    <div class="bnc"><div class="bnv" style="color:#C11010">23.2</div><div class="bnl">得分</div></div>
+    <div class="bnc"><div class="bnv">6.7</div><div class="bnl">篮板</div></div>
+    <div class="bnc"><div class="bnv">7.4</div><div class="bnl">助攻</div></div>
+  </div>`;
+}
+const segBar = (onPost) => `<div class="seg-track"><div class="seg-item ${!onPost?'on':''}">常规赛</div><div class="seg-item ${onPost?'on':''}">季后赛</div></div>`;
+
+function wrapPhone(innerHtml, bgOverlay = '') {
+  const H = 360; // 四台手机统一高度，保证展开菜单完整展示
+  return `<div style="margin:0 auto;width:${402*s}px;height:${H*s}px;border-radius:26px;overflow:hidden;border:1.5px solid #CFD8E4;position:relative;background:#F2F2F7">
+    <div class="screen" style="height:${H}px;transform:scale(${s});transform-origin:top left">
+      ${innerHtml}
+      ${bgOverlay}
+    </div>
+  </div>`;
+}
+
+// 方案 A 未弹窗
+const aClosed = segBar(true) + `
+  <div class="glass-card">
+    <div class="row52"><span class="r-title">赛季</span><span class="r-detail" style="color:#C11010;font-weight:600">2025-26</span><span class="chev-d" style="color:#C11010">▾</span></div>
+    <div class="sep"></div>
+    <div style="padding:12px 16px 0;display:flex;justify-content:space-between;align-items:center"><span style="font-size:13px;color:#5A6069">季后赛场均</span><span style="font-size:11px;color:#616975">出场 10 场</span></div>
+    ${bigStats()}
+  </div>`;
+
+// 方案 A 点开原地 Pop-up Menu（锚定在「赛季」行下方靠右）
+const aOpenOverlay = `<div style="position:absolute;inset:0;background:rgba(20,25,35,0.14);border-radius:0"></div>
+  <div class="popup-menu" style="top:96px;right:16px">
+    <div class="pm-item sel"><span class="chk" style="color:#C11010">✓</span><span>2025-26</span></div>
+    <div class="pm-item"><span class="chk"></span><span>2024-25</span></div>
+    <div class="pm-item"><span class="chk"></span><span>2023-24</span></div>
+    <div class="pm-item"><span class="chk"></span><span>2022-23</span></div>
+    <div class="pm-item"><span class="chk"></span><span>2021-22</span></div>
+  </div>`;
+const aOpen = segBar(true) + `
+  <div class="glass-card">
+    <div class="row52" style="background:rgba(118,118,128,0.07)"><span class="r-title">赛季</span><span class="r-detail" style="color:#C11010;font-weight:600">2025-26</span><span class="chev-d" style="color:#C11010">▴</span></div>
+    <div class="sep"></div>
+    <div style="padding:12px 16px 0;display:flex;justify-content:space-between;align-items:center"><span style="font-size:13px;color:#5A6069">季后赛场均</span><span style="font-size:11px;color:#616975">出场 10 场</span></div>
+    ${bigStats()}
+  </div>`;
+
+// 方案 B
+const bHtml = segBar(true) + `
+  <div class="glass-card" style="padding:14px 16px 6px">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <span style="font-size:17px;font-weight:600">季后赛场均</span>
+      <div style="height:34px;padding:0 12px;border-radius:17px;background:rgba(118,118,128,0.09);border:0.5px solid #D5DCE6;display:flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:#10141F">2025-26 <span style="font-size:11px;color:#5A6069">▾</span></div>
+    </div>
+    <div style="font-size:12px;color:#616975;margin-top:4px">2025-26 赛季季后赛 · 出场 10 场</div>
+    ${bigStats()}
+  </div>`;
+
+// 方案 C
+const cHtml = segBar(true) + `
+  <div class="glass-card">
+    <div class="row52"><span class="r-title">赛季</span><span class="r-detail">2025-26</span><span class="chev-r">›</span></div>
+    <div class="sep"></div>
+    <div style="padding:12px 16px 0;display:flex;justify-content:space-between;align-items:center"><span style="font-size:13px;color:#5A6069">季后赛场均</span><span style="font-size:11px;color:#616975">出场 10 场</span></div>
+    ${bigStats()}
+  </div>
+  <div style="margin:10px 4px;font-size:11px;color:#616975;line-height:16px">点「赛季」行进入「选择赛季」二级页（列表 52pt 行 + 右侧红勾 ✓），选完自动返回</div>`;
+
+const items = [
+  { title: '方案 A1 · 收起态（最推荐）', badge: '卡外整行分段 + 卡内标准赛季行', bg: '#EAF5EE', fg: '#1F7A45', html: aClosed, foot: '分工明确：分段管「比赛类型」，行内 Pop-up 管「具体年份」，互不挤占。52pt 整行都是热区。' },
+  { title: '方案 A2 · 点开原地 Pop-up Menu', badge: '贴按钮弹出菜单 · 圆角 32 · 行高 42', bg: '#EAF5EE', fg: '#1F7A45', html: aOpen, foot: 'iOS 原生选值菜单形态：锚定在赛季行下方右对齐弹出、当前项打勾并高亮，而不是底部弹命令面板。' },
+  { title: '方案 B · 卡标题右侧紧凑胶囊', badge: '更省 52pt 高度 · 标题行合并选择器', bg: '#EEF0F4', fg: '#3E4653', html: bHtml, foot: '如果想要更紧凑可以选它；赛季按钮做成明确玻璃胶囊边界，点击同样弹方案 A2 的原地菜单。' },
+  { title: '方案 C · Disclosure 进二级页', badge: '与「使用偏好」选值方式一致', bg: '#EEF0F4', fg: '#3E4653', html: cHtml, foot: '右 Detail + › 跳二级列表页；赛季很多或要带夺冠副标题时合适，纯选一年略绕。' },
+];
+
+document.getElementById('cols').innerHTML = items.map(it => `<div class="col">
+  <div class="col-title">${it.title}</div>
+  <div class="col-badge" style="background:${it.bg};color:${it.fg}">${it.badge}</div>
+  ${wrapPhone(it.html, '')}
+  <div class="col-foot">${it.foot}</div>
+</div>`).join('').replace(/<\/div>\s*<div class="col-foot">/g, '</div><div class="col-foot">');
+
+// 修正第 2 列（方案 A 展开）需要的遮罩与浮层（wrapPhone 内直接带 overlay）
+document.getElementById('cols').children[1].querySelector('.screen').insertAdjacentHTML('beforeend', aOpenOverlay);
+
+document.title = 'READY';
+</script>
+</body>
+</html>

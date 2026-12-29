@@ -139,13 +139,26 @@ object HupuThreadParser {
 
     private fun parseMainContent(th: JSONObject): List<ContentBlock> {
         val fmt = th.optTextOrNull("format")
+        var baseBlocks: List<ContentBlock>? = null
         if (fmt != null && fmt.startsWith("{")) {
             val fromV3 = runCatching {
                 JSONObject(fmt).optObj("jsonV3")?.let { blocksFromJsonV3(it) }
             }.getOrNull()
-            if (!fromV3.isNullOrEmpty()) return fromV3
+            if (!fromV3.isNullOrEmpty()) baseBlocks = fromV3
         }
-        return HupuHtml.htmlToBlocks(th.optText("content"))
+        val resolvedBase = baseBlocks ?: HupuHtml.htmlToBlocks(th.optText("content"))
+        val vUrl = HupuHtml.toHttps(th.optTextOrNull("video"))?.takeIf { it.startsWith("http") }
+        val vCov = HupuHtml.toHttps(th.optTextOrNull("videoCover"))?.takeIf { it.startsWith("http") }
+        if (vUrl != null) {
+            val existing = resolvedBase.filterIsInstance<ContentBlock.Video>()
+            if (existing.none { it.url == vUrl }) {
+                return listOf(ContentBlock.Video(vUrl, vCov)) + resolvedBase.filterNot { it is ContentBlock.Video && it.url == vUrl }
+            }
+            return resolvedBase.map { b ->
+                if (b is ContentBlock.Video && b.url == vUrl && b.coverUrl.isNullOrBlank() && vCov != null) b.copy(coverUrl = vCov) else b
+            }
+        }
+        return resolvedBase
     }
 
     internal fun blocksFromJsonV3(doc: JSONObject): List<ContentBlock> {
@@ -195,7 +208,16 @@ object HupuThreadParser {
                         out.add(ContentBlock.Image(src))
                     }
                 }
-                "vote", "video" -> Unit
+                "vote" -> Unit
+                "video" -> {
+                    flushText()
+                    val at = node.optObj("attrs")
+                    val u = HupuHtml.toHttps(at?.optTextOrNull("src") ?: at?.optTextOrNull("url") ?: at?.optTextOrNull("video"))
+                    val c = HupuHtml.toHttps(at?.optTextOrNull("poster") ?: at?.optTextOrNull("cover"))
+                    if (!u.isNullOrBlank() && u.startsWith("http") && out.filterIsInstance<ContentBlock.Video>().none { it.url == u }) {
+                        out.add(ContentBlock.Video(u, c))
+                    }
+                }
                 else -> {
                     if (textBuf.isNotEmpty() && !textBuf.endsWith("\n")) textBuf.append("\n\n")
                     walkInline(node.optArr("content"))

@@ -190,4 +190,35 @@ object ShotChartMath {
         for (z in 0..12) out[z] = Pair(made[z], total[z])
         return out
     }
+
+    fun matchShotSlices(points: List<ShotPoint>): Triple<Pair<Int, Int>, Pair<Int, Int>, Pair<Int, Int>> {
+        var allM = 0
+        var allA = 0
+        var threeM = 0
+        var threeA = 0
+        var rimM = 0
+        var rimA = 0
+        for (p in points) {
+            allA++
+            if (p.made) allM++
+            if (p.threePoint) {
+                threeA++
+                if (p.made) threeM++
+            } else {
+                val dx = p.x - 25f
+                if (dx * dx + p.y * p.y <= 25f) {
+                    rimA++
+                    if (p.made) rimM++
+                }
+            }
+        }
+        return Triple(Pair(allM, allA), Pair(threeM, threeA), Pair(rimM, rimA))
+    }
+
+    fun formatShotSlice(ma: Pair<Int, Int>): String {
+        val m = ma.first
+        val n = ma.second
+        if (n <= 0) return "0/0 · —"
+        return "$m/$n · " + String.format(java.util.Locale.US, "%.1f%%", m * 100.0 / n)
+    }
 }

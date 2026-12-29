@@ -1,5 +1,11 @@
 package com.yiyu.app.ui.screens
 
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -24,12 +30,18 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -38,12 +50,23 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yiyu.app.BuildConfig
 import com.yiyu.app.R
+import com.yiyu.app.data.AppRepository
+import com.yiyu.app.data.LEAGUE_MAIN_PATHS
+import com.yiyu.app.data.SavedThreadsStore
 import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.data.decodeRecentEntries
 import com.yiyu.app.data.decodeRecentThreads
+import com.yiyu.app.data.parseLeagueOrderAndVisible
+import com.yiyu.app.data.parseVisibleHomeChannelIds
+import com.yiyu.app.remind.MatchReminderManager
+import com.yiyu.app.remind.MatchResultReminderManager
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.liquidRowPress
@@ -54,10 +77,25 @@ import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.navigation.AboutRoute
 import com.yiyu.app.ui.navigation.AppearanceRoute
 import com.yiyu.app.ui.navigation.FollowHubRoute
+import com.yiyu.app.ui.navigation.HomeChannelsRoute
+import com.yiyu.app.ui.navigation.LeagueDisplayPrefsRoute
+import com.yiyu.app.ui.navigation.MatchRemindersRoute
+import com.yiyu.app.ui.navigation.MatchResultRemindersRoute
 import com.yiyu.app.ui.navigation.RecentHistoryRoute
+import com.yiyu.app.ui.navigation.SavedThreadsRoute
 import com.yiyu.app.ui.navigation.TeamDetailRoute
+import com.yiyu.app.ui.navigation.UsageOptionRoute
 import com.yiyu.app.ui.navigation.UsagePrefsRoute
 import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
+
+private fun meOpenAppNotificationSettings(context: android.content.Context) {
+    runCatching {
+        context.startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+        )
+    }
+}
 
 private fun meText(color: Color, sp: Int, lh: Int, weight: FontWeight = FontWeight.Normal, align: TextAlign = TextAlign.Start): TextStyle =
     TextStyle(
@@ -83,7 +121,16 @@ fun MeContent(
     onOpenMatchFilter: () -> Unit = {},
     onOpenFollowHub: () -> Unit = {},
     onOpenRecentHistory: () -> Unit = {},
+    onOpenSavedThreads: () -> Unit = {},
+    savedThreadsStore: SavedThreadsStore? = null,
+    onOpenLeagueDisplay: () -> Unit = {},
+    onOpenReminders: () -> Unit = {},
+    onOpenRemindLead: () -> Unit = {},
+    onOpenHomeChannels: () -> Unit = {},
+    onOpenResultReminders: () -> Unit = {},
 ) {
+    LaunchedEffect(savedThreadsStore) { savedThreadsStore?.ensureLoaded() }
+    val savedItems = savedThreadsStore?.items?.collectAsStateWithLifecycle()?.value.orEmpty()
     val colors = LiquidTheme.colors
     val meSourceColor = run {
         val l1 = colors.l1Bg
@@ -120,6 +167,48 @@ fun MeContent(
         "dark" -> "深色玻璃"
         else -> "跟随系统"
     }
+
+    val context = LocalContext.current
+    var notifEnabled by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
+    var resumeTick by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notifEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+                resumeTick++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notifEnabled = granted && NotificationManagerCompat.from(context).areNotificationsEnabled()
+        if (!notifEnabled) meOpenAppNotificationSettings(context)
+    }
+    val activeReminderCount = remember(settings?.matchRemindersJson, resumeTick) {
+        val st = settingsStore
+        if (st != null) MatchReminderManager.activeItems(st).size else 0
+    }
+    val resultReminderCount = remember(settings?.matchResultRemindersJson, resumeTick) {
+        val st = settingsStore
+        if (st != null) MatchResultReminderManager.activeItems(st).size else 0
+    }
+    val leadLabel = when (settings?.remindLeadMinutes) {
+        30 -> "30 分钟"
+        60 -> "1 小时"
+        else -> "15 分钟"
+    }
+    val visLeagues = parseLeagueOrderAndVisible(settings?.leagueVisiblePaths ?: "", LEAGUE_MAIN_PATHS)
+    val leagueDetail = if (visLeagues.size == 6 && (settings?.showCbaMatches ?: true) && (settings?.showOtherLeagueMatches ?: true)) {
+        "全部联赛"
+    } else {
+        "${visLeagues.size} 个联赛"
+    }
+    val homeVisibleCount = parseVisibleHomeChannelIds(
+        settings?.homeVisibleChannelIds ?: "",
+        AppRepository.HOME_CHANNELS.map { it.id },
+    ).size
 
     LazyColumn(
         state = listState,
@@ -164,14 +253,36 @@ fun MeContent(
             }
         }
 
-        if (totalRecentCount > 0) {
-            item(key = "recent_entry", contentType = "nav") {
-                Box(
-                    modifier = Modifier.fillMaxWidth()
-                        .navTransitionSource(route = RecentHistoryRoute, cornerRadius = 26.dp, containerColor = meSourceColor, sourceKey = "me_recent")
-                        .glassCard(26.dp),
-                ) {
-                    MeNavRow(title = "最近浏览", detail = "$totalRecentCount 项", showDivider = false, onClick = onOpenRecentHistory)
+        item(key = "browse_saved_group", contentType = "group") {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                GroupCaption("浏览与收藏")
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .navTransitionSource(route = SavedThreadsRoute, cornerRadius = 20.dp, containerColor = meSourceColor, sourceKey = "me_saved")
+                            .glassCard(20.dp),
+                    ) {
+                        MeNavRow(
+                            title = "我的收藏",
+                            detail = if (savedItems.isEmpty()) "未收藏" else "${savedItems.size} 条",
+                            showDivider = false,
+                            onClick = onOpenSavedThreads,
+                        )
+                    }
+                    if (totalRecentCount > 0) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                                .navTransitionSource(route = RecentHistoryRoute, cornerRadius = 20.dp, containerColor = meSourceColor, sourceKey = "me_recent")
+                                .glassCard(20.dp),
+                        ) {
+                            MeNavRow(
+                                title = "最近浏览",
+                                detail = "$totalRecentCount 项",
+                                showDivider = false,
+                                onClick = onOpenRecentHistory,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -179,28 +290,95 @@ fun MeContent(
         item(key = "group_match", contentType = "group") {
             Column(modifier = Modifier.fillMaxWidth()) {
                 GroupCaption("比赛与赛程")
-                Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp)) {
-                    MeNavRow(
-                        "我的关注", followSummary, true, onOpenFollowHub,
-                        modifier = Modifier.navTransitionSource(route = FollowHubRoute, cornerRadius = 16.dp, containerColor = meSourceColor, sourceKey = "me_follow"),
-                    )
-                    MeNavRow(
-                        "使用偏好", null, false, onOpenUsagePrefs,
-                        modifier = Modifier.navTransitionSource(route = UsagePrefsRoute, cornerRadius = 16.dp, containerColor = meSourceColor, sourceKey = "me_prefs"),
-                    )
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .navTransitionSource(route = FollowHubRoute, cornerRadius = 20.dp, containerColor = meSourceColor, sourceKey = "me_follow")
+                            .glassCard(20.dp),
+                    ) {
+                        MeNavRow("我的关注", followSummary, false, onOpenFollowHub)
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .navTransitionSource(route = LeagueDisplayPrefsRoute, cornerRadius = 20.dp, containerColor = meSourceColor, sourceKey = "me_league_disp")
+                            .glassCard(20.dp),
+                    ) {
+                        MeNavRow("联赛显示", leagueDetail, false, onOpenLeagueDisplay)
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .navTransitionSource(route = UsagePrefsRoute, cornerRadius = 20.dp, containerColor = meSourceColor, sourceKey = "me_prefs")
+                            .glassCard(20.dp),
+                    ) {
+                        MeNavRow("使用偏好", null, false, onOpenUsagePrefs)
+                    }
+                }
+            }
+        }
+
+        item(key = "group_notify", contentType = "group") {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                GroupCaption("通知与提醒")
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().glassCard(20.dp)) {
+                        MeNavRow(
+                            title = "本地通知权限",
+                            detail = if (notifEnabled) "已开启" else "未开启",
+                            showDivider = false,
+                            onClick = {
+                                if (notifEnabled) {
+                                    meOpenAppNotificationSettings(context)
+                                } else if (Build.VERSION.SDK_INT >= 33) {
+                                    permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    meOpenAppNotificationSettings(context)
+                                }
+                            },
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .navTransitionSource(route = MatchRemindersRoute, cornerRadius = 20.dp, containerColor = meSourceColor, sourceKey = "me_reminders")
+                            .glassCard(20.dp),
+                    ) {
+                        MeNavRow("已设开赛提醒", "$activeReminderCount 场", false, onOpenReminders)
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .navTransitionSource(route = MatchResultRemindersRoute, cornerRadius = 20.dp, containerColor = meSourceColor, sourceKey = "me_result_reminders")
+                            .glassCard(20.dp),
+                    ) {
+                        MeNavRow("已设完赛提醒", "$resultReminderCount 场", false, onClick = onOpenResultReminders)
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .navTransitionSource(route = UsageOptionRoute("remindLead"), cornerRadius = 20.dp, containerColor = meSourceColor, sourceKey = "me_remind_lead")
+                            .glassCard(20.dp),
+                    ) {
+                        MeNavRow("默认提前提醒", leadLabel, false, onOpenRemindLead)
+                    }
                 }
             }
         }
 
         item(key = "group_appearance", contentType = "group") {
             Column(modifier = Modifier.fillMaxWidth()) {
-                GroupCaption("外观")
-                Column(
-                    modifier = Modifier.fillMaxWidth()
-                        .navTransitionSource(route = AppearanceRoute, cornerRadius = 26.dp, containerColor = meSourceColor, sourceKey = "me_appearance")
-                        .glassCard(26.dp),
-                ) {
-                    MeNavRow("外观与液态玻璃", themeLabel, false, onOpenAppearance)
+                GroupCaption("外观与展示")
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .navTransitionSource(route = AppearanceRoute, cornerRadius = 20.dp, containerColor = meSourceColor, sourceKey = "me_appearance")
+                            .glassCard(20.dp),
+                    ) {
+                        MeNavRow("外观与液态玻璃", themeLabel, false, onOpenAppearance)
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .navTransitionSource(route = HomeChannelsRoute, cornerRadius = 20.dp, containerColor = meSourceColor, sourceKey = "me_home_channels")
+                            .glassCard(20.dp),
+                    ) {
+                        MeNavRow("首页顶栏展示", "${homeVisibleCount} 个频道", false, onOpenHomeChannels)
+                    }
                 }
             }
         }

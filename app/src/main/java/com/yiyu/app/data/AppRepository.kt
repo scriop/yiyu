@@ -46,6 +46,8 @@ enum class MatchSportFilter(val label: String) {
     ALL("全部"), BASKET("篮球"), FOOTBALL("足球"), ESPORT("电竞")
 }
 
+private const val ALL_MATCHES_RESULT_TTL_MS: Long = 5 * 60_000L
+
 class AppRepository(
     context: Context,
     private val cookieStore: CookieStore = LocalCookieStore(context),
@@ -54,6 +56,7 @@ class AppRepository(
     val settingsStore = SettingsStore(appContext)
     private val diskCache = DiskCache(java.io.File(appContext.cacheDir, "hujrs_disk_cache_v2"))
     private val preGameProbCache = PreGameProbCache(DiskCache(java.io.File(appContext.cacheDir, "pre_game_prob_v1")))
+    val savedThreadsStore: SavedThreadsStore by lazy { SavedThreadsStore(DiskCache(java.io.File(appContext.cacheDir, "saved_threads_cache"))) }
     private val memoryCache = ConcurrentHashMap<String, Any>()
     private val previewExtraMemTtl = 10 * 60_000L
 
@@ -392,6 +395,10 @@ class AppRepository(
     }
 
     suspend fun loadAllMatches(forceRefresh: Boolean = false): Result<List<MatchItem>> = withContext(Dispatchers.IO) {
+        if (!forceRefresh) {
+            val cached = memoryGet<List<MatchItem>>("all_matches_parsed_result", ALL_MATCHES_RESULT_TTL_MS)
+            if (!cached.isNullOrEmpty()) return@withContext Result.success(cached)
+        }
         runCatching {
             val ids = listOf("nba", "epl", "cba", "lol")
             val raws = ids.map { id -> async { loadScheduleRaw(id, forceRefresh) } }.map { it.await() }
@@ -403,8 +410,45 @@ class AppRepository(
                 }
             }
             val distinct = all.distinctBy { it.matchId }.sortedBy { it.startTimeMs }
-            if (distinct.isEmpty()) error("赛程加载失败") else distinct
+            if (distinct.isEmpty()) {
+                error("赛程加载失败")
+            } else {
+                memoryPut("all_matches_parsed_result", distinct)
+                prewarmTeamLogos(distinct)
+                distinct
+            }
         }
+    }
+
+    fun peekAllMatchesMemory(): List<MatchItem> =
+        memoryGet<List<MatchItem>>("all_matches_parsed_result", ALL_MATCHES_RESULT_TTL_MS).orEmpty()
+
+    suspend fun findScheduledMatchForReminder(matchId: String, leaguePath: String?): MatchItem? = withContext(Dispatchers.IO) {
+        if (matchId.isBlank()) return@withContext null
+        val preferred = when {
+            leaguePath == "basketball/nba" -> listOf("nba")
+            leaguePath == "soccer/eng.1" -> listOf("epl")
+            leaguePath != null && leaguePath.contains("basketball") -> listOf("cba")
+            else -> emptyList()
+        }
+        val businessIds = (preferred + listOf("nba", "epl", "cba", "lol")).distinct()
+        for (biz in businessIds) {
+            val raw = runCatching { loadScheduleRaw(biz, forceRefresh = true) }.getOrNull() ?: continue
+            val hit = HupuScheduleParser.parseScheduleDays(raw)
+                .flatMap { it.second }
+                .firstOrNull { it.matchId == matchId }
+            if (hit != null) return@withContext hit
+        }
+        null
+    }
+
+    private fun prewarmTeamLogos(matches: List<MatchItem>) {
+        val entries = ArrayList<Pair<String, String?>>()
+        for (m in matches) {
+            m.home.logoUrl?.takeIf { it.isNotBlank() }?.let { entries.add(it to m.home.name) }
+            m.away.logoUrl?.takeIf { it.isNotBlank() }?.let { entries.add(it to m.away.name) }
+        }
+        TeamLogoCache.warm(appContext, entries, refreshExisting = false)
     }
 
     private fun epochToEtDateString(ms: Long): String {
@@ -743,31 +787,181 @@ class AppRepository(
         } ?: emptyList()
     }
 
-    suspend fun loadNbaPlayerSeasonGameLog(
+    suspend fun loadPlayerSeasonAveragesMap(
         athleteId: String,
+        regularSeason: Boolean,
         forceRefresh: Boolean = false,
-    ): List<NbaPlayerGameLogItem> = withContext(Dispatchers.IO) {
-        if (athleteId.isBlank() || !athleteId.all { it.isDigit() }) return@withContext emptyList()
-        val key = "nba_player_gamelog_raw_v1_$athleteId"
+    ): Map<Int, NbaPlayerSeasonAverages> = withContext(Dispatchers.IO) {
+        if (athleteId.isBlank() || !athleteId.all { it.isDigit() }) return@withContext emptyMap()
+        val key = "nba_player_avg_map_v1_${if (regularSeason) "reg" else "post"}_$athleteId"
+        val ttlMs = 2 * 3600_000L
         if (!forceRefresh) {
-            diskCache.read(key, 30 * 60_000L)?.let { raw ->
-                val cached = runCatching { EspnParser.parseNbaPlayerGameLog(raw, limit = 100) }.getOrDefault(emptyList())
-                if (cached.isNotEmpty()) return@withContext cached
+            diskCache.read(key, ttlMs)?.let { cachedRaw ->
+                decodePlayerAvgMap(cachedRaw).takeIf { it.isNotEmpty() }?.let { return@withContext it }
             }
         }
-        val url = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/$athleteId/gamelog"
+        val url = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/$athleteId/stats?seasontype=${if (regularSeason) 2 else 3}"
         val raw = httpGet(url, ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
             ?: httpGet(url.replace("site.web.api.espn.com", "site.api.espn.com"), ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
         if (raw != null) {
-            val parsed = runCatching { EspnParser.parseNbaPlayerGameLog(raw, limit = 100) }.getOrDefault(emptyList())
+            val parsed = runCatching { EspnParser.parseNbaPlayerSeasonAveragesMap(raw) }.getOrDefault(emptyMap())
             if (parsed.isNotEmpty()) {
+                diskCache.write(key, encodePlayerAvgMap(parsed))
+                return@withContext parsed
+            }
+        }
+        diskCache.readAnyAge(key)?.let { staleRaw -> decodePlayerAvgMap(staleRaw) } ?: emptyMap()
+    }
+
+    private fun encodePlayerAvgMap(map: Map<Int, NbaPlayerSeasonAverages>): String {
+        val root = org.json.JSONObject()
+        for ((y, av) in map) {
+            root.put(y.toString(), NbaDetailCacheCodec.averagesToJson(av))
+        }
+        return root.toString()
+    }
+
+    private fun decodePlayerAvgMap(raw: String): Map<Int, NbaPlayerSeasonAverages> {
+        val root = runCatching { org.json.JSONObject(raw) }.getOrNull() ?: return emptyMap()
+        val out = LinkedHashMap<Int, NbaPlayerSeasonAverages>()
+        val keys = root.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            val y = k.toIntOrNull() ?: continue
+            val body = root.optString(k, "")
+            if (body.isBlank()) continue
+            val av = NbaDetailCacheCodec.averagesFromJson(body)
+            if (av.stats.isNotEmpty()) out[y] = av
+        }
+        return out
+    }
+
+    suspend fun loadPlayerCareerAverages(
+        athleteId: String,
+        regularSeason: Boolean,
+        forceRefresh: Boolean = false,
+    ): NbaPlayerSeasonAverages? = withContext(Dispatchers.IO) {
+        if (athleteId.isBlank() || !athleteId.all { it.isDigit() }) return@withContext null
+        val key = "nba_player_career_avg_v1_${if (regularSeason) "reg" else "post"}_$athleteId"
+        val ttlMs = 2 * 3600_000L
+        if (!forceRefresh) {
+            diskCache.read(key, ttlMs)?.let { cachedRaw ->
+                runCatching { NbaDetailCacheCodec.averagesFromJson(cachedRaw) }.getOrNull()
+                    ?.takeIf { it.stats.isNotEmpty() }?.let { return@withContext it }
+            }
+        }
+        val url = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/$athleteId/stats?seasontype=${if (regularSeason) 2 else 3}"
+        val raw = httpGet(url, ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+            ?: httpGet(url.replace("site.web.api.espn.com", "site.api.espn.com"), ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+        if (raw != null) {
+            val parsed = runCatching { EspnParser.parseNbaPlayerCareerAverages(raw) }.getOrNull()
+            if (parsed != null && parsed.stats.isNotEmpty()) {
+                diskCache.write(key, NbaDetailCacheCodec.averagesToJson(parsed))
+                return@withContext parsed
+            }
+        }
+        diskCache.readAnyAge(key)?.let { stale ->
+            runCatching { NbaDetailCacheCodec.averagesFromJson(stale) }.getOrNull()?.takeIf { it.stats.isNotEmpty() }
+        }
+    }
+
+    suspend fun loadNbaPlayerSeasonGameLog(
+        athleteId: String,
+        forceRefresh: Boolean = false,
+    ): List<NbaPlayerGameLogItem> =
+        loadNbaPlayerGameLogForSeason(athleteId, seasonYear = null, forceRefresh = forceRefresh, seasonBlockKeyword = "Regular Season")
+
+    suspend fun loadNbaPlayerGameLogForSeason(
+        athleteId: String,
+        seasonYear: Int?,
+        forceRefresh: Boolean = false,
+        seasonBlockKeyword: String = "Regular Season",
+    ): List<NbaPlayerGameLogItem> = withContext(Dispatchers.IO) {
+        if (athleteId.isBlank() || !athleteId.all { it.isDigit() }) return@withContext emptyList()
+        val key = if (seasonYear == null) {
+            "nba_player_gamelog_raw_v1_$athleteId"
+        } else {
+            "nba_player_gamelog_s${seasonYear}_v1_$athleteId"
+        }
+        val parseRaw: (String) -> List<NbaPlayerGameLogItem>? = { rawText ->
+            runCatching { EspnParser.parseNbaPlayerGameLog(rawText, limit = 100, seasonBlockKeyword = seasonBlockKeyword) }.getOrNull()
+        }
+        if (!forceRefresh) {
+            diskCache.read(key, 30 * 60_000L)?.let { cachedRaw ->
+                parseRaw(cachedRaw)?.let { return@withContext it }
+            }
+        }
+        val url = if (seasonYear == null) {
+            "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/$athleteId/gamelog"
+        } else {
+            "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/$athleteId/gamelog?season=$seasonYear"
+        }
+        val raw = httpGet(url, ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+            ?: httpGet(url.replace("site.web.api.espn.com", "site.api.espn.com"), ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+        if (raw != null) {
+            parseRaw(raw)?.let { parsed ->
                 diskCache.write(key, raw)
                 return@withContext parsed
             }
         }
-        diskCache.readAnyAge(key)?.let { staleRaw ->
-            runCatching { EspnParser.parseNbaPlayerGameLog(staleRaw, limit = 100) }.getOrDefault(emptyList())
-        } ?: emptyList()
+        diskCache.readAnyAge(key)?.let { staleRaw -> parseRaw(staleRaw) } ?: emptyList()
+    }
+
+    suspend fun loadMatchTeamShots(
+        eventId: String,
+        completed: Boolean,
+        forceRefresh: Boolean = false,
+    ): Pair<List<ShotPoint>, List<ShotPoint>>? = withContext(Dispatchers.IO) {
+        if (eventId.isBlank()) return@withContext null
+        val key = "match_team_shots_v1_$eventId"
+        val ttlMs = if (completed) 7L * 24L * 3600L * 1000L else 30_000L
+        if (!forceRefresh) {
+            diskCache.read(key, ttlMs)?.let { cachedRaw ->
+                decodeMatchTeamShots(cachedRaw)?.let { return@withContext it }
+            }
+        }
+        val url = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=$eventId"
+        val raw = httpGet(url, ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+            ?: httpGet(url.replace("site.web.api.espn.com", "site.api.espn.com"), ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+        if (raw != null) {
+            val parsed = runCatching { EspnParser.parseMatchTeamShots(raw) }.getOrNull()
+            if (parsed != null) {
+                diskCache.write(key, encodeMatchTeamShots(parsed))
+                return@withContext parsed
+            }
+        }
+        diskCache.readAnyAge(key)?.let { staleRaw -> decodeMatchTeamShots(staleRaw) }
+    }
+
+    private fun encodeMatchTeamShots(pair: Pair<List<ShotPoint>, List<ShotPoint>>): String {
+        fun arrOf(list: List<ShotPoint>): org.json.JSONArray {
+            val a = org.json.JSONArray()
+            for (p in list) {
+                a.put(org.json.JSONArray().put(p.x.toDouble()).put(p.y.toDouble()).put(if (p.made) 1 else 0).put(if (p.threePoint) 1 else 0))
+            }
+            return a
+        }
+        return org.json.JSONObject().put("h", arrOf(pair.first)).put("a", arrOf(pair.second)).toString()
+    }
+
+    private fun decodeMatchTeamShots(raw: String): Pair<List<ShotPoint>, List<ShotPoint>>? {
+        val root = runCatching { org.json.JSONObject(raw) }.getOrNull() ?: return null
+        fun readList(key: String): List<ShotPoint>? {
+            val arr = root.optJSONArray(key) ?: return null
+            val out = ArrayList<ShotPoint>()
+            for (i in 0 until arr.length()) {
+                val item = arr.optJSONArray(i) ?: continue
+                if (item.length() < 4) continue
+                val x = item.optDouble(0, Double.NaN).toFloat()
+                val y = item.optDouble(1, Double.NaN).toFloat()
+                if (!x.isFinite() || !y.isFinite()) continue
+                out.add(ShotPoint(x = x, y = y, made = item.optInt(2, 0) == 1, threePoint = item.optInt(3, 0) == 1))
+            }
+            return out
+        }
+        val h = readList("h") ?: return null
+        val a = readList("a") ?: return null
+        return Pair(h, a)
     }
 
     fun peekPreGameProbMap(matchIds: Collection<String>): Map<String, PregameProb> {
@@ -788,7 +982,9 @@ class AppRepository(
         onBatchWithDone: ((Map<String, MatchEspnOverlay>, Set<String>) -> Unit)? = null,
     ): Map<String, MatchEspnOverlay> = withContext(Dispatchers.IO) {
         val out = HashMap(baseOverlays)
-        val allEntries = enrichedMatches.entries.toList()
+        val allEntries = enrichedMatches.entries.filter {
+            it.value.status == MatchStatus.NOT_STARTED || it.value.status == MatchStatus.LIVE
+        }
         val prio = priorityMatchIds.toSet()
         val ordered = if (prio.isEmpty()) allEntries else allEntries.sortedBy { if (it.key in prio) 0 else 1 }
         val targets = ordered.take(maxItems)

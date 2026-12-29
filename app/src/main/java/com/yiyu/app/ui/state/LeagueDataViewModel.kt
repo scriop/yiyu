@@ -76,6 +76,11 @@ class LeagueDataViewModel(private val repo: AppRepository) : ViewModel() {
         loadNbaStandings(false)
         loadAthletes(AthleteStatCategories[0].sortKey, false)
         syncPlayerNameDictionary()
+        val s = repo.settingsStore.settings.value
+        val vis = com.yiyu.app.data.LeagueDisplayLogic.parseLeagueOrderAndVisible(s.leagueVisiblePaths, com.yiyu.app.data.LEAGUE_MAIN_PATHS)
+        val defPath = com.yiyu.app.data.LeagueDisplayLogic.resolveLeagueDefaultPath(s.leagueDefaultPath, vis)
+        val targetIdx = LeagueTabs.indexOfFirst { it.second == defPath }.takeIf { it >= 0 } ?: 0
+        if (targetIdx != 0) selectLeague(targetIdx)
     }
 
     private fun withCnNames(rows: List<AthleteSeasonStat>): List<AthleteSeasonStat> {

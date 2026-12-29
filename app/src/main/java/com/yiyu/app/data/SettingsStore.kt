@@ -146,6 +146,12 @@ data class AppSettings(
     val homeVisibleChannelIds: String = "",
     val homeDefaultChannelId: String = "recommend",
     val hapticsEnabled: Boolean = true,
+    val hideFinishedMatches: Boolean = false,
+    val leagueVisiblePaths: String = "",
+    val leagueDefaultPath: String = "",
+    val showCbaMatches: Boolean = true,
+    val showOtherLeagueMatches: Boolean = true,
+    val matchResultRemindersJson: String = "",
 )
 
 class SettingsStore(context: Context) {
@@ -181,6 +187,12 @@ class SettingsStore(context: Context) {
         homeVisibleChannelIds = prefs.getString("homeVisibleChannelIds", "") ?: "",
         homeDefaultChannelId = prefs.getString("homeDefaultChannelId", "recommend") ?: "recommend",
         hapticsEnabled = prefs.getBoolean("hapticsEnabled", true),
+        hideFinishedMatches = prefs.getBoolean("hideFinishedMatches", false),
+        leagueVisiblePaths = prefs.getString("leagueVisiblePaths", "") ?: "",
+        leagueDefaultPath = prefs.getString("leagueDefaultPath", "") ?: "",
+        showCbaMatches = prefs.getBoolean("showCbaMatches", true),
+        showOtherLeagueMatches = prefs.getBoolean("showOtherLeagueMatches", true),
+        matchResultRemindersJson = prefs.getString("matchResultRemindersJson", "") ?: "",
     )
 
     private fun update(block: (AppSettings) -> AppSettings) {
@@ -213,6 +225,12 @@ class SettingsStore(context: Context) {
             .putString("homeVisibleChannelIds", next.homeVisibleChannelIds)
             .putString("homeDefaultChannelId", next.homeDefaultChannelId)
             .putBoolean("hapticsEnabled", next.hapticsEnabled)
+            .putBoolean("hideFinishedMatches", next.hideFinishedMatches)
+            .putString("leagueVisiblePaths", next.leagueVisiblePaths)
+            .putString("leagueDefaultPath", next.leagueDefaultPath)
+            .putBoolean("showCbaMatches", next.showCbaMatches)
+            .putBoolean("showOtherLeagueMatches", next.showOtherLeagueMatches)
+            .putString("matchResultRemindersJson", next.matchResultRemindersJson)
             .apply()
     }
 
@@ -223,6 +241,7 @@ class SettingsStore(context: Context) {
     fun setGlassLevel(level: Int) = update { it.copy(glassLevel = level.coerceIn(0, 4)) }
     fun setMotionReduced(reduced: Boolean) = update { it.copy(motionReduced = reduced) }
     fun setHapticsEnabled(enabled: Boolean) = update { it.copy(hapticsEnabled = enabled) }
+    fun setHideFinishedMatches(enabled: Boolean) = update { it.copy(hideFinishedMatches = enabled) }
     fun setMatchTeamFilter(keys: Set<String>) = update { it.copy(matchTeamFilter = keys.toSet()) }
     fun acceptDisclaimer() = update { it.copy(disclaimerAccepted = true) }
     fun setAutoCheckUpdate(enabled: Boolean) = update { it.copy(autoCheckUpdate = enabled) }
@@ -237,6 +256,7 @@ class SettingsStore(context: Context) {
     fun setRemindLeadMinutes(value: Int) = update { it.copy(remindLeadMinutes = normalizeLeadMinutes(value)) }
     fun setHomeFavSchedule(enabled: Boolean) = update { it.copy(homeFavSchedule = enabled) }
     fun setMatchRemindersJson(value: String) = update { it.copy(matchRemindersJson = value) }
+    fun setMatchResultRemindersJson(value: String) = update { it.copy(matchResultRemindersJson = value) }
     fun setRemindPermGuideShown(shown: Boolean = true) = update { it.copy(remindPermGuideShown = shown) }
 
     private fun homeChannelPoolIds(): List<String> = AppRepository.HOME_CHANNELS.map { it.id }
@@ -266,6 +286,37 @@ class SettingsStore(context: Context) {
     }
 
     fun resetHomeChannels() = update { it.copy(homeVisibleChannelIds = "", homeDefaultChannelId = "recommend") }
+
+    fun toggleLeagueVisiblePath(path: String): Boolean {
+        val s = _settings.value
+        val allPaths = LEAGUE_MAIN_PATHS
+        val (newRaw, ok) = toggleVisibleLeaguePath(s.leagueVisiblePaths, path, allPaths)
+        if (!ok) return false
+        val newVis = parseLeagueOrderAndVisible(newRaw, allPaths)
+        update { cur ->
+            cur.copy(
+                leagueVisiblePaths = newRaw,
+                leagueDefaultPath = resolveLeagueDefaultPath(cur.leagueDefaultPath, newVis),
+            )
+        }
+        return true
+    }
+
+    fun moveLeagueVisiblePath(path: String, delta: Int) = update {
+        it.copy(leagueVisiblePaths = moveVisibleLeaguePath(it.leagueVisiblePaths, path, delta, LEAGUE_MAIN_PATHS))
+    }
+
+    fun setLeagueDefaultPath(path: String) {
+        val vis = parseLeagueOrderAndVisible(_settings.value.leagueVisiblePaths, LEAGUE_MAIN_PATHS)
+        if (path in vis) update { it.copy(leagueDefaultPath = path) }
+    }
+
+    fun setShowCbaMatches(enabled: Boolean) = update { it.copy(showCbaMatches = enabled) }
+    fun setShowOtherLeagueMatches(enabled: Boolean) = update { it.copy(showOtherLeagueMatches = enabled) }
+
+    fun resetLeagueDisplay() = update {
+        it.copy(leagueVisiblePaths = "", leagueDefaultPath = "", showCbaMatches = true, showOtherLeagueMatches = true)
+    }
 
     fun recentPlayers(): List<RecentEntry> = decodeRecentEntries(_settings.value.recentPlayersJson)
     fun recentTeams(): List<RecentEntry> = decodeRecentEntries(_settings.value.recentTeamsJson)

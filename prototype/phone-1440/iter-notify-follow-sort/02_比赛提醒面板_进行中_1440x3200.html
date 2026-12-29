@@ -1,0 +1,113 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+
+.text1 { color:#10141F; } .text2 { color:#5A6069; } .text3 { color:#616975; }
+.card26 { background:rgba(255,255,255,0.96); border:0.5px solid #CFD8E4; border-radius:26px; }
+.card20 { background:rgba(255,255,255,0.96); border:0.5px solid #CFD8E4; border-radius:20px; }
+.gc { font-size:13px; line-height:18px; font-weight:600; color:#5A6069; height:32px; padding:6px 4px 0; display:flex; align-items:center; box-sizing:border-box; }
+.sf { font-size:12px; line-height:16px; color:#616975; padding:6px 4px 4px; }
+.hl { height:0.5px; background:#E8ECF1; margin-left:16px; }
+.hl64 { height:0.5px; background:#E8ECF1; margin-left:64px; }
+.mrow { height:52px; display:flex; align-items:center; padding:0 16px; font-size:17px; line-height:22px; font-weight:400; color:#10141F; }
+.mrow .dt { color:#5A6069; font-size:17px; line-height:22px; margin-right:6px; white-space:nowrap; margin-left:8px; }
+.chev { color:#616975; display:inline-flex; flex:none; align-items:center; justify-content:center; }
+.rbtn { width:44px; height:44px; border-radius:22px; background:#F9FAFD; border:1px solid #C4D0E2; box-shadow:0 2px 4px rgba(35,42,54,0.08); display:inline-flex; align-items:center; justify-content:center; flex:none; }
+.sub-scrim { position:absolute; left:0; right:0; top:0; height:108px; z-index:20; pointer-events:none;
+  background:linear-gradient(180deg, rgba(242,242,247,0.96) 0%, rgba(242,242,247,0.88) 72%, rgba(242,242,247,0) 100%); }
+.track36 { height:36px; border-radius:18px; background:rgba(118,118,128,0.14); border:1px solid rgba(196,208,226,0.55); padding:1px; display:flex; align-items:center; }
+.seg { height:32px; border-radius:16px; padding:0 11px; display:flex; align-items:center; justify-content:center; font-size:13px; line-height:18px; font-weight:400; color:#5A6069; white-space:nowrap; box-sizing:border-box; }
+.seg.on { background:#F9FAFD; color:#C11010; font-weight:600; border:1px solid #D5DCE6; box-shadow:0 1px 3px rgba(35,42,54,0.08); height:32px; margin:-0.5px 0; }
+.large-seg { height:44px; border-radius:22px; background:rgba(118,118,128,0.14); border:1px solid rgba(196,208,226,0.55); padding:4px; display:flex; }
+.ls { flex:1; border-radius:18px; display:flex; align-items:center; justify-content:center; font-size:14px; line-height:20px; font-weight:500; color:#10141F; }
+.ls.on { background:#F9FAFD; color:#C11010; font-weight:600; box-shadow:0 0 0 1px rgba(196,208,226,0.55), 0 2px 5px rgba(35,42,54,0.07); }
+.sw { width:52px; height:30px; border-radius:15px; position:relative; flex:none; box-sizing:border-box; }
+.sw.off { background:rgba(120,120,120,0.20); }
+.sw.on { background:#F04444; }
+.sw .thumb { position:absolute; top:2px; width:28px; height:26px; border-radius:13px; background:#FFFFFF; box-shadow:0 1px 3px rgba(0,0,0,0.22), 0 1px 1px rgba(0,0,0,0.1); }
+.sw.off .thumb { left:2px; }
+.sw.on .thumb { left:22px; }
+.btn-primary { height:50px; border-radius:25px; background:#E81313; color:#FFFFFF; font-size:15px; line-height:20px; font-weight:600; display:flex; align-items:center; justify-content:center; }
+.btn-sec { height:48px; border-radius:24px; background:#F9FAFD; border:1px solid #C4D0E2; color:#10141F; font-size:15px; line-height:20px; font-weight:500; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 4px rgba(35,42,54,0.05); }
+.btn-sec.danger { color:#C11010; }
+.sheet { position:absolute; left:16px; right:16px; bottom:20px; z-index:50; background:#FBFCFE; border:0.5px solid #D5DCE6; border-radius:32px; box-shadow:0 8px 28px rgba(16,24,32,0.14); padding:0 14px 14px; }
+
+</style></head>
+<body><div class="screen"><div style="position:absolute;left:0;right:0;top:0;height:32px;padding:5px 24px 0 26px;display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:600;color:#10141F;z-index:60">
+      <div style="display:flex;align-items:center;gap:8px"><span style="font-size:15px;font-weight:500">11:20</span><span style="font-size:11px;color:#5A6069">↓</span></div>
+      <div style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500"><span>5G</span><span>▰</span><span style="width:18px;height:11px;border-radius:3px;background:#10141F;display:inline-block"></span></div>
+    </div>
+    <div style="position:absolute;top:5px;left:50%;transform:translateX(-50%);width:16px;height:16px;border-radius:8px;background:#000;z-index:61"></div>
+<div style="position:absolute;left:16px;right:16px;top:108px;display:flex;flex-direction:column;gap:12px;">
+  <div class="card26" style="padding:14px 16px 14px;">
+      <div style="text-align:center;font-size:12px;line-height:16px;color:#616975;">NBA常规赛</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;">
+        <div style="width:96px;display:flex;flex-direction:column;align-items:center;">
+          <img src="file:///C:/3.Personal/huJrs/prototype/p12-design/assets/nba_lal.png" style="width:44px;height:44px;object-fit:contain;">
+          <div style="margin-top:6px;font-size:15px;line-height:20px;font-weight:600;color:#10141F;">湖人</div>
+          <div style="margin-top:2px;font-size:11px;line-height:13px;color:#616975;white-space:nowrap;">西部第3</div>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;padding:0 4px;">
+          <div style="font-size:32px;line-height:38px;font-weight:700;color:#10141F;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:0;"><span style="font-size:34px;line-height:41px;">102</span><span style="font-size:22px;color:#B0B7C3;margin:0 4px;">:</span><span style="font-size:34px;line-height:41px;">99</span></div>
+          <div style="margin-top:6px;font-size:13px;line-height:18px;font-weight:400;color:#5A6069;white-space:nowrap;">第4节 · 05:42</div>
+        </div>
+        <div style="width:96px;display:flex;flex-direction:column;align-items:center;">
+          <img src="file:///C:/3.Personal/huJrs/prototype/p12-design/assets/nba_bos.png" style="width:44px;height:44px;object-fit:contain;">
+          <div style="margin-top:6px;font-size:15px;line-height:20px;font-weight:600;color:#10141F;">凯尔特人</div>
+          <div style="margin-top:2px;font-size:11px;line-height:13px;color:#616975;white-space:nowrap;">东部第1</div>
+        </div>
+      </div>
+    </div>
+  <div class="large-seg"><div class="ls on">比赛前瞻</div><div class="ls">球员数据</div><div class="ls">文字直播</div></div>
+  <div class="card26" style="padding:14px 16px;height:170px;">
+    <div style="font-size:15px;font-weight:600;">胜率走势</div>
+    <div style="margin-top:16px;height:60px;border-bottom:1px solid #E8ECF1;position:relative;">
+      <svg width="288" height="60" viewBox="0 0 288 60" style="position:absolute;left:0;top:0;"><polyline fill="none" stroke="#F04444" stroke-width="2.2" points="0,48 30,44 60,30 95,36 130,20 165,26 200,14 235,18 288,8"/></svg>
+    </div>
+  </div>
+</div>
+<div class="sub-scrim"></div>
+    <div style="position:absolute;top:32px;left:0;right:0;height:56px;z-index:25;display:flex;align-items:center;padding:0 16px;">
+      <div class="rbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></div>
+      <div style="position:absolute;left:90px;right:90px;text-align:center;font-size:17px;line-height:22px;font-weight:600;color:#10141F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">湖人 vs 凯尔特人</div>
+      <div style="margin-left:auto;display:flex;align-items:center;gap:10px;"><div class="rbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11"/><path d="M8.5 6.5L12 3l3.5 3.5"/><path d="M6 11H5.5A1.5 1.5 0 0 0 4 12.5v6A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5H18"/></svg></div>
+    <div style="position:relative;"><div class="rbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5a6 6 0 0 1 12 0c0 4 1.5 5.5 1.5 5.5H4.5S6 13.5 6 9.5z"/><path d="M10 18.5a2 2 0 0 0 4 0"/></svg></div>
+    <div style="position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:3px;background:#F04444;"></div></div></div>
+    </div>
+<div style="position:absolute;inset:0;background:rgba(16,20,30,0.32);z-index:40;"></div>
+<div class="sheet">
+  <div style="height:28px;padding-top:8px;display:flex;justify-content:center;box-sizing:border-box;"><div style="width:36px;height:5px;border-radius:3px;background:#C7C7CC;"></div></div>
+  <div style="padding:8px 8px 0;">
+    <div style="font-size:17px;line-height:22px;font-weight:600;">比赛提醒</div>
+    <div style="margin-top:10px;font-size:15px;line-height:22px;color:#5A6069;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">湖人 102 - 99 凯尔特人 · 第4节 05:42</div>
+  </div>
+  <div style="margin-top:18px;background:#F4F6F9;border-radius:20px;padding:12px 14px;display:flex;align-items:center;min-height:64px;box-sizing:border-box;">
+    <div style="flex:1;padding-right:10px;">
+      <div style="font-size:15px;line-height:20px;font-weight:500;color:#10141F;">完赛比分提醒</div>
+      <div style="margin-top:3px;font-size:12px;line-height:16px;color:#616975;">已开启 · 约 11:30 起自动检查比分</div>
+    </div>
+    <div class="sw on"><div class="thumb"></div></div>
+  </div>
+  <div style="padding:10px 8px 0;font-size:12px;line-height:16px;color:#616975;">本机定时检查比分，若届时未结束（如加时）将每 30 分钟自动重查，完赛后立即推送最终比分通知。</div>
+  <div class="btn-sec" style="margin-top:14px;">完成</div>
+</div>
+<div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>

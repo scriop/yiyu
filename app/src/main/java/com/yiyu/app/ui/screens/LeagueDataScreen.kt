@@ -64,7 +64,12 @@ fun DataTopChrome(
     onSelectLeague: (Int) -> Unit,
     onRefresh: () -> Unit,
     chromeBackdrop: Backdrop?,
+    visiblePaths: List<String> = LeagueTabs.map { it.second },
 ) {
+    val pairs = visiblePaths.mapNotNull { p ->
+        val idx = LeagueTabs.indexOfFirst { it.second == p }
+        if (idx >= 0) idx to LeagueTabs[idx].first else null
+    }.ifEmpty { LeagueTabs.indices.map { idx -> idx to LeagueTabs[idx].first } }
     Column(modifier = Modifier.fillMaxWidth()) {
         MainTabHeaderBar(
             title = "数据",
@@ -79,9 +84,9 @@ fun DataTopChrome(
         )
         Spacer(Modifier.height(4.dp))
         GlassChannelBar(
-            items = LeagueTabs.map { it.first },
-            selectedIndex = selectedLeague.coerceIn(0, LeagueTabs.lastIndex),
-            onSelected = onSelectLeague,
+            items = pairs.map { it.second },
+            selectedIndex = pairs.indexOfFirst { it.first == selectedLeague }.coerceAtLeast(0),
+            onSelected = { slot -> pairs.getOrNull(slot)?.first?.let { onSelectLeague(it) } },
             modifier = Modifier.padding(horizontal = 16.dp),
             backdrop = chromeBackdrop,
             reduceMotion = LocalMotionReduced.current,

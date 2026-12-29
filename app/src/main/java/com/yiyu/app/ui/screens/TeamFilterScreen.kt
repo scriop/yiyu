@@ -18,17 +18,25 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,7 +44,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yiyu.app.data.LeagueDisplayLogic
+import com.yiyu.app.data.LEAGUE_MAIN_PATHS
 import com.yiyu.app.data.MatchFilterLogic
+import com.yiyu.app.data.TeamDirectory
+import com.yiyu.app.data.TeamBrandColors
+import com.yiyu.app.data.TeamLogoCache
+import com.yiyu.app.ui.components.LocalTeamLogoRes
+import com.yiyu.app.data.LocalTeamLogos
 import com.yiyu.app.data.TeamFilterOption
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
@@ -50,6 +65,7 @@ import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.glassCapsule
 import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.state.TeamFilterViewModel
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -62,8 +78,34 @@ fun TeamFilterScreen(
     val matches by vm.matches.collectAsStateWithLifecycle()
     val loading by vm.loading.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
+    var transitionSettled by remember { mutableStateOf(settings.motionReduced) }
 
-    val groups = remember(matches) { MatchFilterLogic.buildTeamFilterGroups(matches) }
+    LaunchedEffect(settings.motionReduced) {
+        if (settings.motionReduced) {
+            transitionSettled = true
+        } else {
+            delay(380L)
+            transitionSettled = true
+        }
+    }
+
+    val context = LocalContext.current
+    val groups = remember(matches, settings.leagueVisiblePaths, settings.showCbaMatches, settings.showOtherLeagueMatches) {
+        val visPaths = LeagueDisplayLogic.parseLeagueOrderAndVisible(settings.leagueVisiblePaths, LEAGUE_MAIN_PATHS)
+        val visibleMatches = matches.filter {
+            LeagueDisplayLogic.matchesLeagueDisplay(it, visPaths, settings.showCbaMatches, settings.showOtherLeagueMatches)
+        }
+        MatchFilterLogic.buildTeamFilterGroups(visibleMatches)
+    }
+    val logoEntries = remember(groups) {
+        groups.flatMap { g -> g.teams.map { opt -> opt.logoUrl.orEmpty() to opt.teamName } }.filter { it.first.isNotBlank() }
+    }
+
+    LaunchedEffect(transitionSettled, logoEntries) {
+        if (transitionSettled && logoEntries.isNotEmpty()) {
+            TeamLogoCache.warm(context, logoEntries, refreshExisting = true)
+        }
+    }
     val selected = settings.matchTeamFilter
     val filteredGroups = remember(groups, query) {
         val q = query.trim()
@@ -166,10 +208,16 @@ fun TeamFilterScreen(
             }
 
             when {
-                loading && groups.isEmpty() -> {
+                !transitionSettled || (loading && groups.isEmpty()) -> {
                     item(key = "tf_loading", contentType = "loading") {
-                        Box(Modifier.fillMaxWidth().glassCard(20.dp).padding(28.dp), contentAlignment = Alignment.Center) {
-                            BasicText("正在加载球队列表…", style = TextStyle(color = colors.text2, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
+                        Column(Modifier.fillMaxWidth().glassCard(20.dp).padding(12.dp)) {
+                            Box(Modifier.fillMaxWidth(0.32f).height(16.dp).clip(RoundedCornerShape(8.dp)).background(colors.innerFill))
+                            Spacer(Modifier.height(14.dp))
+                            Box(Modifier.fillMaxWidth(0.96f).height(34.dp).clip(RoundedCornerShape(10.dp)).background(colors.innerFill))
+                            Spacer(Modifier.height(8.dp))
+                            Box(Modifier.fillMaxWidth(0.84f).height(34.dp).clip(RoundedCornerShape(10.dp)).background(colors.innerFill))
+                            Spacer(Modifier.height(8.dp))
+                            Box(Modifier.fillMaxWidth(0.62f).height(34.dp).clip(RoundedCornerShape(10.dp)).background(colors.innerFill))
                         }
                     }
                 }
@@ -246,6 +294,64 @@ fun TeamFilterScreen(
 }
 
 @Composable
+private fun FilterTeamLogo(opt: TeamFilterOption, colorsInnerFill: Color, textFallback: Color, isDark: Boolean) {
+    val localRes = remember(opt.logoUrl, opt.teamName) {
+        LocalTeamLogoRes.resForKey(LocalTeamLogos.localKeyFor(opt.logoUrl, opt.teamName))
+    }
+    if (localRes != null) {
+        MatchTeamBadge(logoUrl = opt.logoUrl, teamName = opt.teamName, size = 20.dp)
+        return
+    }
+
+    val ver by TeamLogoCache.version.collectAsState()
+    val bmp = remember(opt.logoUrl, ver) { TeamLogoCache.getBitmap(opt.logoUrl) }
+    val context = LocalContext.current
+    val url = opt.logoUrl
+
+    LaunchedEffect(url, opt.teamName) {
+        if (url != null && bmp == null) {
+            TeamLogoCache.warm(context, listOf(url to opt.teamName), refreshExisting = false)
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .size(20.dp)
+            .clip(CircleShape)
+            .background(colorsInnerFill),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bmp != null) {
+            val imageBitmap = remember(bmp) { bmp.asImageBitmap() }
+            Image(
+                bitmap = imageBitmap,
+                contentDescription = opt.teamName,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit,
+            )
+        } else {
+            val abbr = remember(opt.teamName) { TeamDirectory.abbrFor(opt.teamName) }
+            val fg = remember(opt.teamName, isDark) {
+                val fgHex = TeamBrandColors.readableColor(TeamDirectory.colorsFor(opt.teamName).first, isDark)
+                runCatching { Color(android.graphics.Color.parseColor(fgHex)) }.getOrDefault(textFallback)
+            }
+            BasicText(
+                text = abbr,
+                style = TextStyle(
+                    color = fg,
+                    fontSize = 10.sp,
+                    lineHeight = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.sp,
+                    lineHeightStyle = LiquidLineHeightStyle,
+                ),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
 private fun TeamFilterChip(opt: TeamFilterOption, selected: Boolean, onClick: () -> Unit, motionReduced: Boolean = false) {
     val colors = LiquidTheme.colors
     Row(
@@ -261,7 +367,7 @@ private fun TeamFilterChip(opt: TeamFilterOption, selected: Boolean, onClick: ()
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        MatchTeamBadge(logoUrl = opt.logoUrl, teamName = opt.teamName, size = 20.dp)
+        FilterTeamLogo(opt = opt, colorsInnerFill = colors.innerFill, textFallback = colors.text2, isDark = colors.isDark)
         BasicText(
             text = opt.teamName,
             style = TextStyle(

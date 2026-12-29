@@ -40,6 +40,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.foundation.layout.widthIn
 import com.yiyu.app.remind.MatchReminderManager
+import com.yiyu.app.remind.MatchResultReminderManager
 import com.yiyu.app.ui.components.LiquidDialogButton
 import com.yiyu.app.ui.components.LiquidDialogOverlayColor
 import com.yiyu.app.ui.components.LiquidDialogPanel
@@ -47,15 +48,21 @@ import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.components.LiquidToastHost
 import com.yiyu.app.ui.navigation.FollowHubRoute
 import com.yiyu.app.ui.navigation.HomeChannelsRoute
+import com.yiyu.app.ui.navigation.LeagueDisplayPrefsRoute
 import com.yiyu.app.ui.navigation.MatchRemindersRoute
+import com.yiyu.app.ui.navigation.MatchResultRemindersRoute
 import com.yiyu.app.ui.navigation.MatchReportRoute
 import com.yiyu.app.ui.navigation.RecentHistoryRoute
+import com.yiyu.app.ui.navigation.SavedThreadsRoute
 import com.yiyu.app.ui.navigation.UsageOptionRoute
 import com.yiyu.app.ui.navigation.UsagePrefsRoute
 import com.yiyu.app.ui.screens.FollowHubScreen
 import com.yiyu.app.ui.screens.HomeChannelPrefsScreen
+import com.yiyu.app.ui.screens.LeagueDisplayPrefsScreen
 import com.yiyu.app.ui.screens.MatchRemindersScreen
+import com.yiyu.app.ui.screens.MatchResultRemindersScreen
 import com.yiyu.app.ui.screens.RecentHistoryScreen
+import com.yiyu.app.ui.screens.SavedThreadsScreen
 import com.yiyu.app.ui.screens.UsageOptionScreen
 import com.yiyu.app.ui.screens.UsagePrefsScreen
 import androidx.compose.runtime.setValue
@@ -182,6 +189,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                 if (!reminderRestored) {
                     reminderRestored = true
                     MatchReminderManager.rescheduleAllOnAppStart(context.applicationContext, repo.settingsStore)
+                    MatchResultReminderManager.rescheduleAllOnAppStart(context.applicationContext, repo.settingsStore)
                 }
             }
         }
@@ -235,13 +243,19 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         onOpenAppearance = { if (backStack.lastOrNull() !is AppearanceRoute) backStack.add(AppearanceRoute) },
                                         onOpenAbout = { if (backStack.lastOrNull() !is AboutRoute) backStack.add(AboutRoute) },
                                         onOpenLogin = { backStack.add(LoginRoute) },
-                                        onOpenMatchFilter = { backStack.add(TeamFilterRoute) },
+                                        onOpenMatchFilter = { if (backStack.lastOrNull() !is TeamFilterRoute) backStack.add(TeamFilterRoute) },
                                         onOpenPlayer = { pid -> backStack.add(PlayerDetailRoute(pid)) },
                                         onOpenTeam = { r -> backStack.add(TeamDetailRoute(r.espnTeamId, r.nameCn, r.logoUrl)) },
                                         onOpenUsagePrefs = { if (backStack.lastOrNull() !is UsagePrefsRoute) backStack.add(UsagePrefsRoute) },
                                         onOpenTeamRoute = { r -> backStack.add(r) },
                                         onOpenFollowHub = { if (backStack.lastOrNull() !is FollowHubRoute) backStack.add(FollowHubRoute) },
                                         onOpenRecentHistory = { if (backStack.lastOrNull() !is RecentHistoryRoute) backStack.add(RecentHistoryRoute) },
+                                        onOpenSavedThreads = { if (backStack.lastOrNull() !is SavedThreadsRoute) backStack.add(SavedThreadsRoute) },
+                                        onOpenLeagueDisplay = { if (backStack.lastOrNull() !is LeagueDisplayPrefsRoute) backStack.add(LeagueDisplayPrefsRoute) },
+                                        onOpenReminders = { if (backStack.lastOrNull() !is MatchRemindersRoute) backStack.add(MatchRemindersRoute) },
+                                        onOpenRemindLead = { if (backStack.lastOrNull() != UsageOptionRoute("remindLead")) backStack.add(UsageOptionRoute("remindLead")) },
+                                        onOpenHomeChannels = { if (backStack.lastOrNull() !is HomeChannelsRoute) backStack.add(HomeChannelsRoute) },
+                                        onOpenResultReminders = { if (backStack.lastOrNull() !is MatchResultRemindersRoute) backStack.add(MatchResultRemindersRoute) },
                                         onShareReport = { day, csv -> backStack.add(MatchReportRoute(day, csv)) },
                                     )
                                 }
@@ -356,14 +370,11 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         onBack = pop,
                                         onOpenStartupPicker = { backStack.add(UsageOptionRoute("startupTab")) },
                                         onOpenSportPicker = { backStack.add(UsageOptionRoute("matchSport")) },
-                                        onOpenReminders = { backStack.add(MatchRemindersRoute) },
-                                        onOpenFollowHub = { backStack.add(FollowHubRoute) },
                                         motionReduced = reduceMotion,
-                                        onOpenHomeChannels = { backStack.add(HomeChannelsRoute) },
                                     )
                                 }
 
-                                entry<UsageOptionRoute> { key ->
+                                entry<UsageOptionRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion) { key ->
                                     UsageOptionScreen(
                                         kind = key.kind,
                                         settingsStore = repo.settingsStore,
@@ -371,15 +382,30 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                     )
                                 }
 
-                                entry<HomeChannelsRoute> {
+                                entry<HomeChannelsRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion) {
                                     HomeChannelPrefsScreen(
                                         settingsStore = repo.settingsStore,
                                         onBack = pop,
                                     )
                                 }
 
-                                entry<MatchRemindersRoute> {
+                                entry<LeagueDisplayPrefsRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion) {
+                                    LeagueDisplayPrefsScreen(
+                                        settingsStore = repo.settingsStore,
+                                        onBack = pop,
+                                    )
+                                }
+
+                                entry<MatchRemindersRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion) {
                                     MatchRemindersScreen(
+                                        settingsStore = repo.settingsStore,
+                                        onBack = pop,
+                                        onOpenMatch = { r -> backStack.add(r) },
+                                    )
+                                }
+
+                                entry<MatchResultRemindersRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion) {
+                                    MatchResultRemindersScreen(
                                         settingsStore = repo.settingsStore,
                                         onBack = pop,
                                         onOpenMatch = { r -> backStack.add(r) },
@@ -401,6 +427,14 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         onBack = pop,
                                         onOpenTeam = { r -> backStack.add(r) },
                                         onOpenPlayer = { pid -> backStack.add(PlayerDetailRoute(pid)) },
+                                        onOpenThread = { r -> backStack.add(r) },
+                                    )
+                                }
+
+                                entry<SavedThreadsRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion) {
+                                    SavedThreadsScreen(
+                                        savedStore = repo.savedThreadsStore,
+                                        onBack = pop,
                                         onOpenThread = { r -> backStack.add(r) },
                                     )
                                 }

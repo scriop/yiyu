@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>比赛界面联赛内容筛选 · 设计稿</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #E9ECF2; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: #10141F; }
+  #board { width: 2160px; padding: 38px 44px 34px; background: #E9ECF2; }
+  .h-title { font-size: 38px; font-weight: 700; }
+  .h-sub { font-size: 21px; color: #4E5664; margin-top: 12px; }
+  .h-sub2 { font-size: 19px; color: #78808E; margin-top: 8px; }
+  .row { display: flex; gap: 24px; margin-top: 28px; justify-content: center; align-items: flex-start; }
+  .col { width: 495px; flex: none; }
+  .col-title { text-align: center; font-size: 22px; font-weight: 700; margin-bottom: 8px; white-space: nowrap; }
+  .col-badge { margin: 0 auto 14px; width: fit-content; padding: 5px 14px; border-radius: 16px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .phone { background: #F2F2F7; border: 2px solid #CFD8E4; border-radius: 34px; padding: 12px 14px 16px; position: relative; min-height: 820px; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; height: 56px; padding: 0 2px; }
+  .rbtn { width: 44px; height: 44px; border-radius: 22px; background: rgba(249,250,253,0.98); border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; }
+  .d-strip { background: rgba(118,118,128,0.14); border-radius: 22px; height: 44px; display: flex; align-items: center; padding: 3px; position: relative; margin: 4px 0 10px; }
+  .d-cell { flex: 1; text-align: center; font-size: 11px; color: #5A6069; position: relative; z-index: 2; line-height: 14px; }
+  .d-cell b { display: block; font-size: 13px; color: #10141F; }
+  .d-cell.on b, .d-cell.on { color: #C11010; font-weight: 600; }
+  .d-thumb { position: absolute; left: 3px; top: 3px; height: 38px; width: calc((100% - 6px) / 7); background: #F9FAFD; border-radius: 17px; border: 1px solid #E2E8F0; }
+  .sports { display: flex; gap: 6px; align-items: center; height: 42px; }
+  .sp { height: 30px; padding: 0 10px; border-radius: 15px; display: inline-flex; align-items: center; font-size: 12px; background: rgba(255,255,255,0.8); border: 0.5px solid #D6DDE8; color: #10141F; white-space: nowrap; }
+  .sp.on { background: #F9FAFD; color: #C11010; font-weight: 600; border: 1px solid #C4D0E2; }
+  .league-strip-wrap { margin: 2px -14px 8px; padding: 4px 14px; overflow: hidden; }
+  .league-strip { display: flex; gap: 8px; white-space: nowrap; align-items: center; }
+  .lg { height: 30px; padding: 0 12px; border-radius: 15px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 500; background: rgba(255,255,255,0.82); border: 0.5px solid #D6DDE8; color: #10141F; }
+  .lg.on { background: #F9FAFD; color: #C11010; font-weight: 600; border: 1px solid #C4D0E2; box-shadow: 0 2px 4px rgba(16,24,32,0.06); }
+  .grp { font-size: 12px; font-weight: 600; color: #5A6069; margin: 8px 4px 6px; display: flex; justify-content: space-between; }
+  .m-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; padding: 12px 14px; margin-bottom: 10px; }
+  .m-team { display: flex; align-items: center; gap: 7px; font-size: 14px; }
+  .m-team img { width: 28px; height: 28px; object-fit: contain; }
+  .tab-bar { position: absolute; left: 14px; right: 14px; bottom: 14px; height: 56px; border-radius: 28px; background: rgba(255,255,255,0.95); border: 1px solid #CFD8E4; display: flex; align-items: center; justify-content: space-around; font-size: 11px; color: #5A6069; }
+  .tab-bar span.on { color: #C11010; font-weight: 700; }
+  .sum-row { display: flex; gap: 26px; margin-top: 28px; }
+  .sum-card { flex: 1; background: #FFFFFF; border: 1.5px solid #D6DDE8; border-radius: 20px; padding: 20px 24px; }
+  .sum-title { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+  .sum-text { font-size: 15.5px; color: #2C3442; line-height: 24px; margin-top: 5px; }
+  code { background: #F0F3F8; padding: 0 4px; border-radius: 4px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="board">
+  <div class="h-title">比赛界面「联赛内容筛选」· 设计稿</div>
+  <div class="h-sub">比赛页现在只有「全部 / 篮球 / 足球 / 电竞」大类胶囊——点篮球会混着 NBA 和 CBA，找特定联赛麻烦。在<strong>运动胶囊行（含最右「隐藏已完赛」）正下方新增一条横向可滑的联赛筛选胶囊条 <code>match_league_chips</code></strong>。</div>
+  <div class="h-sub2">只列当前所选日期、当前运动大类下<strong>真实有比赛的联赛</strong>（没有比赛的联赛不占位）；首项固定「全部联赛」。状态放 <code>MatchUiState</code>（与运动筛选同款：切 Tab 保留、冷启动默认全部联赛，不落 SettingsStore）。</div>
+
+  <div class="row" id="cols"></div>
+
+  <div class="sum-row">
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">① 位置与胶囊外观</div>
+      <div class="sum-text">· 放在列表流内 <code>match_sport_chips</code> 之后作为新 item（<code>key = "match_league_chips"</code>），<strong>不放进固定顶栏 chrome 层</strong>——保持首页/比赛/数据三页顶栏统一 <code>104/120.dp</code> 模糊规范不变</div>
+      <div class="sum-text">· item 高 48dp、内部横向 <code>horizontalScroll</code> 胶囊 Row（间距 8dp，超出屏幕宽度可左滑看到更多联赛，尾部加 8dp 余量不被右缘硬裁）；视觉胶囊高 30dp、字 12/16</div>
+      <div class="sum-text">· 选中：中性奶白 <code>solidGlassButton(RoundedCornerShape(15.dp))</code> + 字 <code>colors.accentText</code> SemiBold；未选：<code>glassCapsule(backdrop = null)</code> + 字 <code>colors.text1</code> Medium；外层热区 ≥44dp，点击即时生效</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">② 联赛名归一（纯 JVM 可测）</div>
+      <div class="sum-text">· 新增纯 JVM <code>leagueFilterKeyOf(match): String</code>：NBA（常规赛/季后赛/季前赛）统一归 <code>"NBA"</code>；CBA → <code>"CBA"</code>；英超 / 西甲 / 德甲 / 意甲 / 欧冠 / LPL / 中超 按关键词归一（与赛程 <code>leagueIntro/leagueName</code> 字段匹配）；其余取 <code>leagueIntro.ifBlank { leagueName }</code> 短名</div>
+      <div class="sum-text">· 排序固定优先序：<code>NBA → CBA → 英超 → 欧冠 → 西甲 → 德甲 → 意甲 → LPL → 中超</code>，其余未识别联赛排最后按名称字典序；同名只出现一次</div>
+      <div class="sum-text">· 胶囊列表 = 当天 <code>allMatches</code> 先按当前运动筛选过滤 → 提取出现过的联赛 key 按优先序排 → 前面拼上 <code>"全部"</code>（展示文案首项「全部联赛」）</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">③ 与运动/日期/完赛开关联动</div>
+      <div class="sum-text">· 运动胶囊切到「篮球/足球/电竞」时，联赛条自动只显示对应运动大类的联赛；若已选联赛不属于新运动大类，自动重置为「全部联赛」不显示空列表</div>
+      <div class="sum-text">· 切换比赛日期后，若当天列表（运动过滤后）已没有当前选中的联赛，自动回退「全部联赛」并弹一次轻 Toast「当日无该联赛，已显示全部联赛」</div>
+      <div class="sum-text">· 与「球队筛选漏斗」和「隐藏已完赛」叠加过滤互不覆盖；切换联赛只过滤列表，不触发网络赛程刷新（纯本地过滤）</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">④ 战报候选与分享口径</div>
+      <div class="sum-text">· 与运动筛选口径保持一致：联赛筛选与运动筛选同属于「看哪个范围的比赛」，并入 <code>baseVisible</code> 过滤公式</div>
+      <div class="sum-text">· 即：顶栏最右「分享战报」把当前所选运动 + 当前所选联赛 + 球队漏斗筛选后的比赛 <code>baseVisible</code> 传给战报多选页——用户筛选了 NBA 点分享就生成 NBA 战报，所见即所得</div>
+      <div class="sum-text">· 只有「隐藏已完赛」继续走上一批定下的隔离规则（只过滤列表 <code>visible</code>，不滤掉战报需要的完赛比赛）——两者语义分工清晰</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const filterSvg = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6.5 7.5V19l-3 1.5v-8z"/></svg>`;
+const shareSvg = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M6 10H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1"/></svg>`;
+
+const topChrome = `<div class="topbar"><b style="font-size:23px">比赛</b><div style="display:flex;gap:10px"><span class="rbtn">${filterSvg}</span><span class="rbtn">${shareSvg}</span></div></div>`;
+const dStrip = `<div class="d-strip"><div class="d-thumb" style="left:calc(3px + (100% - 6px)/7)"></div>
+  <div class="d-cell">周四<b>24</b></div><div class="d-cell on">周五<b>25</b></div><div class="d-cell">周六<b>26</b></div><div class="d-cell">周日<b>27</b></div><div class="d-cell">周一<b>28</b></div><div class="d-cell">周二<b>29</b></div><div class="d-cell">周三<b>30</b></div>
+</div>`;
+const sportsRow = (onIdx) => `<div class="sports">${['全部','篮球','足球','电竞'].map((s, i) => `<span class="sp ${i===onIdx?'on':''}">${s}</span>`).join('')}<span style="flex:1"></span><span class="sp" style="color:#3E4653;font-weight:600;padding:0 9px">隐藏已完赛</span></div>`;
+const sportsRowWithHide = (onIdx, hideOn) => `<div class="sports">${['全部','篮球','足球','电竞'].map((s, i) => `<span class="sp ${i===onIdx?'on':''}">${s}</span>`).join('')}<span style="flex:1"></span><span class="sp ${hideOn?'on':''}" style="padding:0 9px;font-weight:600">${hideOn?'已隐藏完赛':'隐藏已完赛'}</span></div>`;
+const leagueRow = (opts, onLabel) => `<div class="league-strip-wrap"><div class="league-strip">${['全部联赛', ...opts].map((label, i) => `<span class="lg ${(i===0 ? onLabel==='' : label===onLabel)?'on':''}" style="${label.length>4?'padding:0 10px':''}">${label}</span>`).join('')}<span style="width:8px;flex:none;display:inline-block"></span></div></div>`;
+const tabBar = `<div class="tab-bar"><span>首页</span><span class="on">比赛</span><span>数据</span><span>专区</span><span>我的</span></div>`;
+
+function matchCard(league, hl, hn, al, an, score, st, isLive, isPre) {
+  let cHtml;
+  if (score) {
+    const p = score.split(':');
+    const hw = +p[0] > +p[1];
+    cHtml = `<span style="color:${hw?'#10141F':'#5A6069'}">${p[0]}</span><span style="color:#5A6069"> : </span><span style="color:${hw?'#5A6069':'#10141F'}">${p[1]}</span>`;
+  } else {
+    cHtml = `<span style="font-size:16px;color:#5A6069">${st}</span>`;
+  }
+  return `<div class="m-card">
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:#5A6069;margin-bottom:8px"><span>${league}</span><span style="color:${isLive?'#C11010':'#616975'};font-weight:${isLive?600:400}">${isPre?'未开始':(isLive?st:'完赛')}</span></div>
+    <div style="display:flex;align-items:center">
+      <div class="m-team" style="flex:1"><img src="assets/${hl}"><span>${hn}</span></div>
+      <div style="width:104px;text-align:center;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums">${cHtml}</div>
+      <div class="m-team" style="flex:1;justify-content:flex-end"><span>${an}</span><img src="assets/${al}"></div>
+    </div>
+  </div>`;
+}
+
+const mNba1 = matchCard('NBA常规赛', 'nba_lal.png', '湖人', 'nba_gsw.png', '勇士', '118:105', '完赛', false, false);
+const mNba2 = matchCard('NBA常规赛', 'nba_den.png', '掘金', 'nba_min.png', '森林狼', '102:118', '完赛', false, false);
+const mNba3 = matchCard('NBA常规赛', 'nba_bos.png', '凯尔特人', 'nba_phi.png', '76人', null, '明天 06:00', false, true);
+const mCba1 = matchCard('CBA', 'nba_hou.png', '广东华南虎', 'nba_bos.png', '辽宁飞豹', '96:91', '完赛', false, false);
+const mEpl1 = matchCard('英超', 'nba_bos.png', '阿森纳', 'nba_den.png', '利物浦', '2:1', '完赛', false, false);
+const mUcl1 = matchCard('欧冠', 'nba_gsw.png', '皇马', 'nba_lal.png', '拜仁', null, '明天 03:00', false, true);
+const mEpl2 = matchCard('英超', 'nba_min.png', '切尔西', 'nba_gsw.png', '曼城', null, '今晚 23:30', false, true);
+
+document.getElementById('cols').innerHTML = [
+  {
+    title: '① 默认「全部联赛」：多一条横滑联赛胶囊条', badge: '运动行下方 · 顶栏 chrome 不动', bg: '#EEF0F4', fg: '#3E4653',
+    html: topChrome + dStrip + sportsRow(0) + leagueRow(['NBA','CBA','英超','欧冠','LPL'], '') +
+      `<div class="grp"><span>NBA常规赛</span><span>3 场</span></div>` + mNba1 + mNba3 +
+      `<div class="grp"><span>CBA</span><span>1 场</span></div>` + mCba1 + tabBar,
+  },
+  {
+    title: '② 选中「NBA」：列表只看 NBA 比赛', badge: '选中胶囊奶白底红字 · 其余联赛隐藏', bg: '#EAF5EE', fg: '#1F7A45',
+    html: topChrome + dStrip + sportsRow(0) + leagueRow(['NBA','CBA','英超','欧冠','LPL'], 'NBA') +
+      `<div class="grp"><span>NBA常规赛</span><span>只看该联赛</span></div>` + mNba1 + mNba2 + mNba3 +
+      `<div style="text-align:center;font-size:11px;color:#616975;margin-top:10px">再点「全部联赛」恢复显示全部</div>` + tabBar,
+  },
+  {
+    title: '③ 运动切到「足球」：联赛条只剩足球联赛', badge: '自动清掉不匹配的篮球联赛选择', bg: '#EEF0F4', fg: '#3E4653',
+    html: topChrome + dStrip + sportsRow(2) + leagueRow(['英超','欧冠'], '') +
+      `<div class="grp"><span>英超</span><span>2 场</span></div>` + mEpl1 + mEpl2 +
+      `<div class="grp"><span>欧冠</span><span>1 场</span></div>` + mUcl1 + tabBar,
+  },
+  {
+    title: '④ 与「隐藏已完赛」叠加使用', badge: '英超 + 隐藏完赛 → 只看未开赛英超', bg: '#EAF5EE', fg: '#1F7A45',
+    html: topChrome + dStrip + sportsRowWithHide(2, true) +
+      leagueRow(['英超','欧冠'], '英超') + mEpl2 +
+      `<div style="text-align:center;font-size:11px;color:#616975;margin-top:10px">战报候选含当前联赛「英超」（含完赛）；「隐藏已完赛」不影响战报</div>` + tabBar,
+  },
+].map(it => `<div class="col">
+  <div class="col-title">${it.title}</div>
+  <div class="col-badge" style="background:${it.bg};color:${it.fg}">${it.badge}</div>
+  <div class="phone">${it.html}</div>
+</div>`).join('');
+document.title = 'READY';
+</script>
+</body>
+</html>

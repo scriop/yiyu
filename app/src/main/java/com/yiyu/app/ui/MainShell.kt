@@ -58,6 +58,9 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.yiyu.app.data.AppRepository
 import com.yiyu.app.data.LeagueStandingRow
 import com.yiyu.app.data.MatchItem
+import com.yiyu.app.data.LeagueDisplayLogic
+import com.yiyu.app.data.LEAGUE_MAIN_PATHS
+import com.yiyu.app.data.MatchFilterLogic
 import com.yiyu.app.data.MatchStatus
 import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.data.decodeRecentEntries
@@ -65,6 +68,7 @@ import com.yiyu.app.data.resolveStartupPageIndex
 import com.yiyu.app.data.selectFavStripMatchesByNames
 import com.yiyu.app.ui.components.MatchTeamBadge
 import com.yiyu.app.ui.components.ColoredScoreText
+import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.components.liquidButtonPress
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.formatClockHm
@@ -95,6 +99,7 @@ import com.yiyu.app.ui.screens.ZoneContent
 import com.yiyu.app.ui.screens.ZoneTopChrome
 import com.yiyu.app.ui.state.HomeViewModel
 import com.yiyu.app.ui.state.LeagueDataViewModel
+import com.yiyu.app.ui.state.LeagueTabs
 import com.yiyu.app.ui.state.MatchViewModel
 import com.yiyu.app.ui.state.SimpleVmFactory
 import com.yiyu.app.ui.state.ZoneViewModel
@@ -120,6 +125,12 @@ fun MainShell(
     onOpenFollowHub: () -> Unit = {},
     onOpenRecentHistory: () -> Unit = {},
     onShareReport: (String, String) -> Unit = { _, _ -> },
+    onOpenSavedThreads: () -> Unit = {},
+    onOpenLeagueDisplay: () -> Unit = {},
+    onOpenReminders: () -> Unit = {},
+    onOpenRemindLead: () -> Unit = {},
+    onOpenHomeChannels: () -> Unit = {},
+    onOpenResultReminders: () -> Unit = {},
 ) {
     val settings by settingsStore.settings.collectAsStateWithLifecycle()
     val colors = LiquidTheme.colors
@@ -153,6 +164,20 @@ fun MainShell(
     val dataVm: LeagueDataViewModel = viewModel(key = "league_data_main", factory = SimpleVmFactory { LeagueDataViewModel(repo) })
     val homeUi by homeVm.ui.collectAsStateWithLifecycle()
     val matchUi by matchVm.ui.collectAsStateWithLifecycle()
+    val reportBase = remember(matchUi.allMatches, matchUi.selectedDay, matchUi.sportFilter, matchUi.filterTeamKeys, matchUi.leagueVisiblePaths, matchUi.showCbaMatches, matchUi.showOtherLeagueMatches) {
+        MatchFilterLogic.filterMatches(matchUi.allMatches, matchUi.selectedDay, matchUi.sportFilter)
+            .filter { MatchFilterLogic.matchesTeamFilter(it, matchUi.filterTeamKeys) }
+            .filter { LeagueDisplayLogic.matchesLeagueDisplay(it, LeagueDisplayLogic.parseLeagueOrderAndVisible(matchUi.leagueVisiblePaths, LEAGUE_MAIN_PATHS), matchUi.showCbaMatches, matchUi.showOtherLeagueMatches) }
+    }
+
+    LaunchedEffect(settings.leagueVisiblePaths, dataVm.selectedLeague) {
+        val visPaths = LeagueDisplayLogic.parseLeagueOrderAndVisible(settings.leagueVisiblePaths, LEAGUE_MAIN_PATHS)
+        val curPath = LeagueTabs.getOrNull(dataVm.selectedLeague)?.second
+        if (curPath != null && curPath !in visPaths && visPaths.isNotEmpty()) {
+            val target = LeagueTabs.indexOfFirst { it.second == visPaths.first() }
+            if (target >= 0) dataVm.selectLeague(target)
+        }
+    }
 
     val tabs = remember {
         listOf(
@@ -293,6 +318,13 @@ fun MainShell(
                         onOpenMatchFilter = onOpenMatchFilter,
                         onOpenFollowHub = onOpenFollowHub,
                         onOpenRecentHistory = onOpenRecentHistory,
+                        onOpenSavedThreads = onOpenSavedThreads,
+                        savedThreadsStore = repo.savedThreadsStore,
+                        onOpenLeagueDisplay = onOpenLeagueDisplay,
+                        onOpenReminders = onOpenReminders,
+                        onOpenRemindLead = onOpenRemindLead,
+                        onOpenHomeChannels = onOpenHomeChannels,
+                        onOpenResultReminders = onOpenResultReminders,
                     )
                 }
             }
@@ -330,12 +362,15 @@ fun MainShell(
                 ) { topBarBackdrop ->
                     MatchTopChrome(
                         onOpenFilter = onOpenMatchFilter,
-                        onOpenData = { handleTabClick(2) },
                         chromeBackdrop = topBarBackdrop,
                         filterActive = matchUi.filterTeamKeys.isNotEmpty(),
                         selectedDay = matchUi.selectedDay,
                         onSelectDay = { matchVm.selectDay(it) },
                         motionReduced = settings.motionReduced,
+                        onShareReport = {
+                            if (reportBase.isEmpty()) LiquidToastBus.show("当日暂无比赛可生成战报")
+                            else onShareReport(matchUi.selectedDay, reportBase.joinToString(",") { it.matchId })
+                        },
                     )
                 }
                 2 -> UnifiedTopChrome(
@@ -348,6 +383,7 @@ fun MainShell(
                         onSelectLeague = { dataVm.selectLeague(it) },
                         onRefresh = { dataVm.refresh() },
                         chromeBackdrop = topBarBackdrop,
+                        visiblePaths = LeagueDisplayLogic.parseLeagueOrderAndVisible(settings.leagueVisiblePaths, LEAGUE_MAIN_PATHS),
                     )
                 }
                 3 -> UnifiedTopChrome(

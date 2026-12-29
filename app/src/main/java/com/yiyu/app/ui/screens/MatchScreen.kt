@@ -75,8 +75,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.shapes.Capsule
 import com.yiyu.app.data.FestivalCalendar
 import com.yiyu.app.data.FestivalTheme
+import com.yiyu.app.data.LeagueDisplayLogic
+import com.yiyu.app.data.LEAGUE_MAIN_PATHS
 import com.yiyu.app.data.MatchFilterLogic
 import com.yiyu.app.data.MatchSportFilter
+import com.yiyu.app.data.MatchStatus
 import com.yiyu.app.ui.components.AccentTextButton
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ErrorRetryCard
@@ -119,9 +122,22 @@ fun MatchContent(
     val colors = LiquidTheme.colors
     val todayStr = remember { MatchFilterLogic.formatBjDay(System.currentTimeMillis()) }
 
-    val visible = remember(ui.allMatches, ui.selectedDay, ui.sportFilter, ui.filterTeamKeys) {
+    val preLeagueVisible = remember(ui.allMatches, ui.selectedDay, ui.sportFilter, ui.filterTeamKeys) {
         MatchFilterLogic.filterMatches(ui.allMatches, ui.selectedDay, ui.sportFilter)
             .filter { MatchFilterLogic.matchesTeamFilter(it, ui.filterTeamKeys) }
+    }
+    val baseVisible = remember(preLeagueVisible, ui.leagueVisiblePaths, ui.showCbaMatches, ui.showOtherLeagueMatches) {
+        preLeagueVisible.filter {
+            LeagueDisplayLogic.matchesLeagueDisplay(
+                it,
+                LeagueDisplayLogic.parseLeagueOrderAndVisible(ui.leagueVisiblePaths, LEAGUE_MAIN_PATHS),
+                ui.showCbaMatches,
+                ui.showOtherLeagueMatches,
+            )
+        }
+    }
+    val visible = remember(baseVisible, ui.hideFinishedMatches) {
+        MatchFilterLogic.filterFinishedMatches(baseVisible, ui.hideFinishedMatches)
     }
     val groups = remember(visible) {
         visible.groupBy { it.leagueIntro.ifBlank { it.leagueName.ifBlank { "其他赛事" } } }
@@ -184,9 +200,14 @@ fun MatchContent(
                 sportFilter = ui.sportFilter,
                 onSelectSport = { vm.setSportFilter(it) },
                 motionReduced = motionReduced,
-                onShareReport = {
-                    if (visible.isEmpty()) LiquidToastBus.show("当日暂无比赛可生成战报")
-                    else onShareReport(ui.selectedDay, visible.joinToString(",") { it.matchId })
+                hideFinished = ui.hideFinishedMatches,
+                onToggleHideFinished = {
+                    val next = !ui.hideFinishedMatches
+                    vm.setHideFinishedMatches(next)
+                    if (next) {
+                        val hid = baseVisible.count { it.status == MatchStatus.FINISHED }
+                        if (hid > 0) LiquidToastBus.show("已隐藏 $hid 场完赛")
+                    }
                 },
             )
         }
@@ -296,7 +317,6 @@ fun MatchContent(
             }
             visible.isEmpty() -> {
                 item(key = "m_empty", contentType = "empty") {
-                    val nearest = MatchFilterLogic.nearestDayWithMatches(ui.allMatches, ui.sportFilter, ui.selectedDay)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -304,22 +324,86 @@ fun MatchContent(
                             .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        BasicText(
-                            text = if (ui.filterTeamKeys.isNotEmpty()) "所选日期没有符合已选球队筛选的比赛" else "所选日期暂无${ui.sportFilter.label}赛程",
-                            style = TextStyle(color = colors.text2, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                        )
-                        if (ui.filterTeamKeys.isNotEmpty()) {
-                            Spacer(Modifier.height(12.dp))
-                            AccentTextButton(text = "清除球队筛选", onClick = { vm.clearTeamFilter() })
+                        if (ui.hideFinishedMatches && baseVisible.isNotEmpty()) {
+                            BasicText(
+                                text = "当日比赛均已完赛",
+                                style = TextStyle(color = colors.text2, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                            )
                             Spacer(Modifier.height(6.dp))
                             BasicText(
-                                text = "调整筛选球队",
-                                style = TextStyle(color = colors.text2, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                                modifier = Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).liquidButtonPress(onClick = onOpenFilter).padding(horizontal = 8.dp),
+                                text = "已开启「隐藏已完赛」过滤",
+                                style = TextStyle(color = colors.text3, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                             )
-                        } else if (nearest != null && nearest != ui.selectedDay) {
                             Spacer(Modifier.height(14.dp))
-                            AccentTextButton(text = "查看 $nearest 的赛程", onClick = { vm.selectDay(nearest) })
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .pressScaleFeedback(targetScale = 0.90f, enabled = !motionReduced)
+                                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { vm.setHideFinishedMatches(false) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .height(34.dp)
+                                        .solidGlassButton(RoundedCornerShape(percent = 50))
+                                        .padding(horizontal = 16.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    BasicText(
+                                        text = "显示已完赛",
+                                        style = TextStyle(color = colors.accentText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
+                        } else if (preLeagueVisible.isNotEmpty() && baseVisible.isEmpty()) {
+                            BasicText(
+                                text = "当前联赛显示设置下暂无比赛",
+                                style = TextStyle(color = colors.text2, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .pressScaleFeedback(targetScale = 0.90f, enabled = !motionReduced)
+                                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { vm.resetLeagueDisplay() },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .height(34.dp)
+                                        .solidGlassButton(RoundedCornerShape(percent = 50))
+                                        .padding(horizontal = 16.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    BasicText(
+                                        text = "恢复全部联赛",
+                                        style = TextStyle(color = colors.accentText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
+                        } else {
+                            val nearest = MatchFilterLogic.nearestDayWithMatches(ui.allMatches, ui.sportFilter, ui.selectedDay)
+                            BasicText(
+                                text = if (ui.filterTeamKeys.isNotEmpty()) "所选日期没有符合已选球队筛选的比赛" else "所选日期暂无${ui.sportFilter.label}赛程",
+                                style = TextStyle(color = colors.text2, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                            )
+                            if (ui.filterTeamKeys.isNotEmpty()) {
+                                Spacer(Modifier.height(12.dp))
+                                AccentTextButton(text = "清除球队筛选", onClick = { vm.clearTeamFilter() })
+                                Spacer(Modifier.height(6.dp))
+                                BasicText(
+                                    text = "调整筛选球队",
+                                    style = TextStyle(color = colors.text2, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                    modifier = Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).liquidButtonPress(onClick = onOpenFilter).padding(horizontal = 8.dp),
+                                )
+                            } else if (nearest != null && nearest != ui.selectedDay) {
+                                Spacer(Modifier.height(14.dp))
+                                AccentTextButton(text = "查看 $nearest 的赛程", onClick = { vm.selectDay(nearest) })
+                            }
                         }
                     }
                 }
@@ -379,11 +463,11 @@ fun MatchContent(
 fun MatchTopChrome(
     onOpenFilter: () -> Unit,
     chromeBackdrop: com.kyant.backdrop.Backdrop?,
-    onOpenData: () -> Unit = {},
     filterActive: Boolean = false,
     selectedDay: String = "",
     onSelectDay: (String) -> Unit = {},
     motionReduced: Boolean = false,
+    onShareReport: () -> Unit = {},
 ) {
     val colors = LiquidTheme.colors
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -391,12 +475,6 @@ fun MatchTopChrome(
             title = "比赛",
             action = {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TopBarIconButton(
-                        iconPath = AppIcons.Data,
-                        contentDescription = "联赛数据",
-                        onClick = onOpenData,
-                        backdrop = chromeBackdrop,
-                    )
                     Box {
                         TopBarIconButton(
                             iconPath = AppIcons.Filter,
@@ -416,6 +494,12 @@ fun MatchTopChrome(
                             )
                         }
                     }
+                    TopBarIconButton(
+                        iconPath = AppIcons.Share,
+                        contentDescription = "分享战报",
+                        onClick = onShareReport,
+                        backdrop = chromeBackdrop,
+                    )
                 }
             },
         )
@@ -660,7 +744,8 @@ private fun MatchSportChips(
     sportFilter: MatchSportFilter,
     onSelectSport: (MatchSportFilter) -> Unit,
     motionReduced: Boolean = false,
-    onShareReport: (() -> Unit)? = null,
+    hideFinished: Boolean = false,
+    onToggleHideFinished: () -> Unit = {},
 ) {
     val colors = LiquidTheme.colors
     Row(
@@ -694,40 +779,42 @@ private fun MatchSportChips(
                         letterSpacing = 0.sp,
                         lineHeightStyle = LiquidLineHeightStyle,
                     ),
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
         }
-        if (onShareReport != null) {
-            val cb = onShareReport
-            Spacer(Modifier.weight(1f))
+        Spacer(Modifier.weight(1f))
+        Box(
+            modifier = Modifier
+                .heightIn(min = 44.dp)
+                .pressScaleFeedback(targetScale = 0.90f, enabled = !motionReduced)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onToggleHideFinished),
+            contentAlignment = Alignment.Center,
+        ) {
             Box(
                 modifier = Modifier
-                    .heightIn(min = 44.dp)
-                    .widthIn(min = 56.dp)
-                    .liquidButtonPress(onClick = cb),
+                    .height(30.dp)
+                    .then(
+                        if (hideFinished) Modifier.solidGlassButton(RoundedCornerShape(15.dp))
+                        else Modifier.glassCapsule(backdrop = null),
+                    )
+                    .padding(horizontal = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .height(30.dp)
-                        .background(colors.innerFill, RoundedCornerShape(percent = 50))
-                        .padding(horizontal = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(
-                        text = "战报图",
-                        style = TextStyle(
-                            color = colors.accentText,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            lineHeight = 16.sp,
-                            letterSpacing = 0.sp,
-                            lineHeightStyle = LiquidLineHeightStyle,
-                        ),
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
+                BasicText(
+                    text = "隐藏已完赛",
+                    style = TextStyle(
+                        color = if (hideFinished) colors.accentText else colors.text1,
+                        fontSize = 12.sp,
+                        fontWeight = if (hideFinished) FontWeight.SemiBold else FontWeight.Medium,
+                        lineHeight = 16.sp,
+                        letterSpacing = 0.sp,
+                        lineHeightStyle = LiquidLineHeightStyle,
+                    ),
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         }
     }

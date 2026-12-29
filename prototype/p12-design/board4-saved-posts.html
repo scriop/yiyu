@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>第二档 ① 帖子本地收藏 / 稍后看 · 设计稿</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #E9ECF2; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: #10141F; }
+  #board { width: 2160px; padding: 38px 44px 34px; background: #E9ECF2; }
+  .h-title { font-size: 38px; font-weight: 700; }
+  .h-sub { font-size: 21px; color: #4E5664; margin-top: 12px; }
+  .h-sub2 { font-size: 19px; color: #78808E; margin-top: 8px; }
+  .row { display: flex; gap: 26px; margin-top: 28px; justify-content: center; align-items: flex-start; }
+  .col { width: 492px; flex: none; }
+  .col-title { text-align: center; font-size: 22px; font-weight: 700; margin-bottom: 8px; white-space: nowrap; }
+  .col-badge { margin: 0 auto 14px; width: fit-content; padding: 5px 14px; border-radius: 16px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .phone { background: #F2F2F7; border: 2px solid #CFD8E4; border-radius: 34px; padding: 12px 14px 18px; position: relative; min-height: 720px; }
+  .nav { display: flex; align-items: center; justify-content: space-between; height: 56px; margin-bottom: 8px; }
+  .r-btn { width: 44px; height: 44px; border-radius: 22px; background: rgba(249,250,253,0.98); border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; color: #3E4653; box-shadow: 0 2px 4px rgba(30,40,60,0.05); flex: none; }
+  .card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 24px; }
+  .cap { font-size: 13px; font-weight: 600; color: #5A6069; margin: 12px 4px 6px; }
+  .nav-row { height: 52px; display: flex; align-items: center; padding: 0 16px; font-size: 17px; }
+  .p-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 18px; padding: 12px; margin-bottom: 12px; display: flex; gap: 12px; align-items: flex-start; }
+  .p-title { font-size: 15px; font-weight: 600; line-height: 21px; color: #10141F; }
+  .p-meta { font-size: 12px; color: #5A6069; margin-top: 8px; line-height: 18px; }
+  .toast { background: rgba(24,28,36,0.88); color: #fff; font-size: 12px; padding: 9px 14px; border-radius: 18px; text-align: center; margin: 10px auto 0; width: fit-content; }
+  .sum-row { display: flex; gap: 26px; margin-top: 28px; }
+  .sum-card { flex: 1; background: #FFFFFF; border: 1.5px solid #D6DDE8; border-radius: 20px; padding: 20px 24px; }
+  .sum-title { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+  .sum-text { font-size: 15.5px; color: #2C3442; line-height: 24px; margin-top: 5px; }
+  code { background: #F0F3F8; padding: 0 4px; border-radius: 4px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="board">
+  <div class="h-title">帖子本地收藏 / 稍后看 · 交互链路与「我的」入口设计稿</div>
+  <div class="h-sub">纯本地收藏、零登录、零虎扑接口风控：在帖子详情顶栏右侧「分享」圆钮左边加一颗 44dp 书签圆钮（<code>SubPageScaffold</code> 右侧宽度按实测 <code>rightWidthPx</code> 自动预留，两圆钮不压中间标题）。</div>
+  <div class="h-sub2">「我的」入口放在品牌头卡下方的<strong>「浏览与收藏」常驻组</strong>——「我的收藏」常驻第一行（即使最近浏览为空，收藏入口也永远在），「最近浏览」保留原有「无记录则不显示」逻辑作为条件第二行。</div>
+
+  <div class="row" id="cols"></div>
+
+  <div class="sum-row">
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">① 顶栏收藏钮与状态反馈</div>
+      <div class="sum-text">· 位置：`ThreadDetailScreen` 的 <code>SubPageScaffold.rightAction</code> 改为 <code>Row(spacedBy(10.dp)) { 收藏圆钮; 原分享圆钮 }</code>，分享点击弹原面板逻辑完全不变</div>
+      <div class="sum-text">· 未收藏：44dp 玻璃圆钮 + 线性书签图标（<code>colors.text1</code>）；已收藏：同款中性玻璃圆钮 + 实心书签图标染 <code>colors.accentText</code>（遵循「主题色只染图标/文字」规范，不做红底圆钮）</div>
+      <div class="sum-text">· 收藏成功底部弹轻 Toast「已收藏到本机」；再次点击取消收藏并 Toast「已取消收藏」（操作前按 haptics 规范轻震一次可选）</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">② 「我的」页与入口行规则</div>
+      <div class="sum-text">· 用新分组 item 替换原 <code>recent_entry</code> 条件 item 的位置（紧跟 <code>brand_header</code> 后）：<code>GroupCaption("浏览与收藏")</code> + <code>glassCard(26.dp)</code> 两行 <code>MeNavRow</code></div>
+      <div class="sum-text">· 行 1（常驻）：<code>我的收藏</code>，detail 为 <code>"N 条"</code>（N=0 时显示 <code>"未收藏"</code>），分割线在有最近浏览时显示、否则 false，点击跳 <code>SavedThreadsRoute</code>（支持一镜到底 <code>navTransitionSource</code> 复用 <code>me_saved</code> 模式，reduceMotion 自动降级普通转场）</div>
+      <div class="sum-text">· 行 2（仅 <code>totalRecentCount &gt; 0</code> 时显示）：<code>最近浏览</code>，detail <code>"$totalRecentCount 项"</code>、分割线 false，跳原 <code>RecentHistoryRoute</code> 逻辑不动；下方「比赛与赛程 / 外观 / 关于」三组完全不动</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">③ 收藏二级页与批量取消</div>
+      <div class="sum-text">· 浏览态：复用现有紧凑帖卡样式（15/21 两行标题 + 作者/板块/时间 meta 行 + 右 100×76dp 缩略图），按收藏时间倒序；点卡直接跳 <code>ThreadRoute(tid)</code> 看原帖（若一镜到底源 key 冲突则收藏页不挂源 modifier 走普通推入）</div>
+      <div class="sum-text">· 右上「编辑」切编辑态：卡左侧出现 26dp 勾选圆（复用战报挑选页交互模式），右上变「完成」，底部浮起 <code>accentFill</code> 白字胶囊按钮「取消收藏所选 N 条」（未勾选时禁用置灰或点击 Toast「请先选择要取消的收藏」）</div>
+      <div class="sum-text">· 空态：收藏为 0 时不显示「编辑」，居中卡「还没有收藏帖子」+ 说明「在帖子详情右上角点书签图标即可收藏到本机，不登录、不上传服务器」</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">④ 本地存储与离线策略</div>
+      <div class="sum-text">· 白名单字段小 JSON：<code>tid, title, authorName, boardName, coverUrl, lights, replyCount, createdAtText, savedAtMs</code>；倒序插入去重（重复收藏移到最前）</div>
+      <div class="sum-text">· 存储参照 <code>player_cn_dict_cache</code> 做法建<strong>独立目录 <code>cacheDir/saved_threads_cache</code> 的独立 <code>DiskCache</code> 实例</strong>，避免被主缓存 LRU 挤出；内存缓存常驻</div>
+      <div class="sum-text">· 上限 <b>200 条</b>：超出自动移除最早一条并 Toast「已达 200 条上限，已移除最早收藏」；只保存摘要元数据，正文复用帖子详情原有磁盘缓存（看过原帖断网可点进看缓存正文，未缓存过则联网拉原帖）</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const bookmarkIcon = (filled, color, size=20) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${filled ? color : 'none'}" stroke="${color}" stroke-width="2" stroke-linejoin="round"><path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.2L5 21V4.5a1 1 0 0 1 1-1z"/></svg>`;
+
+const shareIcon = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3E4653" stroke-width="2" stroke-linecap="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.5M8.2 13.2l7.6 4.5"/></svg>`;
+
+const postCard = (title, author, board, time, img, hasCheck, checked) => `<div class="p-card">
+  ${hasCheck ? `<div style="width:24px;height:24px;border-radius:50%;margin-top:22px;flex:none;background:${checked?'#E81313':'#fff'};border:1.5px solid ${checked?'#E81313':'#616975'};color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center">${checked?'✓':''}</div>` : ''}
+  <div style="flex:1;min-width:0">
+    <div class="p-title">${title}</div>
+    <div class="p-meta">${author} · ${board}<br>点亮 1286 · 回复 342　${time}</div>
+  </div>
+  ${img ? `<img src="assets/${img}" style="width:84px;height:64px;object-fit:cover;border-radius:10px;flex:none">` : ''}
+</div>`;
+
+document.getElementById('cols').innerHTML = [
+  {
+    title: '① 帖子详情顶栏：未收藏 / 已收藏', badge: '书签钮在左 · 原分享钮在右', bg: '#EEF0F4', fg: '#3E4653',
+    html: `
+      <div class="nav"><div style="display:flex;align-items:center;gap:10px"><span class="r-btn">‹</span><b style="font-size:17px">帖子详情</b></div>
+        <div style="display:flex;gap:10px"><span class="r-btn">${bookmarkIcon(false, '#3E4653')}</span><span class="r-btn">${shareIcon}</span></div></div>
+      <div class="card" style="padding:14px;margin-bottom:14px">
+        <div style="font-size:16px;font-weight:700;line-height:22px">浓眉这场攻防统治力太强了，来看看他第四节这几个关键回合细节</div>
+        <div style="font-size:12px;color:#5A6069;margin-top:8px">楼主：湾区篮球观察　NBA专区　12-27 23:14</div>
+        <div style="font-size:13px;color:#10141F;line-height:21px;margin-top:10px">第四节最后六分钟连续三个回合护筐加转换跟进，湖人这波直接起势拉开分差……</div>
+      </div>
+      <div class="nav" style="margin-top:6px"><div style="display:flex;align-items:center;gap:10px"><span class="r-btn">‹</span><b style="font-size:17px">帖子详情（已收藏）</b></div>
+        <div style="display:flex;gap:10px"><span class="r-btn">${bookmarkIcon(true, '#C11010')}</span><span class="r-btn">${shareIcon}</span></div></div>
+      <div class="toast">✓ 已收藏到本机，可在「我的 · 我的收藏」查看</div>`,
+  },
+  {
+    title: '② 「我的」一级页入口位置', badge: '新增「浏览与收藏」组 · 原三组不动', bg: '#EAF5EE', fg: '#1F7A45',
+    html: `
+      <div class="nav" style="justify-content:flex-start"><b style="font-size:23px">我的</b></div>
+      <div class="card" style="padding:14px 16px;display:flex;align-items:center;gap:12px;margin-top:10px">
+        <img src="assets/ic_brand_logo.png" style="width:44px;height:44px;border-radius:11px"><b style="font-size:17px;flex:1">一域</b><span style="color:#5A6069;font-size:15px">v1.0.5</span>
+      </div>
+      <div class="cap">浏览与收藏</div>
+      <div class="card">
+        <div class="nav-row"><span style="flex:1">我的收藏</span><span style="color:#5A6069;margin-right:6px">3 条</span><span style="color:#616975">›</span></div>
+        <div style="height:0.5px;background:#E4E9F2;margin-left:16px"></div>
+        <div class="nav-row"><span style="flex:1">最近浏览</span><span style="color:#5A6069;margin-right:6px">12 项</span><span style="color:#616975">›</span></div>
+      </div>
+      <div class="cap">比赛与赛程</div>
+      <div class="card">
+        <div class="nav-row"><span style="flex:1">我的关注</span><span style="color:#5A6069;margin-right:6px">2 队 · 3 人</span><span style="color:#616975">›</span></div>
+        <div style="height:0.5px;background:#E4E9F2;margin-left:16px"></div>
+        <div class="nav-row"><span style="flex:1">使用偏好</span><span style="color:#616975">›</span></div>
+      </div>
+      <div style="margin-top:14px;padding:10px 12px;background:rgba(193,16,16,0.06);border-radius:12px;font-size:12px;color:#5A6069;line-height:18px">若「最近浏览」无记录：第二行不渲染、第一行分割线隐藏，组卡只剩「我的收藏」一行且依然常驻。</div>`,
+  },
+  {
+    title: '③ 我的收藏二级页（浏览态）', badge: '倒序排列 · 点击复用帖子详情', bg: '#EEF0F4', fg: '#3E4653',
+    html: `
+      <div class="nav"><div style="display:flex;align-items:center;gap:10px"><span class="r-btn">‹</span><b style="font-size:17px">我的收藏</b></div><span style="height:44px;padding:0 10px;display:inline-flex;align-items:center;color:#C11010;font-size:14px;font-weight:600">编辑</span></div>
+      <div style="font-size:12px;color:#616975;margin:4px 4px 10px">共 3 条 · 仅保存在本机</div>
+      ${postCard('浓眉这场攻防统治力太强了，来看看他第四节这几个关键回合细节', '湾区篮球观察', 'NBA专区', '12-28 收藏', 'post_tall.png', false, false)}
+      ${postCard('整理了一下本场关键战术跑位图，湖人的强弱侧转移比上一场清晰多了', '战术笔记', '湖人专区', '12-27 收藏', 'post_wide.png', false, false)}
+      ${postCard('这球无球掩护的质量真的顶级，慢动作拆解给大家看明白为什么会漏人', '篮球录像室', '篮球频道', '12-26 收藏', '', false, false)}
+      <div style="text-align:center;color:#616975;font-size:11px;margin-top:16px">— 已加载全部收藏 —</div>`,
+  },
+  {
+    title: '④ 我的收藏二级页（编辑态）', badge: '多选后一键取消本地收藏', bg: '#FCE8E8', fg: '#E03131',
+    html: `
+      <div class="nav"><div style="display:flex;align-items:center;gap:10px"><span class="r-btn">‹</span><b style="font-size:17px">我的收藏</b></div><span style="height:44px;padding:0 10px;display:inline-flex;align-items:center;color:#C11010;font-size:14px;font-weight:600">完成</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:#5A6069;margin:4px 4px 10px"><span>已选 2 / 3 条</span><span style="color:#C11010">全选</span></div>
+      ${postCard('浓眉这场攻防统治力太强了，来看看他第四节这几个关键回合细节', '湾区篮球观察', 'NBA专区', '12-28 收藏', 'post_tall.png', true, true)}
+      ${postCard('整理了一下本场关键战术跑位图，湖人的强弱侧转移比上一场清晰多了', '战术笔记', '湖人专区', '12-27 收藏', 'post_wide.png', true, true)}
+      ${postCard('这球无球掩护的质量真的顶级，慢动作拆解给大家看明白为什么会漏人', '篮球录像室', '篮球频道', '12-26 收藏', '', true, false)}
+      <div style="margin-top:18px;height:50px;border-radius:25px;background:#E81313;color:#fff;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 5px rgba(0,0,0,0.1)">取消收藏所选 2 条</div>
+      <div style="text-align:center;font-size:11px;color:#616975;margin-top:10px">取消后只删本地书签，不影响虎扑账号数据</div>`,
+  },
+].map(it => `<div class="col">
+  <div class="col-title">${it.title}</div>
+  <div class="col-badge" style="background:${it.bg};color:${it.fg}">${it.badge}</div>
+  <div class="phone">${it.html}</div>
+</div>`).join('');
+document.title = 'READY';
+</script>
+</body>
+</html>

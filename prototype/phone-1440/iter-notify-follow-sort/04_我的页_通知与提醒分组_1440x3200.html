@@ -1,0 +1,74 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+
+.text1 { color:#10141F; } .text2 { color:#5A6069; } .text3 { color:#616975; }
+.card26 { background:rgba(255,255,255,0.96); border:0.5px solid #CFD8E4; border-radius:26px; }
+.card20 { background:rgba(255,255,255,0.96); border:0.5px solid #CFD8E4; border-radius:20px; }
+.gc { font-size:13px; line-height:18px; font-weight:600; color:#5A6069; height:32px; padding:6px 4px 0; display:flex; align-items:center; box-sizing:border-box; }
+.sf { font-size:12px; line-height:16px; color:#616975; padding:6px 4px 4px; }
+.hl { height:0.5px; background:#E8ECF1; margin-left:16px; }
+.hl64 { height:0.5px; background:#E8ECF1; margin-left:64px; }
+.mrow { height:52px; display:flex; align-items:center; padding:0 16px; font-size:17px; line-height:22px; font-weight:400; color:#10141F; }
+.mrow .dt { color:#5A6069; font-size:17px; line-height:22px; margin-right:6px; white-space:nowrap; margin-left:8px; }
+.chev { color:#616975; display:inline-flex; flex:none; align-items:center; justify-content:center; }
+.rbtn { width:44px; height:44px; border-radius:22px; background:#F9FAFD; border:1px solid #C4D0E2; box-shadow:0 2px 4px rgba(35,42,54,0.08); display:inline-flex; align-items:center; justify-content:center; flex:none; }
+.sub-scrim { position:absolute; left:0; right:0; top:0; height:108px; z-index:20; pointer-events:none;
+  background:linear-gradient(180deg, rgba(242,242,247,0.96) 0%, rgba(242,242,247,0.88) 72%, rgba(242,242,247,0) 100%); }
+.track36 { height:36px; border-radius:18px; background:rgba(118,118,128,0.14); border:1px solid rgba(196,208,226,0.55); padding:1px; display:flex; align-items:center; }
+.seg { height:32px; border-radius:16px; padding:0 11px; display:flex; align-items:center; justify-content:center; font-size:13px; line-height:18px; font-weight:400; color:#5A6069; white-space:nowrap; box-sizing:border-box; }
+.seg.on { background:#F9FAFD; color:#C11010; font-weight:600; border:1px solid #D5DCE6; box-shadow:0 1px 3px rgba(35,42,54,0.08); height:32px; margin:-0.5px 0; }
+.large-seg { height:44px; border-radius:22px; background:rgba(118,118,128,0.14); border:1px solid rgba(196,208,226,0.55); padding:4px; display:flex; }
+.ls { flex:1; border-radius:18px; display:flex; align-items:center; justify-content:center; font-size:14px; line-height:20px; font-weight:500; color:#10141F; }
+.ls.on { background:#F9FAFD; color:#C11010; font-weight:600; box-shadow:0 0 0 1px rgba(196,208,226,0.55), 0 2px 5px rgba(35,42,54,0.07); }
+.sw { width:52px; height:30px; border-radius:15px; position:relative; flex:none; box-sizing:border-box; }
+.sw.off { background:rgba(120,120,120,0.20); }
+.sw.on { background:#F04444; }
+.sw .thumb { position:absolute; top:2px; width:28px; height:26px; border-radius:13px; background:#FFFFFF; box-shadow:0 1px 3px rgba(0,0,0,0.22), 0 1px 1px rgba(0,0,0,0.1); }
+.sw.off .thumb { left:2px; }
+.sw.on .thumb { left:22px; }
+.btn-primary { height:50px; border-radius:25px; background:#E81313; color:#FFFFFF; font-size:15px; line-height:20px; font-weight:600; display:flex; align-items:center; justify-content:center; }
+.btn-sec { height:48px; border-radius:24px; background:#F9FAFD; border:1px solid #C4D0E2; color:#10141F; font-size:15px; line-height:20px; font-weight:500; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 4px rgba(35,42,54,0.05); }
+.btn-sec.danger { color:#C11010; }
+.sheet { position:absolute; left:16px; right:16px; bottom:20px; z-index:50; background:#FBFCFE; border:0.5px solid #D5DCE6; border-radius:32px; box-shadow:0 8px 28px rgba(16,24,32,0.14); padding:0 14px 14px; }
+
+</style></head>
+<body><div class="screen"><div style="position:absolute;left:0;right:0;top:0;height:32px;padding:5px 24px 0 26px;display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:600;color:#10141F;z-index:60">
+      <div style="display:flex;align-items:center;gap:8px"><span style="font-size:15px;font-weight:500">7:54</span><span style="font-size:11px;color:#5A6069">↓</span></div>
+      <div style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500"><span>5G</span><span>▰</span><span style="width:18px;height:11px;border-radius:3px;background:#10141F;display:inline-block"></span></div>
+    </div>
+    <div style="position:absolute;top:5px;left:50%;transform:translateX(-50%);width:16px;height:16px;border-radius:8px;background:#000;z-index:61"></div>
+<div style="position:absolute;top:32px;left:0;right:0;height:56px;display:flex;align-items:center;padding:0 16px;z-index:12;"><span class="topbar-title" style="font-size:24px;line-height:30px;font-weight:700;">我的</span></div>
+<div style="position:absolute;left:0;right:0;top:0;height:108px;z-index:9;background:linear-gradient(180deg,rgba(242,242,247,0.97) 80%,rgba(242,242,247,0));"></div>
+<div style="position:absolute;left:16px;right:16px;top:108px;display:flex;flex-direction:column;gap:18px;z-index:2;">
+  <div class="card26" style="padding:14px 16px;display:flex;align-items:center;">
+    <img src="file:///C:/3.Personal/huJrs/prototype/p12-design/assets/ic_brand_logo.png" style="width:44px;height:44px;border-radius:11px;">
+    <span style="width:12px"></span>
+    <div style="flex:1;font-size:17px;line-height:22px;font-weight:600">一域</div>
+    <div style="font-size:15px;line-height:20px;color:#5A6069">v1.0.7-beta.14</div>
+  </div>
+  <div style="display:flex;flex-direction:column;"><div class="gc">浏览与收藏</div><div class="card26"><div class="mrow"><span style="flex:1">我的收藏</span><span class="dt">2 条</span><span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#616975" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5l7 7-7 7"/></svg></span></div></div></div>
+  <div style="display:flex;flex-direction:column;"><div class="gc">比赛与赛程</div><div class="card26"><div class="mrow"><span style="flex:1">我的关注</span><span class="dt">1 队 · 2 人</span><span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#616975" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5l7 7-7 7"/></svg></span></div><div class="hl"></div><div class="mrow"><span style="flex:1">联赛显示</span><span class="dt">全部联赛</span><span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#616975" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5l7 7-7 7"/></svg></span></div><div class="hl"></div><div class="mrow"><span style="flex:1">使用偏好</span><span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#616975" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5l7 7-7 7"/></svg></span></div></div></div>
+  <div style="display:flex;flex-direction:column;"><div class="gc">通知与提醒</div><div class="card26"><div class="mrow"><span style="flex:1">本地通知权限</span><span class="dt">已开启</span><span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#616975" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5l7 7-7 7"/></svg></span></div><div class="hl"></div><div class="mrow"><span style="flex:1">已设开赛提醒</span><span class="dt">2 场</span><span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#616975" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5l7 7-7 7"/></svg></span></div><div class="hl"></div><div class="mrow"><span style="flex:1">已设完赛提醒</span><span class="dt">1 场</span><span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#616975" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5l7 7-7 7"/></svg></span></div><div class="hl"></div><div class="mrow"><span style="flex:1">默认提前提醒</span><span class="dt">15 分钟</span><span class="chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#616975" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5l7 7-7 7"/></svg></span></div></div></div>
+</div>
+<div class="tabbar"><div class="tab"><svg viewBox="0 0 24 24"><path d="M3.5 10.2 12 3.4l8.5 6.8v9.1a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>首页</span></div><div class="tab"><svg viewBox="0 0 24 24"><path d="M7 4h10v5.5a5 5 0 0 1-10 0Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 14.5V19m-4 1.5h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>比赛</span></div><div class="tab"><svg viewBox="0 0 24 24"><path d="M4 20h16 M7.5 16.5v-5m4.5 5V7m4.5 9.5V4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>数据</span></div><div class="tab"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="4" width="6" height="6" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="14" width="6" height="6" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="14" width="6" height="6" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>专区</span></div><div class="tab on"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.8 20c.8-3.5 3.6-5.4 7.2-5.4s6.4 1.9 7.2 5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>我的</span></div></div>
+<div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>

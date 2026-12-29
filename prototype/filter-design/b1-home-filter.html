@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>首页顶栏展示内容筛选 · 设计稿</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #E9ECF2; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: #10141F; }
+  #board { width: 2140px; padding: 38px 44px 34px; background: #E9ECF2; }
+  .h-title { font-size: 38px; font-weight: 700; }
+  .h-sub { font-size: 21px; color: #4E5664; margin-top: 12px; }
+  .h-sub2 { font-size: 19px; color: #78808E; margin-top: 8px; }
+  .row { display: flex; gap: 34px; margin-top: 28px; justify-content: center; align-items: flex-start; }
+  .col { width: 650px; flex: none; }
+  .col-title { text-align: center; font-size: 23px; font-weight: 700; margin-bottom: 8px; white-space: nowrap; }
+  .col-badge { margin: 0 auto 14px; width: fit-content; padding: 5px 14px; border-radius: 16px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .phone { background: #F2F2F7; border: 2px solid #CFD8E4; border-radius: 34px; padding: 14px 16px 18px; position: relative; overflow: hidden; height: 1060px; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; height: 56px; }
+  .rbtn { width: 44px; height: 44px; border-radius: 22px; background: rgba(249,250,253,0.98); border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px rgba(30,40,60,0.05); flex: none; }
+  .rbtn.mark { box-shadow: 0 0 0 3px rgba(193,16,16,0.18), 0 2px 4px rgba(30,40,60,0.06); border-color: #C11010; }
+  /* 图片 1 原样轨道胶囊条 */
+  .channel-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin-top: 4px; }
+  .ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; }
+  .ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08); }
+  .feed-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 16px; padding: 12px; margin-top: 10px; font-size: 14px; font-weight: 600; line-height: 20px; }
+  .feed-card small { display: block; font-size: 11px; color: #5A6069; font-weight: 400; margin-top: 6px; }
+  .tab-bar { position: absolute; left: 16px; right: 16px; bottom: 14px; height: 58px; border-radius: 29px; background: rgba(255,255,255,0.95); border: 1px solid #CFD8E4; display: flex; align-items: center; justify-content: space-around; font-size: 11px; color: #5A6069; }
+  .tab-bar span.on { color: #C11010; font-weight: 700; }
+
+  .dim { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: rgba(15,20,30,0.23); }
+  .sheet { position: absolute; left: 10px; right: 10px; bottom: 10px; background: #F7F8FB; border-radius: 34px; padding: 10px 14px 14px; border: 1px solid #D6DDE8; box-shadow: 0 -10px 34px rgba(15,23,42,0.16); }
+  .grab { width: 36px; height: 5px; border-radius: 3px; background: #C7CDD6; margin: 0 auto 8px; }
+  .s-title { text-align: center; font-size: 17px; font-weight: 600; }
+  .s-sub { text-align: center; font-size: 12px; color: #5A6069; margin: 3px 0 10px; }
+  .card { background: rgba(255,255,255,0.97); border: 0.5px solid #D6DDE8; border-radius: 20px; overflow: hidden; }
+  .opt { height: 48px; display: flex; align-items: center; padding: 0 12px; font-size: 15px; }
+  .hair { height: 0.5px; background: #E4E7EE; margin-left: 44px; }
+  .ck { width: 23px; height: 23px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; margin-right: 10px; flex: none; }
+  .arr { width: 34px; height: 40px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; color: #5A6069; }
+  .bottom-btns { display: flex; gap: 10px; margin-top: 10px; }
+  .btn-p { flex: 1; height: 46px; border-radius: 23px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; }
+  .sum-row { display: flex; gap: 26px; margin-top: 28px; }
+  .sum-card { flex: 1; background: #FFFFFF; border: 1.5px solid #D6DDE8; border-radius: 20px; padding: 20px 24px; }
+  .sum-title { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+  .sum-text { font-size: 15.5px; color: #2C3442; line-height: 24px; margin-top: 5px; }
+  code { background: #F0F3F8; padding: 0 4px; border-radius: 4px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="board">
+  <div class="h-title">首页顶栏胶囊（图片 1）「展示内容筛选」· 设计稿</div>
+  <div class="h-sub">入口：首页顶栏右侧在<strong>搜索圆钮左边新增一颗「滑块」圆钮（<code>AppIcons.Sliders</code>）</strong>，点击原地弹出底部液态玻璃面板，不跳二级页；勾选显隐、调整顺序实时写回 <code>SettingsStore</code> 并立即改变顶栏胶囊条。</div>
+  <div class="h-sub2">底层完全复用现有 <code>homeVisibleChannelIds / homeDefaultChannelId</code> 与 <code>toggleHomeChannel / moveHomeChannel / resetHomeChannels</code>——零新持久化字段，「使用偏好 → 首页顶栏频道」原二级页入口也保留，两边读同一数据双向同步。</div>
+
+  <div class="row" id="cols"></div>
+
+  <div class="sum-row">
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">① 入口与面板结构</div>
+      <div class="sum-text">· 顶栏右上两个圆钮从左到右为「展示筛选（<code>AppIcons.Sliders</code>）→ 搜索」；筛选圆钮 <code>contentDescription="筛选首页频道"</code></div>
+      <div class="sum-text">· 底部面板圆角 34dp、23% 半透明深色遮罩（不做二次背景模糊），包含：抓手 → 标题「首页顶栏展示」+ 副标「勾选显示的频道并排序，实时生效」→ 顶栏预览条 → 勾选项列表卡 → 底部「恢复默认」次钮 +「完成」主钮</div>
+      <div class="sum-text">· 点遮罩、按系统返回或点「完成」都是关闭面板（设置已实时保存，不存在未提交草稿）</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">② 勾选与排序规则（与现有逻辑一致）</div>
+      <div class="sum-text">· 勾选列表顺序固定展示「当前可见项（按顶栏顺序）在前 + 隐藏项在后」，同现有 <code>HomeChannelPrefsScreen</code> 的排序规则</div>
+      <div class="sum-text">· 点击左侧勾选圆或名称调用 <code>settingsStore.toggleHomeChannel(id)</code>；最后 1 个可见项拒绝取消并 Toast「至少保留 1 个首页频道」</div>
+      <div class="sum-text">· 右侧 <code>↑</code> <code>↓</code> 按钮（各 44dp 热区）仅对已显示项可调，调用 <code>moveHomeChannel(id, ±1)</code>；隐藏项右侧占位 76dp 对齐</div>
+      <div class="sum-text">· 列表顶部「顶栏预览」实时渲染当前 <code>visibleIds</code> 对应的胶囊轨道与默认频道滑块，所见即顶栏所得</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">③ 默认启动频道内嵌单选（不跳页）</div>
+      <div class="sum-text">· 在勾选列表卡下方单独一张 52dp 小卡放一行「默认启动频道」：左标题、右侧当前默认项名 + <code>›</code>（点击展开/收起内嵌单选区，图③所示）</div>
+      <div class="sum-text">· 展开后在卡内列出当前已勾选可见的频道（52dp 行 + 选中右侧 <code>accentText</code> 红勾 ✓），点某项调 <code>setHomeDefaultChannel(id)</code> 并自动收起展开区，Toast「启动首页默认显示 X」</div>
+      <div class="sum-text">· 若取消勾选的是当前默认频道，<code>SettingsStore</code> 现有逻辑自动把默认项改为剩余第一项，展开区与「默认」标签同步更新</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">④ 恢复默认与兼容红线</div>
+      <div class="sum-text">· 点「恢复默认」调用 <code>settingsStore.resetHomeChannels()</code>（写回 <code>""</code> 与 <code>"recommend"</code>）→ 顶栏恢复全 6 项原顺序、默认「推荐」，Toast「已恢复默认首页频道」</div>
+      <div class="sum-text">· 老用户 <code>homeVisibleChannelIds</code> 原值继续有效，不新增键、不改 <code>parseVisibleHomeChannelIds</code> 等纯函数签名（<code>HomeChannelPrefsTest</code> 全量照旧通过）</div>
+      <div class="sum-text">· 当顶栏只剩 2~3 个可见频道时，沿用现有 <code>GlassChannelBar</code> 等宽填充轨道，不会只挤在左边</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const slidersSvg = (sz=20) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h5m6 0h5M4 17h7m6 0h3"/><circle cx="12" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></svg>`;
+const searchSvg = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="1.9" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.8"/><path d="M15.6 15.6L20.5 20.5"/></svg>`;
+
+const channelBar = (labels, defLabel) => `<div class="channel-bar">${labels.map(l => `<div class="ch-cell ${l===defLabel?'on':''}">${l}</div>`).join('')}</div>`;
+
+const topBarHtml = (showMark) => `<div class="topbar"><b style="font-size:24px">首页</b><div style="display:flex;gap:10px"><span class="rbtn ${showMark?'mark':''}">${slidersSvg()}</span><span class="rbtn">${searchSvg}</span></div></div>`;
+
+const feedMock = `<div class="feed-card">湖人主场大胜勇士，第三节一波流带走比赛，东契奇赛后采访谈新战术<small>篮球资讯 · 点亮 1286 · 回复 342</small></div>
+<div class="feed-card">姆巴佩帽子戏法！皇马客场逆转巴萨，这场国家德比看得太值了<small>国际足球 · 点亮 986 · 回复 218</small></div>
+<div class="feed-card">步行街的老哥们，现在换手机是真等不了发布会了吗<small>步行街主干道 · 点亮 642 · 回复 530</small></div>
+<div class="tab-bar"><span class="on">首页</span><span>比赛</span><span>数据</span><span>专区</span><span>我的</span></div>`;
+
+const home1 = `<div class="phone">${topBarHtml(true)}${channelBar(['推荐','热帖','步行街','篮球','电竞','数码'], '推荐')}${feedMock}</div>`;
+
+function sheetCardItems(opts) {
+  return opts.map((o, i) => {
+    const prev = i > 0 && opts[i-1].vis;
+    const hair = i > 0 ? '<div class="hair"></div>' : '';
+    const bg = o.vis ? '#E81313' : '#FFFFFF';
+    const border = o.vis ? '#E81313' : '#616975';
+    return `${hair}<div class="opt">
+      <span class="ck" style="background:${bg};border:1.5px solid ${border}">${o.vis?'✓':''}</span>
+      <span style="flex:1;color:${o.vis?'#10141F':'#616975'};font-weight:${o.vis?500:400}">${o.label}</span>
+      ${o.def ? `<span style="font-size:11px;color:#616975;margin-right:6px">默认</span>` : ''}
+      ${o.vis ? `<span class="arr" style="color:${o.canUp?'#5A6069':'#C3C8D0'}">↑</span><span class="arr" style="color:${o.canDown?'#5A6069':'#C3C8D0'}">↓</span>` : `<span style="width:68px;display:inline-block"></span>`}
+    </div>`;
+  }).join('');
+}
+
+const demoOpts = [
+  { label: '推荐', vis: true, def: true, canUp: false, canDown: true },
+  { label: '热帖', vis: true, def: false, canUp: true, canDown: true },
+  { label: '篮球', vis: true, def: false, canUp: true, canDown: true },
+  { label: '步行街', vis: true, def: false, canUp: true, canDown: true },
+  { label: '电竞', vis: true, def: false, canUp: true, canDown: true },
+  { label: '数码', vis: false, def: false },
+];
+const demoVisLabels = demoOpts.filter(o => o.vis).map(o => o.label);
+
+const home2 = `<div class="phone">${topBarHtml(false)}${channelBar(demoVisLabels, '推荐')}
+  <div style="opacity:0.95">${feedMock}</div>
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="s-title">首页顶栏展示</div>
+    <div class="s-sub">勾选显示的频道并用 ↑↓ 调顺序 · 实时生效</div>
+    <div style="margin-bottom:10px">${channelBar(demoVisLabels, '推荐')}</div>
+    <div class="card">${sheetCardItems(demoOpts)}</div>
+    <div class="card" style="margin-top:10px"><div class="opt"><span style="flex:1">默认启动频道</span><span style="color:#5A6069">推荐 ›</span></div></div>
+    <div class="bottom-btns"><div class="btn-p" style="background:#FFFFFF;border:1px solid #C4D0E2;color:#10141F">恢复默认</div><div class="btn-p" style="background:#E81313;color:#FFFFFF">完成</div></div>
+  </div>
+</div>`;
+
+const defOpts = ['推荐','热帖','篮球','步行街','电竞'];
+const home3 = `<div class="phone">${topBarHtml(false)}${channelBar(demoVisLabels, '推荐')}
+  <div style="opacity:0.95">${feedMock}</div>
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="s-title">首页顶栏展示</div>
+    <div class="s-sub">勾选显示的频道并用 ↑↓ 调顺序 · 实时生效</div>
+    <div style="margin-bottom:10px">${channelBar(demoVisLabels, '推荐')}</div>
+    <div class="card" style="max-height:140px;overflow:hidden;opacity:0.65">${sheetCardItems(demoOpts.slice(0,3))}</div>
+    <div class="card" style="margin-top:8px">
+      <div class="opt"><span style="flex:1;font-weight:600">默认启动频道</span><span style="color:#5A6069">收起 ∧</span></div>
+      <div class="hair"></div>
+      ${defOpts.map((y, i) => `<div class="opt" style="height:42px;background:${i===0?'rgba(118,118,128,0.07)':'transparent'}"><span style="flex:1;color:${i===0?'#C11010':'#10141F'}">${y}</span><span style="color:#C11010;font-weight:700">${i===0?'✓':''}</span></div>`).join('')}
+    </div>
+    <div class="bottom-btns"><div class="btn-p" style="background:#FFFFFF;border:1px solid #C4D0E2;color:#10141F">恢复默认</div><div class="btn-p" style="background:#E81313;color:#FFFFFF">完成</div></div>
+  </div>
+</div>`;
+
+document.getElementById('cols').innerHTML = [
+  { title: '① 首页入口：右上「滑块」圆钮（搜索左边）', badge: '默认顶栏 6 个胶囊与现状一致', bg: '#EEF0F4', fg: '#3E4653', html: home1 },
+  { title: '② 点开底部筛选面板（演示隐藏「数码」）', badge: '勾选 + ↑↓ 调序 + 预览实时同步', bg: '#EAF5EE', fg: '#1F7A45', html: home2 },
+  { title: '③ 点开「默认启动频道」内嵌单选', badge: '原地展开不跳页 · 可选范围跟随已勾选', bg: '#EAF5EE', fg: '#1F7A45', html: home3 },
+].map(it => `<div class="col">
+  <div class="col-title">${it.title}</div>
+  <div class="col-badge" style="background:${it.bg};color:${it.fg}">${it.badge}</div>
+  ${it.html}
+</div>`).join('');
+document.title = 'READY';
+</script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>第二档 ② 帖子正文视频块 · 设计与交互状态稿</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #E9ECF2; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: #10141F; }
+  #board { width: 2120px; padding: 38px 44px 34px; background: #E9ECF2; }
+  .h-title { font-size: 38px; font-weight: 700; }
+  .h-sub { font-size: 21px; color: #4E5664; margin-top: 12px; }
+  .h-sub2 { font-size: 19px; color: #78808E; margin-top: 8px; }
+  .row { display: flex; gap: 32px; margin-top: 28px; justify-content: center; align-items: flex-start; }
+  .col { width: 638px; flex: none; }
+  .col-title { text-align: center; font-size: 23px; font-weight: 700; margin-bottom: 8px; white-space: nowrap; }
+  .col-badge { margin: 0 auto 14px; width: fit-content; padding: 5px 14px; border-radius: 16px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .phone { background: #F2F2F7; border: 2px solid #CFD8E4; border-radius: 32px; padding: 14px; }
+  .nav { display: flex; justify-content: space-between; align-items: center; height: 50px; margin-bottom: 10px; }
+  .rb { width: 42px; height: 42px; border-radius: 21px; background: rgba(249,250,253,0.97); border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; color: #3E4653; font-size: 18px; }
+  .card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 24px; padding: 16px; }
+  .vid { width: 100%; aspect-ratio: 16/9; border-radius: 16px; overflow: hidden; position: relative; background: #1A1D22; }
+  .vid img { width: 100%; height: 100%; object-fit: cover; }
+  .play-circle { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 64px; height: 64px; border-radius: 32px; background: rgba(20,24,32,0.48); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.45); display: flex; align-items: center; justify-content: center; }
+  .dur { position: absolute; right: 10px; bottom: 10px; background: rgba(15,18,24,0.68); color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 8px; }
+  .ctrl-bar { position: absolute; left: 10px; right: 10px; bottom: 10px; height: 42px; border-radius: 21px; background: rgba(20,24,32,0.62); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.25); display: flex; align-items: center; padding: 0 10px; gap: 8px; }
+  .ctrl-b { width: 28px; height: 28px; border-radius: 14px; background: rgba(255,255,255,0.16); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 11px; flex: none; }
+  .track { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.3); overflow: hidden; }
+  .fill { height: 100%; background: #F04444; }
+  .ct-time { color: #fff; font-size: 11px; font-variant-numeric: tabular-nums; }
+  .landscape-wrap { margin: 30px auto 0; width: 1180px; }
+  .land-phone { background: #0B0D11; border: 4px solid #2B313C; border-radius: 38px; padding: 14px; position: relative; }
+  .land-screen { width: 100%; aspect-ratio: 16/9; position: relative; border-radius: 24px; overflow: hidden; background: #000; }
+  .sum-row { display: flex; gap: 26px; margin-top: 28px; }
+  .sum-card { flex: 1; background: #FFFFFF; border: 1.5px solid #D6DDE8; border-radius: 20px; padding: 20px 24px; }
+  .sum-title { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+  .sum-text { font-size: 15.5px; color: #2C3442; line-height: 24px; margin-top: 5px; }
+  code { background: #F0F3F8; padding: 0 4px; border-radius: 4px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="board">
+  <div class="h-title">帖子正文视频块 · 内嵌播放与横屏全屏设计稿</div>
+  <div class="h-sub">当前代码把视频直接丢弃了（<code>HupuThreadParser.kt</code> 的 <code>"vote", "video" -&gt; Unit</code> 与 <code>HupuHtml.kt</code> 的 <code>"video","iframe" -&gt; Unit</code>）。补齐后作为新的 <code>ContentBlock.Video</code> 块按原帖位置混排在正文文字与图片之间。</div>
+  <div class="h-sub2">交互原则：<strong>不自动播放</strong>（进帖只见封面+播放钮，省流量不吵人）；点封面进入内嵌播放（媒体音量出声）；同一帖子同时最多播放一个；滑离屏幕或切后台自动暂停；不转圈，用静态状态与封面兜底。</div>
+
+  <div class="row" id="cols"></div>
+
+  <div class="landscape-wrap">
+    <div class="col-title" style="margin-bottom:12px">④ 点击全屏按钮 → 横屏全屏播放器（系统全屏沉浸 · 返回/点收起回到帖子原位）</div>
+    <div class="land-phone">
+      <div class="land-screen">
+        <img src="assets/video_frame.png" style="width:100%;height:100%;object-fit:contain">
+        <div style="position:absolute;left:18px;top:16px" class="rb">‹</div>
+        <div style="position:absolute;left:76px;top:26px;color:#fff;font-size:16px;font-weight:600;text-shadow:0 1px 4px rgba(0,0,0,0.6)">浓眉第四节关键回合攻防集锦</div>
+        <div class="ctrl-bar" style="left:24px;right:24px;bottom:18px;height:48px;border-radius:24px">
+          <div class="ctrl-b" style="width:32px;height:32px">❚❚</div>
+          <div class="track"><div class="fill" style="width:52%"></div></div>
+          <span class="ct-time">00:44 / 01:24</span>
+          <div class="ctrl-b" style="width:32px;height:32px;font-size:14px">⤡</div>
+        </div>
+      </div>
+    </div>
+    <div style="text-align:center;font-size:14px;color:#5A6063;margin-top:10px">全屏与内嵌共享当前播放进度：进全屏从当前秒续播，退出全屏回到内嵌继续播（不重头开始）；全屏态隐藏状态栏/底栏，退出恢复沉浸式状态栏</div>
+  </div>
+
+  <div class="sum-row">
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">① 视频数据真实来源（参考本地 Huzai 源码）</div>
+      <div class="sum-text">· 主帖 detail JSON 独立字段：<code>thread.video</code>（mp4 直链，常带 <code>?auth_key=</code> 签名参数）与 <code>thread.videoCover</code> 封面、`videoThread`/`hasVideo` 标记——不在正文 content 数组里</div>
+      <div class="sum-text">· 正文结构化节点 <code>type=="video"</code>（现直接跳过）：attrs 内取视频/封面 URL；HTML 分支 <code>&lt;video src/poster&gt;</code> 或 <code>&lt;source src&gt;</code> 同理转为 <code>ContentBlock.Video</code></div>
+      <div class="sum-text">· 列表接口视频帖字段为对象 <code>video:{url, img}</code>；若做信息流角标「视频帖」也以此判断（本期只先补正文展示）</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">② 模型与播放方案（零新依赖）</div>
+      <div class="sum-text">· <code>ContentBlock</code> 新增 <code>data class Video(val url: String, val coverUrl: String?) : ContentBlock</code>（放 sealed interface 内不破坏现有 when 穷举若已有 else；需 grep 全部 <code>when (block)</code> 补齐分支，含神帖海报 <code>posterPlainBody</code>/<code>posterImageUrls</code> 保持忽略 Video 不崩）</div>
+      <div class="sum-text">· 播放器用 Android 原生 <code>VideoView</code> 包 <code>AndroidView</code>（<code>android.widget</code> 非 Material3，不加 ExoPlayer 依赖），默认设 <code>AudioAttributes USAGE_MEDIA</code> 走媒体音量</div>
+      <div class="sum-text">· 若实测 CDN 要求 Referer 头导致 <code>VideoView.setVideoURI</code> 403，改用 <code>MediaPlayer.setDataSource(context, uri, mapOf("Referer" to ...))</code> 配 SurfaceView——开发提示词里先实测 curl 直链响应头决定</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">③ 状态与生命周期规则</div>
+      <div class="sum-text">· 未播放态：16:9 封面（<code>AsyncImage</code> Fit 或 Cover 裁圆角 16dp）+ 中央 64dp 半透明圆播放钮 + 左/右下时长角标（时长未知则只显示「视频」小胶囊，不写假秒数）</div>
+      <div class="sum-text">· 播放态：底部玻璃控制条（播放/暂停圆钮 + 细进度轨 + <code>mm:ss / mm:ss</code> + 全屏圆钮），点画面空白区切换暂停/播放（或单击暂停、3s 无操作控制条自动淡出、点屏唤回——开发时统一简单实现：<b>点画面切换播放/暂停；播放中 3 秒无操作控制条自动淡出，点屏唤回，暂停时常驻</b>）</div>
+      <div class="sum-text">· 自动暂停：页面 <code>ON_PAUSE</code>/<code>ON_STOP</code>、或视频在 LazyColumn 可视区占比跌破一半时 <code>pause()</code> 且不自动恢复（用户手动再点继续）；<code>DisposableEffect</code> 销毁时 <code>stopPlayback()</code> 释放解码器</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-title" style="color:#C11010">④ 边界、合规与缓存</div>
+      <div class="sum-text">· 带 <code>auth_key</code> 的视频直链<strong>有签名有效期</strong>：帖子详情磁盘缓存若已存旧 content JSON，遇到播放 403 过期时支持「刷新原帖重取直链」重试按钮，不把过期 URL 永久钉死</div>
+      <div class="sum-text">· 失败兜底（图③）：保留封面 + 中央深色胶囊「视频加载失败 · 点击重试」，点击重新 <code>setVideoURI</code>，<strong>全程不出现转圈进度条</strong>；也支持长按或兜底行「浏览器打开原视频」（可选，不需要就不加）</div>
+      <div class="sum-text">· 时长探测：加载 prepared 后从播放器读取真实 duration 显示；封面 16:9 容器恒高，即使视频源是竖屏 9:16 也在 16:9 框内居中黑边显示（不拉伸、不裁切关键动作）或全屏时自适应全屏框 contain</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const playSvg = `<svg width="26" height="26" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M7 4.8c0-.8.9-1.3 1.6-.8l11 7.2c.6.4.6 1.2 0 1.6l-11 7.2c-.7.5-1.6 0-1.6-.8z"/></svg>`;
+const navHtml = `<div class="nav"><div style="display:flex;align-items:center;gap:10px"><span class="rb">‹</span><b style="font-size:17px">帖子详情</b></div><div style="display:flex;gap:8px"><span class="rb">⌑</span><span class="rb">⤴</span></div></div>`;
+const bodyHead = `<div class="card" style="border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom:none;padding-bottom:8px">
+  <div style="font-size:17px;font-weight:700;line-height:24px">浓眉第四节这几个攻防回合，把护筐和换防演绎到极致了</div>
+  <div style="font-size:12px;color:#5A6069;margin-top:6px">楼主 · 湾区篮球观察　NBA专区</div>
+</div>
+<div style="background:#fff;padding:4px 16px 16px;border-radius:0 0 24px 24px;border:0.5px solid #CFD8E4">`;
+
+const tailText = `<div style="font-size:14px;color:#10141F;line-height:22px;margin-top:12px">除了最后一节的封盖，他在第三节末段的两次弱侧协防其实也是转折点，大家可以拖进度条回看第 40 秒左右的站位……</div></div>`;
+
+document.getElementById('cols').innerHTML = [
+  {
+    title: '① 未播放：封面 + 玻璃播放钮', badge: '默认不自动播放 · 省流量', bg: '#EEF0F4', fg: '#3E4653',
+    html: navHtml + bodyHead + `
+      <div class="vid">
+        <img src="assets/video_cover.png">
+        <div class="play-circle">${playSvg}</div>
+        <div class="dur">01:24</div>
+      </div>` + tailText,
+  },
+  {
+    title: '② 内嵌播放中：底部玻璃控制条', badge: '媒体音量出声 · 滑离屏幕自动暂停', bg: '#EAF5EE', fg: '#1F7A45',
+    html: navHtml + bodyHead + `
+      <div class="vid">
+        <img src="assets/video_frame.png">
+        <div class="ctrl-bar">
+          <div class="ctrl-b">❚❚</div>
+          <div class="track"><div class="fill" style="width:21%"></div></div>
+          <span class="ct-time">00:18 / 01:24</span>
+          <div class="ctrl-b" style="font-size:13px">⤡</div>
+        </div>
+      </div>` + tailText,
+  },
+  {
+    title: '③ 加载失败 / 直链过期兜底', badge: '不转圈 · 静态封面 + 重试胶囊', bg: '#FCE8E8', fg: '#E03131',
+    html: navHtml + bodyHead + `
+      <div class="vid">
+        <img src="assets/video_cover.png" style="opacity:0.65">
+        <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(20,24,32,0.78);color:#fff;padding:11px 20px;border-radius:22px;font-size:14px;font-weight:600;border:1px solid rgba(255,255,255,0.3);white-space:nowrap">视频加载失败 · 点击重试</div>
+        <div class="dur">视频</div>
+      </div>` + tailText + `<div style="font-size:12px;color:#616975;margin-top:12px;line-height:19px;text-align:center">若因 auth_key 签名过期导致 403，点击重试会先刷新帖子详情拉取新直链再播放</div>`,
+  },
+].map(it => `<div class="col">
+  <div class="col-title">${it.title}</div>
+  <div class="col-badge" style="background:${it.bg};color:${it.fg}">${it.badge}</div>
+  <div class="phone">${it.html}</div>
+</div>`).join('');
+document.title = 'READY';
+</script>
+</body>
+</html>

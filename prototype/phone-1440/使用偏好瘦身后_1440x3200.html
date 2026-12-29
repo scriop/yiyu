@@ -1,0 +1,50 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+
+.gc { font-size: 13px; line-height: 18px; font-weight: 600; color: #5A6069; height: 32px; padding: 6px 4px 0; display: flex; align-items: center; box-sizing: border-box; }
+.grp { display: flex; flex-direction: column; }
+.card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.mrow { height: 52px; display: flex; align-items: center; padding: 0 16px; font-size: 17px; line-height: 22px; font-weight: 400; color: #10141F; }
+.mrow .dt { color: #5A6069; font-size: 17px; line-height: 22px; margin-right: 8px; white-space: nowrap; }
+.hl { height: 0.5px; background: #E8ECF1; margin-left: 16px; }
+.sf { font-size: 12px; line-height: 16px; color: #616975; padding: 6px 4px 4px; }
+.sub-list { position: absolute; left: 16px; right: 16px; top: 108px; display: flex; flex-direction: column; gap: 18px; }
+.seg { display: flex; background: rgba(118,118,128,0.13); border-radius: 14px; height: 36px; padding: 2px; }
+.seg div { flex: 1; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; color: #10141F; }
+.seg div.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+</style></head>
+<body><div class="screen"><div style="position:absolute;left:0;right:0;top:0;height:32px;padding:5px 24px 0 26px;display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:600;color:#10141F;z-index:60">
+  <div style="display:flex;align-items:center;gap:8px"><span style="font-size:15px;font-weight:500">7:54</span><span style="font-size:11px;color:#5A6069">↓</span></div>
+  <div style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500"><span>5G</span><span>▰</span><span style="width:18px;height:11px;border-radius:3px;background:#10141F;display:inline-block"></span></div>
+</div>
+<div style="position:absolute;top:5px;left:50%;transform:translateX(-50%);width:16px;height:16px;border-radius:8px;background:#000;z-index:61"></div><div style="position:absolute;left:0;right:0;top:0;height:108px;z-index:10;background:linear-gradient(180deg,rgba(242,242,247,0.97) 80%,rgba(242,242,247,0))">
+      <div style="margin-top:32px;height:56px;display:flex;align-items:center;justify-content:center;position:relative">
+        <div style="position:absolute;left:16px;width:44px;height:44px;border-radius:22px;background:#F9FAFD;border:1px solid #C4D0E2;display:flex;align-items:center;justify-content:center">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5l-7 7 7 7"/></svg>
+        </div>
+        <span style="font-size:17px;line-height:22px;font-weight:600">使用偏好</span>
+      </div></div><div class="sub-list"><div class="grp"><div class="gc">启动与比赛</div><div class="card26"><div class="mrow"><span style="flex:1">启动时打开</span><span class="dt">首页</span><span style="color:#616975;width:16px;display:inline-flex;justify-content:center;flex:none;margin-left:0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#616975" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5l7 7-7 7"/></svg></span></div><div class="hl"></div><div class="mrow"><span style="flex:1">比赛页默认赛事</span><span class="dt">全部赛事</span><span style="color:#616975;width:16px;display:inline-flex;justify-content:center;flex:none;margin-left:0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#616975" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5l7 7-7 7"/></svg></span></div></div></div><div class="grp"><div class="gc">比赛筛选</div><div class="card26"><div class="mrow" style="height:52px"><div style="flex:1">启动时自动应用球队筛选</div><div style="width:52px;height:30px;border-radius:15px;background:#E81313;position:relative;margin-left:8px"><div style="position:absolute;right:2px;top:2px;width:26px;height:26px;border-radius:13px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.15)"></div></div></div><div class="hl"></div><div class="mrow" style="height:52px"><div style="flex:1">当天无赛程跳到最近比赛日</div><div style="width:52px;height:30px;border-radius:15px;background:rgba(120,120,128,0.22);position:relative;margin-left:8px"><div style="position:absolute;left:2px;top:2px;width:26px;height:26px;border-radius:13px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.15)"></div></div></div></div><div class="sf">关闭自动应用后，已选球队仍保留，可在比赛页随时恢复筛选。</div></div><div class="grp"><div class="gc">默认提前提醒时间</div><div class="card26" style="padding:10px 12px"><div class="seg"><div class="on">15 分钟</div><div>30 分钟</div><div>1 小时</div></div></div></div><div class="grp"><div class="gc">通知与提醒</div><div class="card26">
+  <div class="mrow"><span style="flex:1">本地通知权限</span><span class="dt">未开启</span><span style="color:#616975;width:16px;display:inline-flex;justify-content:center;flex:none;margin-left:0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#616975" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5l7 7-7 7"/></svg></span></div><div class="hl"></div>
+  <div class="mrow"><span style="flex:1">已设开赛提醒</span><span class="dt">0 场</span><span style="color:#616975;width:16px;display:inline-flex;justify-content:center;flex:none;margin-left:0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#616975" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5l7 7-7 7"/></svg></span></div><div class="hl"></div>
+  <div class="mrow" style="height:68px"><div style="flex:1">首页显示关注球队赛程<div style="font-size:12px;line-height:16px;color:#616975;margin-top:2px">在首页顶部展示已关注球队的相关赛程</div></div><div style="width:52px;height:30px;border-radius:15px;background:#E81313;position:relative;margin-left:8px"><div style="position:absolute;right:2px;top:2px;width:26px;height:26px;border-radius:13px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.15)"></div></div></div>
+</div><div class="sf">本机定时通知不使用推送服务器；若系统限制后台运行可能影响准时送达。</div></div></div><div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>

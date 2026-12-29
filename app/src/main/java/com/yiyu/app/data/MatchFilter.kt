@@ -217,6 +217,18 @@ object MatchFilterLogic {
         }
     }
 
+    fun filterFinishedMatches(list: List<MatchItem>, hideFinished: Boolean): List<MatchItem> =
+        if (hideFinished) list.filter { it.status != MatchStatus.FINISHED } else list
+
+    const val PRE_GAME_CARD_KEEP_MS = 24L * 3600_000L
+
+    fun shouldShowPreGameProbOnCard(match: MatchItem, nowMs: Long = System.currentTimeMillis()): Boolean =
+        when (match.status) {
+            MatchStatus.NOT_STARTED, MatchStatus.LIVE -> true
+            MatchStatus.CANCELED -> false
+            MatchStatus.FINISHED -> match.startTimeMs > 0L && nowMs < match.startTimeMs + PRE_GAME_CARD_KEEP_MS
+        }
+
     fun availableDayTimes(all: List<MatchItem>, filter: MatchSportFilter): List<String> {
         return all.asSequence()
             .filter { m ->

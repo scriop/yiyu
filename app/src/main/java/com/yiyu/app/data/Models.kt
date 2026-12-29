@@ -36,6 +36,7 @@ data class BoardCategory(
 sealed interface ContentBlock {
     data class Text(val text: String, val emojis: List<String> = emptyList()) : ContentBlock
     data class Image(val url: String) : ContentBlock
+    data class Video(val url: String, val coverUrl: String? = null) : ContentBlock
 }
 
 data class ReplyItem(

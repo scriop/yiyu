@@ -21,9 +21,12 @@ import com.yiyu.app.data.MatchStatus
 import com.yiyu.app.data.MatchSportFilter
 import com.yiyu.app.data.PregameProb
 import com.yiyu.app.data.TeamRecentGame
+import com.yiyu.app.data.ShotPoint
 import com.yiyu.app.data.TeamSeasonLeaders
 import com.yiyu.app.data.TeamSeasonProfileStats
 import com.yiyu.app.data.ReplyItem
+import com.yiyu.app.data.SaveResult
+import com.yiyu.app.data.SavedThreadItem
 import com.yiyu.app.data.ThreadDetail
 import com.yiyu.app.data.WinProbMath
 import com.yiyu.app.data.WinProbSummary
@@ -290,6 +293,10 @@ data class MatchUiState(
     val teamFilterPaused: Boolean = false,
     val savedTeamFilterCount: Int = 0,
     val probDoneIds: Set<String> = emptySet(),
+    val hideFinishedMatches: Boolean = false,
+    val leagueVisiblePaths: String = "",
+    val showCbaMatches: Boolean = true,
+    val showOtherLeagueMatches: Boolean = true,
 )
 
 class MatchViewModel(private val repo: AppRepository) : ViewModel() {
@@ -301,6 +308,10 @@ class MatchViewModel(private val repo: AppRepository) : ViewModel() {
             filterTeamKeys = if (initSettings.autoApplyTeamFilter) initSettings.matchTeamFilter else emptySet(),
             teamFilterPaused = !initSettings.autoApplyTeamFilter && initSettings.matchTeamFilter.isNotEmpty(),
             savedTeamFilterCount = initSettings.matchTeamFilter.size,
+            hideFinishedMatches = initSettings.hideFinishedMatches,
+            leagueVisiblePaths = initSettings.leagueVisiblePaths,
+            showCbaMatches = initSettings.showCbaMatches,
+            showOtherLeagueMatches = initSettings.showOtherLeagueMatches,
         )
     )
     val ui: StateFlow<MatchUiState> = _ui.asStateFlow()
@@ -336,11 +347,15 @@ class MatchViewModel(private val repo: AppRepository) : ViewModel() {
                     else -> _ui.value.teamFilterPaused && s.matchTeamFilter.isNotEmpty()
                 }
                 val newKeys = if (newPaused) emptySet() else s.matchTeamFilter
-                if (_ui.value.filterTeamKeys != newKeys || _ui.value.teamFilterPaused != newPaused || _ui.value.savedTeamFilterCount != s.matchTeamFilter.size) {
+                if (_ui.value.filterTeamKeys != newKeys || _ui.value.teamFilterPaused != newPaused || _ui.value.savedTeamFilterCount != s.matchTeamFilter.size || _ui.value.hideFinishedMatches != s.hideFinishedMatches || _ui.value.leagueVisiblePaths != s.leagueVisiblePaths || _ui.value.showCbaMatches != s.showCbaMatches || _ui.value.showOtherLeagueMatches != s.showOtherLeagueMatches) {
                     _ui.value = _ui.value.copy(
                         filterTeamKeys = newKeys,
                         teamFilterPaused = newPaused,
                         savedTeamFilterCount = s.matchTeamFilter.size,
+                        hideFinishedMatches = s.hideFinishedMatches,
+                        leagueVisiblePaths = s.leagueVisiblePaths,
+                        showCbaMatches = s.showCbaMatches,
+                        showOtherLeagueMatches = s.showOtherLeagueMatches,
                     )
                 }
                 if (autoNearestJustEnabled) {
@@ -424,6 +439,7 @@ class MatchViewModel(private val repo: AppRepository) : ViewModel() {
             if (!silent) _ui.value = _ui.value.copy(espnLoading = false)
             return
         }
+        val statusById = nbaVisible.associate { it.matchId to it.status }
         espnJob = viewModelScope.launch {
             if (!silent) _ui.value = _ui.value.copy(espnLoading = true)
             val cachedMap = repo.peekPreGameProbMap(nbaVisible.map { it.matchId })
@@ -455,7 +471,12 @@ class MatchViewModel(private val repo: AppRepository) : ViewModel() {
             if (sb != null && sb.enrichedMatches.isNotEmpty()) {
                 espnEnriched.putAll(sb.enrichedMatches)
                 val mergedBase = sb.baseOverlays.mapValues { (id, ov) ->
-                    ov.copy(preGameProb = ov.preGameProb ?: cachedMap[id] ?: knownEspn[id]?.preGameProb)
+                    val st = sb.enrichedMatches[id]?.status ?: statusById[id]
+                    if (st == MatchStatus.FINISHED) {
+                        ov.copy(preGameProb = cachedMap[id] ?: knownEspn[id]?.preGameProb)
+                    } else {
+                        ov.copy(preGameProb = ov.preGameProb ?: cachedMap[id] ?: knownEspn[id]?.preGameProb)
+                    }
                 }
                 knownEspn.putAll(mergedBase)
                 val basePreDone = nbaVisible
@@ -480,7 +501,12 @@ class MatchViewModel(private val repo: AppRepository) : ViewModel() {
                         onBatchWithDone = { batch, doneIds ->
                             if (isActive) {
                                 val keepPre = batch.mapValues { (id, ov) ->
-                                    ov.copy(preGameProb = ov.preGameProb ?: knownEspn[id]?.preGameProb ?: cachedMap[id])
+                                    val st = sb.enrichedMatches[id]?.status ?: statusById[id]
+                                    if (st == MatchStatus.FINISHED) {
+                                        ov.copy(preGameProb = cachedMap[id] ?: knownEspn[id]?.preGameProb)
+                                    } else {
+                                        ov.copy(preGameProb = ov.preGameProb ?: knownEspn[id]?.preGameProb ?: cachedMap[id])
+                                    }
                                 }
                                 knownEspn.putAll(keepPre)
                                 _ui.value = _ui.value.copy(
@@ -513,6 +539,12 @@ class MatchViewModel(private val repo: AppRepository) : ViewModel() {
         repo.settingsStore.setLastMatchSport(sportFilterToKey(filter))
         loadEspnForVisible(forceEspn = false)
     }
+
+    fun setHideFinishedMatches(v: Boolean) {
+        repo.settingsStore.setHideFinishedMatches(v)
+    }
+
+    fun resetLeagueDisplay() = repo.settingsStore.resetLeagueDisplay()
 
     fun pauseTeamFilter() {
         if (_ui.value.teamFilterPaused) return
@@ -560,6 +592,7 @@ data class ThreadDetailUiState(
     val floorLoadingMore: Set<String> = emptySet(),
     val floorNextCursor: Map<String, String?> = emptyMap(),
     val floorError: Set<String> = emptySet(),
+    val hotSort: Boolean = false,
 )
 
 fun topLevelOnly(list: List<ReplyItem>): List<ReplyItem> =
@@ -698,6 +731,10 @@ class ThreadDetailViewModel(private val repo: AppRepository, private val tid: St
 
     fun loadMore() {
         val cur = _ui.value
+        if (cur.hotSort) {
+            loadHotBatch()
+            return
+        }
         if (cur.onlyStarter || cur.loadingMore || !cur.hasMore || cur.detail == null) return
         pageJob?.cancel()
         val token = ++modeToken
@@ -839,8 +876,67 @@ class ThreadDetailViewModel(private val repo: AppRepository, private val tid: St
         }
     }
 
+    fun setHotSort(enabled: Boolean) {
+        if (enabled == _ui.value.hotSort) return
+        pageJob?.cancel()
+        modeToken++
+        _ui.value = _ui.value.copy(hotSort = enabled, loadingMore = false)
+        if (enabled && _ui.value.detail != null) {
+            loadHotBatch()
+        }
+    }
+
+    fun loadHotBatch() {
+        val cur = _ui.value
+        if (cur.loadingMore || !cur.hasMore || cur.detail == null) return
+        pageJob?.cancel()
+        val token = ++modeToken
+        var pool = cur.replies
+        var lastFetched = cur.displayPage.coerceAtLeast(1)
+        var newTotal = cur.totalPages.coerceAtLeast(1)
+        _ui.value = cur.copy(loadingMore = true)
+        pageJob = viewModelScope.launch {
+            var failed = false
+            var rounds = 0
+            while (isActive && token == modeToken && rounds < 4) {
+                val nextP = lastFetched + 1
+                if (nextP > newTotal) break
+                val res = try {
+                    fetchPage(nextP, force = false, minIntervalMs = 700L)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (e: Exception) {
+                    Result.failure(e)
+                }
+                if (!isActive || token != modeToken) return@launch
+                val nd = res.getOrNull()
+                if (nd == null) {
+                    failed = true
+                    break
+                }
+                pool = mergeTopLevelReplies(pool, nd.replies)
+                newTotal = maxOf(newTotal, nd.replyTotalPages, nextP).coerceAtLeast(1)
+                lastFetched = maxOf(lastFetched + 1, nd.replyPage.coerceAtLeast(1)).coerceAtMost(newTotal)
+                rounds++
+                if (lastFetched >= newTotal) break
+            }
+            if (isActive && token == modeToken) {
+                val latest = _ui.value
+                _ui.value = latest.copy(
+                    replies = pool,
+                    displayPage = lastFetched,
+                    totalPages = newTotal,
+                    hasMore = lastFetched < newTotal,
+                    loadingMore = false,
+                )
+                if (failed) LiquidToastBus.show("加载更多失败，请重试")
+            }
+        }
+    }
+
     fun jumpToPage(target: Int) {
         val cur = _ui.value
+        if (cur.hotSort) return
         if (cur.detail == null) return
         val p = target.coerceIn(1, cur.totalPages.coerceAtLeast(1))
         pageJob?.cancel()
@@ -939,7 +1035,48 @@ class ThreadDetailViewModel(private val repo: AppRepository, private val tid: St
         }
     }
 
-    fun findReplyIndex(pid: String): Int = _ui.value.replies.indexOfFirst { it.pid == pid }
+    fun findReplyIndex(pid: String): Int = com.yiyu.app.data.ThreadReplySortLogic.displayReplies(
+        _ui.value.replies,
+        _ui.value.onlyStarter,
+        _ui.value.detail?.authorName.orEmpty(),
+        _ui.value.hotSort,
+    ).indexOfFirst { it.pid == pid }
+
+    val savedItems: StateFlow<List<SavedThreadItem>> get() = repo.savedThreadsStore.items
+
+    fun ensureSavedLoaded() = repo.savedThreadsStore.ensureLoaded()
+
+    fun toggleCurrentSaved(): SaveResult? {
+        val d = _ui.value.detail ?: return null
+        val cover = d.content.filterIsInstance<ContentBlock.Image>().firstOrNull()?.url?.takeIf { it.isNotBlank() }
+            ?: d.content.filterIsInstance<ContentBlock.Video>().firstOrNull()?.coverUrl?.takeIf { it.isNotBlank() }
+        val item = SavedThreadItem(
+            tid = d.tid.ifBlank { this.tid },
+            title = d.title,
+            authorName = d.authorName,
+            boardName = d.topicName,
+            coverUrl = cover,
+            lights = d.lights,
+            replyCount = d.replyCount,
+            createdAtText = d.createdAtText,
+            savedAtMs = System.currentTimeMillis(),
+        )
+        return repo.savedThreadsStore.toggle(item)
+    }
+
+    fun refreshVideoSource(onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            val res = fetchPage(1, force = true, minIntervalMs = 0L)
+            val fresh = res.getOrNull()
+            if (fresh != null && isActive) {
+                val cur = _ui.value
+                _ui.value = cur.copy(detail = fresh.copy(replies = cur.detail?.replies ?: fresh.replies))
+            }
+            if (isActive) {
+                onResult(fresh?.content?.filterIsInstance<ContentBlock.Video>()?.firstOrNull()?.url)
+            }
+        }
+    }
 }
 
 class MatchDetailViewModel(
@@ -1142,6 +1279,34 @@ class MatchDetailViewModel(
                 if (!isActive) return@launch
                 playByPlayLoading = false
                 playByPlayError = e.message ?: "文字直播加载失败"
+            }
+        }
+    }
+
+    var matchTeamShots by androidx.compose.runtime.mutableStateOf<Pair<List<ShotPoint>, List<ShotPoint>>?>(null)
+        private set
+    private var matchShotsLoading = false
+    private var lastMatchShotsKey: String? = null
+    private var lastMatchShotsAt: Long = 0L
+
+    fun loadMatchTeamShots(force: Boolean = false) {
+        val eid = resolvedEventId ?: return
+        val completed = currentStatus() == MatchStatus.FINISHED
+        val key = "$eid|$completed"
+        if (matchShotsLoading) return
+        val now = System.currentTimeMillis()
+        if (!force && lastMatchShotsKey == key && now - lastMatchShotsAt < 30_000L) return
+        matchShotsLoading = true
+        lastMatchShotsKey = key
+        lastMatchShotsAt = now
+        viewModelScope.launch {
+            try {
+                val res = runCatching { repo.loadMatchTeamShots(eid, completed, forceRefresh = force) }.getOrNull()
+                if (isActive && res != null) {
+                    matchTeamShots = res
+                }
+            } finally {
+                matchShotsLoading = false
             }
         }
     }

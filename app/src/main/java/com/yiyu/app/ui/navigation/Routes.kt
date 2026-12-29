@@ -33,10 +33,16 @@ data object UsagePrefsRoute : YiyuNavRoute
 data object HomeChannelsRoute : YiyuNavRoute
 
 @Serializable
+data object LeagueDisplayPrefsRoute : YiyuNavRoute
+
+@Serializable
 data class UsageOptionRoute(val kind: String) : YiyuNavRoute
 
 @Serializable
 data object MatchRemindersRoute : YiyuNavRoute
+
+@Serializable
+data object MatchResultRemindersRoute : YiyuNavRoute
 
 @Serializable
 data class MatchReportRoute(val day: String, val matchIdsCsv: String = "") : YiyuNavRoute
@@ -46,6 +52,9 @@ data object FollowHubRoute : YiyuNavRoute
 
 @Serializable
 data object RecentHistoryRoute : YiyuNavRoute
+
+@Serializable
+data object SavedThreadsRoute : YiyuNavRoute
 
 @Serializable
 data object AboutRoute : YiyuNavRoute

@@ -1,0 +1,348 @@
+package com.yiyu.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.kyant.shapes.Capsule
+import com.yiyu.app.data.SavedThreadItem
+import com.yiyu.app.data.SavedThreadsStore
+import com.yiyu.app.ui.components.AppIcon
+import com.yiyu.app.ui.components.AppIcons
+import com.yiyu.app.ui.components.LiquidDialogButton
+import com.yiyu.app.ui.components.LiquidDialogOverlayColor
+import com.yiyu.app.ui.components.LiquidDialogPanel
+import com.yiyu.app.ui.components.LiquidToastBus
+import com.yiyu.app.ui.components.SubPageScaffold
+import com.yiyu.app.ui.components.liquidButtonPress
+import com.yiyu.app.ui.components.liquidRowPress
+import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
+import com.yiyu.app.ui.liquidglass.LiquidTheme
+import com.yiyu.app.ui.liquidglass.glassCard
+import com.yiyu.app.ui.liquidglass.solidGlassButton
+import com.yiyu.app.ui.navigation.ThreadRoute
+
+private fun savedText(color: Color, sp: Int, lh: Int, weight: FontWeight = FontWeight.Normal, align: TextAlign = TextAlign.Start): TextStyle =
+    TextStyle(
+        color = color,
+        fontSize = sp.sp,
+        lineHeight = lh.sp,
+        fontWeight = weight,
+        textAlign = align,
+        letterSpacing = 0.sp,
+        lineHeightStyle = LiquidLineHeightStyle,
+    )
+
+@Composable
+fun SavedThreadsScreen(
+    savedStore: SavedThreadsStore,
+    onBack: () -> Unit,
+    onOpenThread: (ThreadRoute) -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    LaunchedEffect(Unit) { savedStore.ensureLoaded() }
+    val items = savedStore.items.collectAsStateWithLifecycle().value
+    var editing by remember { mutableStateOf(false) }
+    var selectedTids by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var pendingDeleteTids by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    val setEditing: (Boolean) -> Unit = { next ->
+        editing = next
+        if (!next) selectedTids = emptySet()
+    }
+
+    LaunchedEffect(items) {
+        val alive = items.mapTo(HashSet()) { it.tid }
+        val pruned = selectedTids.filterTo(HashSet()) { it in alive }
+        if (pruned != selectedTids) selectedTids = pruned
+        if (editing && items.isEmpty()) setEditing(false)
+        if (items.isEmpty() && confirmDelete) {
+            confirmDelete = false
+            pendingDeleteTids = emptySet()
+        }
+    }
+
+    if (confirmDelete && pendingDeleteTids.isNotEmpty()) {
+        Dialog(
+            onDismissRequest = { confirmDelete = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(LiquidDialogOverlayColor(colors.isDark))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { confirmDelete = false },
+                )
+                LiquidDialogPanel(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 24.dp)
+                        .widthIn(max = 320.dp)
+                        .fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        BasicText(
+                            text = "确认删除收藏",
+                            style = savedText(colors.text1, 17, 22, FontWeight.SemiBold),
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        BasicText(
+                            text = "将从本机移除选中的 ${pendingDeleteTids.size} 条收藏，原帖与最近浏览记录不受影响。",
+                            style = savedText(colors.text2, 13, 19),
+                        )
+                        Spacer(Modifier.height(18.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            LiquidDialogButton(
+                                text = "取消",
+                                primary = false,
+                                onClick = { confirmDelete = false },
+                                modifier = Modifier.weight(1f),
+                            )
+                            LiquidDialogButton(
+                                text = "确认删除",
+                                primary = true,
+                                onClick = {
+                                    val toRemove = pendingDeleteTids
+                                    val n = toRemove.size
+                                    confirmDelete = false
+                                    pendingDeleteTids = emptySet()
+                                    savedStore.remove(toRemove)
+                                    selectedTids = emptySet()
+                                    if (items.size - n <= 0) setEditing(false)
+                                    LiquidToastBus.show("已取消收藏 $n 条")
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    SubPageScaffold(
+        title = "我的收藏",
+        onBack = onBack,
+        rightAction = if (items.isEmpty()) null else {
+            { _ ->
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .widthIn(min = 56.dp)
+                        .liquidButtonPress(onClick = { setEditing(!editing) })
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    BasicText(
+                        text = if (editing) "完成" else "编辑",
+                        style = savedText(colors.accentText, 15, 20, FontWeight.Medium),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        },
+        bottomBar = if (editing && items.isNotEmpty()) {
+            { _ ->
+                val allSelected = items.isNotEmpty() && items.all { it.tid in selectedTids }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .height(48.dp)
+                            .weight(0.36f)
+                            .solidGlassButton(Capsule())
+                            .liquidButtonPress(onClick = {
+                                selectedTids = if (allSelected) emptySet() else items.mapTo(HashSet()) { it.tid }
+                            }),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = if (allSelected) "取消全选" else "全选",
+                            style = savedText(colors.text1, 15, 20, FontWeight.Medium),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .height(48.dp)
+                            .weight(0.64f)
+                            .clip(Capsule())
+                            .background(colors.accentFill)
+                            .liquidButtonPress(onClick = {
+                                if (selectedTids.isEmpty()) {
+                                    LiquidToastBus.show("请先选择要取消的收藏")
+                                } else {
+                                    pendingDeleteTids = selectedTids
+                                    confirmDelete = true
+                                }
+                            }),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = "取消收藏所选 ${selectedTids.size} 条",
+                            style = savedText(Color.White, 15, 20, FontWeight.SemiBold),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+            }
+        } else null,
+    ) { pad ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = pad,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (items.isEmpty()) {
+                item(key = "saved_empty", contentType = "empty") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        BasicText(
+                            text = "还没有收藏帖子",
+                            style = savedText(colors.text1, 15, 22, FontWeight.SemiBold, TextAlign.Center),
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        BasicText(
+                            text = "在帖子详情右上角点书签图标即可收藏到本机，不登录、不上传服务器",
+                            style = savedText(colors.text2, 13, 18, FontWeight.Normal, TextAlign.Center),
+                        )
+                    }
+                }
+            } else {
+                items(items = items, key = { it.tid }, contentType = { "saved_item" }) { e: SavedThreadItem ->
+                    val isSel = e.tid in selectedTids
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .glassCard(20.dp)
+                            .liquidRowPress(RoundedCornerShape(20.dp), role = Role.Button) {
+                                if (editing) {
+                                    selectedTids = if (isSel) selectedTids - e.tid else selectedTids + e.tid
+                                } else {
+                                    onOpenThread(ThreadRoute(tid = e.tid, boardName = e.boardName))
+                                }
+                            }
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (editing) {
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isSel) colors.accentFill else Color.Transparent)
+                                    .border(if (isSel) 0.dp else 1.5.dp, if (isSel) colors.accentFill else colors.text3, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (isSel) {
+                                    AppIcon(pathData = AppIcons.Check, tint = Color.White, size = 14.dp, strokeWidth = 2.4f)
+                                }
+                            }
+                            Spacer(Modifier.width(10.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            BasicText(
+                                text = e.title,
+                                style = savedText(colors.text1, 15, 21, FontWeight.Medium),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            val line1 = listOf(e.authorName, e.boardName).filter { it.isNotBlank() }.joinToString(" · ")
+                            if (line1.isNotBlank()) {
+                                BasicText(
+                                    text = line1,
+                                    style = savedText(colors.text2, 12, 16),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            val line2 = buildString {
+                                append("点亮 ${e.lights} · 回复 ${e.replyCount}")
+                                if (e.createdAtText.isNotBlank()) append(" · ${e.createdAtText}")
+                            }
+                            BasicText(
+                                text = line2,
+                                style = savedText(colors.text3, 12, 16),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                        val cover = e.coverUrl?.takeIf { it.isNotBlank() }
+                        if (cover != null) {
+                            Spacer(Modifier.width(10.dp))
+                            AsyncImage(
+                                model = cover,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(width = 84.dp, height = 64.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(colors.innerFill),
+                                contentScale = ContentScale.Crop,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

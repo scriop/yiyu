@@ -768,6 +768,10 @@ object EspnParser {
         }
         val entry = candidates.firstOrNull { isTotalsAvgRow(it) } ?: candidates.firstOrNull()
             ?: return NbaPlayerSeasonAverages()
+        return buildSeasonAveragesOfEntry(entry, names)
+    }
+
+    private fun buildSeasonAveragesOfEntry(entry: JSONObject, names: List<String>): NbaPlayerSeasonAverages {
         val stats = LinkedHashMap(seasonAvgMapOf(entry, names, NBA_AVG_WHITELIST))
         val toVal = seasonAvgMapOf(entry, names, listOf("avgTurnovers")).values.firstOrNull()
             ?: seasonAvgMapOf(entry, names, listOf("turnovers")).values.firstOrNull()
@@ -776,6 +780,58 @@ object EspnParser {
             seasonLabel = entry.optObj("season")?.optTextOrNull("displayName") ?: "",
             stats = stats,
         )
+    }
+
+    fun parseNbaPlayerSeasonAveragesMap(json: String): Map<Int, NbaPlayerSeasonAverages> {
+        val root = runCatching { JSONObject(json) }.getOrNull() ?: return emptyMap()
+        val cats = root.optArr("categories") ?: return emptyMap()
+        var avgCat: JSONObject? = null
+        for (i in 0 until cats.length()) {
+            val c = cats.objAt(i) ?: continue
+            if (c.optText("name") == "averages") {
+                avgCat = c
+                break
+            }
+        }
+        val c = avgCat ?: return emptyMap()
+        val namesArr = c.optArr("names") ?: return emptyMap()
+        val names = (0 until namesArr.length()).map { namesArr.optString(it, "") }
+        val statsArr = c.optArr("statistics") ?: return emptyMap()
+        val byYear = LinkedHashMap<Int, MutableList<JSONObject>>()
+        for (i in 0 until statsArr.length()) {
+            val item = statsArr.objAt(i) ?: continue
+            val st = item.optArr("stats") ?: continue
+            if (st.length() == 0) continue
+            val y = item.optObj("season")?.optInt2("year", Int.MIN_VALUE) ?: Int.MIN_VALUE
+            if (y == Int.MIN_VALUE || y <= 0) continue
+            byYear.getOrPut(y) { ArrayList() }.add(item)
+        }
+        val out = LinkedHashMap<Int, NbaPlayerSeasonAverages>()
+        for ((y, list) in byYear) {
+            val entry = list.firstOrNull { isTotalsAvgRow(it) } ?: list.firstOrNull() ?: continue
+            out[y] = buildSeasonAveragesOfEntry(entry, names)
+        }
+        return out
+    }
+
+    fun parseNbaPlayerCareerAverages(json: String): NbaPlayerSeasonAverages? {
+        val root = runCatching { JSONObject(json) }.getOrNull() ?: return null
+        val cats = root.optArr("categories") ?: return null
+        val c = (0 until cats.length()).mapNotNull { cats.objAt(it) }.firstOrNull { it.optText("name") == "averages" } ?: return null
+        val namesArr = c.optArr("names") ?: return null
+        val names = (0 until namesArr.length()).map { namesArr.optString(it, "") }
+        val statsArr = c.optArr("statistics") ?: return null
+        val byYear = LinkedHashMap<Int, MutableList<JSONObject>>()
+        for (i in 0 until statsArr.length()) {
+            val item = statsArr.objAt(i) ?: continue
+            val st = item.optArr("stats") ?: continue
+            if (st.length() == 0) continue
+            val y = item.optObj("season")?.optInt2("year", Int.MIN_VALUE) ?: Int.MIN_VALUE
+            if (y == Int.MIN_VALUE || y <= 0) continue
+            byYear.getOrPut(y) { ArrayList() }.add(item)
+        }
+        val row = buildCareerSummaryRow(root, aNames = names, byYear = byYear) ?: return null
+        return NbaPlayerSeasonAverages(seasonLabel = "生涯", stats = row.stats).takeIf { it.stats.isNotEmpty() }
     }
 
     fun parseNbaPlayerCareerSeasons(json: String): List<NbaPlayerCareerSeason> = runCatching {
@@ -1052,7 +1108,7 @@ object EspnParser {
         return out
     }
 
-    fun parseNbaPlayerGameLog(json: String, limit: Int = 20): List<NbaPlayerGameLogItem> {
+    fun parseNbaPlayerGameLog(json: String, limit: Int = 20, seasonBlockKeyword: String = "Regular Season"): List<NbaPlayerGameLogItem> {
         if (limit <= 0) return emptyList()
         val root = runCatching { JSONObject(json) }.getOrNull() ?: return emptyList()
         val labelsArr = root.optArr("labels") ?: return emptyList()
@@ -1062,12 +1118,12 @@ object EspnParser {
         var chosen: JSONObject? = null
         for (i in 0 until stArr.length()) {
             val st = stArr.objAt(i) ?: continue
-            if (st.optText("displayName").contains("Regular Season", ignoreCase = true)) {
+            if (st.optText("displayName").contains(seasonBlockKeyword, ignoreCase = true)) {
                 chosen = st
                 break
             }
         }
-        if (chosen == null) {
+        if (chosen == null && seasonBlockKeyword == "Regular Season") {
             for (i in 0 until stArr.length()) {
                 val st = stArr.objAt(i) ?: continue
                 if (!st.optText("displayName").contains("Preseason", ignoreCase = true)) {
@@ -1205,6 +1261,56 @@ object EspnParser {
             )
         }
         return out
+    }
+
+    fun parseMatchTeamShots(json: String): Pair<List<ShotPoint>, List<ShotPoint>> {
+        val empty = Pair(emptyList<ShotPoint>(), emptyList<ShotPoint>())
+        val root = runCatching { JSONObject(json) }.getOrNull() ?: return empty
+        val comps = root.optObj("header")?.optArr("competitions") ?: return empty
+        val comp0 = comps.objAt(0) ?: return empty
+        val competitors = comp0.optArr("competitors") ?: return empty
+        var hid: String? = null
+        var aid: String? = null
+        for (i in 0 until competitors.length()) {
+            val c = competitors.objAt(i) ?: continue
+            val tid = c.optObj("team")?.optTextOrNull("id") ?: continue
+            when (c.optText("homeAway")) {
+                "home" -> if (hid == null) hid = tid
+                "away" -> if (aid == null) aid = tid
+            }
+        }
+        val homeId = hid ?: return empty
+        val awayId = aid ?: return empty
+        if (homeId.isBlank() || awayId.isBlank()) return empty
+        val plays = root.optArr("plays") ?: return empty
+        val seenIds = HashSet<String>()
+        val homeShots = ArrayList<ShotPoint>()
+        val awayShots = ArrayList<ShotPoint>()
+        for (i in 0 until plays.length()) {
+            val p = plays.objAt(i) ?: continue
+            if (!p.optBoolean("shootingPlay", false)) continue
+            val pa = p.optInt("pointsAttempted", 0)
+            if (pa != 2 && pa != 3) continue
+            val c = p.optObj("coordinate") ?: continue
+            val x = c.opt("x")?.toString()?.toFloatOrNull() ?: continue
+            val y = c.opt("y")?.toString()?.toFloatOrNull() ?: continue
+            if (!x.isFinite() || !y.isFinite()) continue
+            if (x < -3f || x > 53f || y < -5f || y > 47f) continue
+            val pid = p.optText("id")
+            if (pid.isNotEmpty() && !seenIds.add(pid)) continue
+            val tid = p.optObj("team")?.optText("id").orEmpty()
+            val sp = ShotPoint(
+                x = x,
+                y = y,
+                made = p.optBoolean("scoringPlay", false),
+                threePoint = pa == 3,
+            )
+            when (tid) {
+                homeId -> homeShots.add(sp)
+                awayId -> awayShots.add(sp)
+            }
+        }
+        return Pair(homeShots, awayShots)
     }
 
     fun parseNbaTeamRoster(json: String): List<NbaRosterPlayer> {
