@@ -44,14 +44,20 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.kyant.shapes.Capsule
+import com.yiyu.app.data.NbaPlayerGameLogItem
 import com.yiyu.app.data.PlayerTeamExtraLogic
+import com.yiyu.app.data.distinctGameLogTeamIds
+import com.yiyu.app.data.gameLogRowOwnTeamLabel
 import com.yiyu.app.data.parser.EspnParser
+import com.yiyu.app.data.playerGameLogToMatchRoute
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
+import com.yiyu.app.ui.components.ColoredScoreText
 import com.yiyu.app.ui.components.liquidRowPress
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.liquidglass.solidGlassButton
+import com.yiyu.app.ui.navigation.MatchDetailRoute
 import com.yiyu.app.ui.state.PlayerDetailViewModel
 import java.util.Locale
 
@@ -542,5 +548,580 @@ fun PlayerHonorsCard(
             }
         }
         SectionFooter("荣誉统计来自 ESPN 官方奖项记录（获奖年份为该赛季结束年）；接口未收录的总冠军次数、全明星入选次数不混入本表统计。")
+    }
+}
+
+
+@Composable
+internal fun PlayerGameLogTableHeader() {
+    val colors = LiquidTheme.colors
+    Row(modifier = Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
+        BasicText("日期", modifier = Modifier.width(42.dp), style = extTextStyle(colors.text3, 11, 16), maxLines = 1, softWrap = false)
+        BasicText("对手", modifier = Modifier.weight(1f).padding(start = 2.dp, end = 6.dp), style = extTextStyle(colors.text3, 11, 16), maxLines = 1, softWrap = false)
+        BasicText("比分", modifier = Modifier.width(56.dp), style = extTextStyle(colors.text3, 11, 16, align = TextAlign.Center), maxLines = 1, softWrap = false)
+        BasicText("结果", modifier = Modifier.width(30.dp), style = extTextStyle(colors.text3, 11, 16, align = TextAlign.Center), maxLines = 1, softWrap = false)
+        BasicText("得分", modifier = Modifier.width(38.dp), style = extTextStyle(colors.text3, 11, 16, align = TextAlign.Center), maxLines = 1, softWrap = false)
+        BasicText("篮板", modifier = Modifier.width(34.dp), style = extTextStyle(colors.text3, 11, 16, align = TextAlign.Center), maxLines = 1, softWrap = false)
+        BasicText("助攻", modifier = Modifier.width(34.dp), style = extTextStyle(colors.text3, 11, 16, align = TextAlign.Center), maxLines = 1, softWrap = false)
+        Spacer(Modifier.width(6.dp))
+    }
+}
+
+@Composable
+internal fun PlayerGameLogTableRow(
+    g: NbaPlayerGameLogItem,
+    onClick: (() -> Unit)?,
+    showDivider: Boolean,
+    ownTeamLabel: String? = null,
+) {
+    val colors = LiquidTheme.colors
+    val winGreen = Color(0xFF2E9E5B)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .then(
+                    if (onClick != null) {
+                        Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
+                    } else {
+                        Modifier
+                    },
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(g.dateLabel.ifBlank { "—" }, modifier = Modifier.width(42.dp), style = extTextStyle(colors.text3, 11, 16, tnum = true), maxLines = 1, softWrap = false)
+            BasicText(
+                if (!ownTeamLabel.isNullOrBlank()) "[$ownTeamLabel] ${if (g.isHome) "vs" else "@"} ${g.opponentNameCn}" else "${if (g.isHome) "vs" else "@"} ${g.opponentNameCn}",
+                modifier = Modifier.weight(1f).padding(start = 2.dp, end = 6.dp),
+                style = extTextStyle(colors.text1, 13, 18, FontWeight.Medium),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
+            )
+            ColoredScoreText(
+                text = if (g.ownScore != null && g.oppScore != null) "${g.ownScore}:${g.oppScore}" else "—",
+                color = colors.text1,
+                mutedColor = colors.text2,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.width(56.dp),
+                textAlign = TextAlign.Center,
+                enabled = g.ownScore != null && g.oppScore != null,
+            )
+            Box(modifier = Modifier.width(30.dp), contentAlignment = Alignment.Center) {
+                if (g.resultTag == "胜" || g.resultTag == "负") {
+                    val isWin = g.resultTag == "胜"
+                    BasicText(
+                        if (isWin) "W" else "L",
+                        style = extTextStyle(if (isWin) winGreen else colors.accentText, 12, 16, FontWeight.Bold, TextAlign.Center),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                } else {
+                    BasicText("—", style = extTextStyle(colors.text3, 12, 16, align = TextAlign.Center), maxLines = 1, softWrap = false)
+                }
+            }
+            BasicText(g.pts.toString(), modifier = Modifier.width(38.dp), style = extTextStyle(colors.accentText, 13, 18, FontWeight.Bold, TextAlign.Center, tnum = true), maxLines = 1, softWrap = false)
+            BasicText(g.reb.toString(), modifier = Modifier.width(34.dp), style = extTextStyle(colors.text2, 12, 16, align = TextAlign.Center, tnum = true), maxLines = 1, softWrap = false)
+            BasicText(g.ast.toString(), modifier = Modifier.width(34.dp), style = extTextStyle(colors.text2, 12, 16, align = TextAlign.Center, tnum = true), maxLines = 1, softWrap = false)
+            Spacer(Modifier.width(6.dp))
+        }
+        if (showDivider) {
+            Box(Modifier.fillMaxWidth().padding(start = 44.dp).height(0.5.dp).background(colors.hairline))
+        }
+    }
+}
+
+@Composable
+private fun ExtThreeColGrid(
+    itemCount: Int,
+    content: @Composable (index: Int, modifier: Modifier) -> Unit,
+) {
+    val rows = (itemCount + 2) / 3
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (r in 0 until rows) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (c in 0 until 3) {
+                    val idx = r * 3 + c
+                    if (idx < itemCount) {
+                        content(idx, Modifier.weight(1f))
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExtQuotaCell(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    valueSp: Int = 20,
+    valueLh: Int = 25,
+    labelSp: Int = 12,
+    labelLh: Int = 16,
+    labelColor: Color? = null,
+    vPad: Dp = 9.dp,
+    showRankSlot: Boolean = false,
+    rank: Int? = null,
+) {
+    val colors = LiquidTheme.colors
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.innerFill)
+            .padding(horizontal = 4.dp, vertical = vPad),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        BasicText(
+            value,
+            style = extTextStyle(colors.text1, valueSp, valueLh, FontWeight.Bold, align = TextAlign.Center, tnum = true),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            softWrap = false,
+        )
+        Spacer(Modifier.height(2.dp))
+        BasicText(
+            label,
+            style = extTextStyle(labelColor ?: colors.text2, labelSp, labelLh, align = TextAlign.Center),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            softWrap = false,
+        )
+        if (showRankSlot) {
+            Box(modifier = Modifier.height(14.dp), contentAlignment = Alignment.Center) {
+                if (rank != null && rank > 0) {
+                    BasicText(
+                        "联盟第 $rank",
+                        style = extTextStyle(colors.text3, 11, 13, align = TextAlign.Center, tnum = true),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExtStatSkeletonGrid() {
+    val colors = LiquidTheme.colors
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        repeat(2) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                repeat(3) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(62.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.innerFill),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ExtSkeletonBar(40.dp, 18.dp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExtStatEmptyPanel(text: String, onRetry: (() -> Unit)? = null) {
+    val colors = LiquidTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(120.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.innerFill)
+            .padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        BasicText(text, style = extTextStyle(colors.text2, 13, 18), maxLines = 1, softWrap = false)
+        if (onRetry != null) {
+            Spacer(Modifier.height(4.dp))
+            ExtRetryCapsule(onClick = onRetry)
+        }
+    }
+}
+
+@Composable
+private fun ExtExpandChip(
+    expanded: Boolean,
+    expandText: String,
+    collapseText: String,
+    motionReduced: Boolean,
+    onToggle: () -> Unit,
+) {
+    Box(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
+        PdChip(
+            text = if (expanded) collapseText else expandText,
+            selected = !expanded,
+            onClick = onToggle,
+            motionReduced = motionReduced,
+            visualHeight = 32.dp,
+            fontSizeSp = 12,
+            lineHeightSp = 16,
+        )
+    }
+}
+
+private fun hupuQuotaText(q: String?): String {
+    val v = q?.trim().orEmpty()
+    return if (v.isEmpty() || v == "-") "—" else v
+}
+
+@Composable
+fun PlayerBasicStatsCard(vm: PlayerDetailViewModel, motionReduced: Boolean) {
+    val colors = LiquidTheme.colors
+    var basicExpanded by remember(vm.dataYear, vm.dataStageType) { mutableStateOf(false) }
+    val stageText = if (vm.dataStageType == PlayerDetailViewModel.REG_TYPE) "常规赛" else "季后赛"
+    val coreSpecs = listOf("ptsAvg" to "得分", "rebAvg" to "篮板", "astAvg" to "助攻", "stlAvg" to "抢断", "blkAvg" to "盖帽", "toAvg" to "失误")
+    val coreNames = coreSpecs.map { it.first }.toSet()
+    val pctSpecs = listOf("fgp" to "投篮命中率", "tpp" to "三分命中率", "ftp" to "罚球命中率")
+    val pctNames = pctSpecs.map { it.first }.toSet()
+    val byName = vm.dataBasic.associateBy { it.name }
+    val hasData = PlayerTeamExtraLogic.hasValidHupuQuota(vm.dataBasic)
+    val extraList = vm.dataBasic.filter { it.name !in coreNames && it.name !in pctNames && it.quota.isNotBlank() && it.quota.trim() != "-" }
+
+    Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(16.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            BasicText("基础数据", style = extTextStyle(colors.text1, 17, 22, FontWeight.SemiBold), modifier = Modifier.weight(1f), maxLines = 1, softWrap = false)
+            BasicText("${vm.dataYear - 1}-${vm.dataYear} · $stageText", style = extTextStyle(colors.text3, 11, 13, tnum = true), maxLines = 1, softWrap = false)
+        }
+        Spacer(Modifier.height(12.dp))
+
+        when {
+            vm.dataLoading && !hasData -> ExtStatSkeletonGrid()
+            !hasData -> ExtStatEmptyPanel("该赛季该阶段暂无基础数据")
+            else -> {
+                ExtThreeColGrid(coreSpecs.size) { idx, mod ->
+                    val (key, label) = coreSpecs[idx]
+                    ExtQuotaCell(value = hupuQuotaText(byName[key]?.quota), label = label, modifier = mod)
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.innerFill)
+                        .padding(10.dp),
+                ) {
+                    pctSpecs.forEach { (key, label) ->
+                        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            BasicText(
+                                hupuQuotaText(byName[key]?.quota),
+                                style = extTextStyle(colors.text1, 15, 20, FontWeight.Bold, align = TextAlign.Center, tnum = true),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            BasicText(label, style = extTextStyle(colors.text3, 11, 13, align = TextAlign.Center), maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+                if (basicExpanded && extraList.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    ExtThreeColGrid(extraList.size) { idx, mod ->
+                        val item = extraList[idx]
+                        ExtQuotaCell(
+                            value = item.quota,
+                            label = item.cnName.ifBlank { item.name },
+                            modifier = mod,
+                            valueSp = 17,
+                            valueLh = 22,
+                            labelSp = 11,
+                            labelLh = 13,
+                            vPad = 8.dp,
+                        )
+                    }
+                }
+                if (extraList.isNotEmpty()) {
+                    ExtExpandChip(
+                        expanded = basicExpanded,
+                        expandText = "更多基础数据",
+                        collapseText = "收起基础数据",
+                        motionReduced = motionReduced,
+                        onToggle = { basicExpanded = !basicExpanded },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PlayerAdvancedStatsCard(vm: PlayerDetailViewModel, motionReduced: Boolean) {
+    val colors = LiquidTheme.colors
+    var advExpanded by remember(vm.dataYear, vm.dataStageType) { mutableStateOf(false) }
+    val stageText = if (vm.dataStageType == PlayerDetailViewModel.REG_TYPE) "常规赛" else "季后赛"
+    val coreKeys = listOf("tsp", "efgp", "usgp", "ortg", "drtg", "nrtg", "astp", "astTo", "pie")
+    val coreFallbackLabels = mapOf(
+        "tsp" to "真实命中率", "efgp" to "有效命中率", "usgp" to "回合占有率",
+        "ortg" to "进攻效率", "drtg" to "防守效率", "nrtg" to "净效率",
+        "astp" to "助攻率", "astTo" to "助攻失误比", "pie" to "比赛贡献值",
+    )
+    val coreSet = coreKeys.toSet()
+    val byName = vm.dataAdvanced.associateBy { it.name }
+    val hasData = PlayerTeamExtraLogic.hasValidHupuQuota(vm.dataAdvanced)
+    val validCount = vm.dataAdvanced.count { val q = it.quota.trim(); q.isNotEmpty() && q != "-" }
+    val extraList = vm.dataAdvanced.filter { it.name !in coreSet && it.quota.isNotBlank() && it.quota.trim() != "-" }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(16.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                BasicText("进阶数据", style = extTextStyle(colors.text1, 17, 22, FontWeight.SemiBold), modifier = Modifier.weight(1f), maxLines = 1, softWrap = false)
+                BasicText("${vm.dataYear - 1}-${vm.dataYear} · $stageText", style = extTextStyle(colors.text3, 11, 13, tnum = true), maxLines = 1, softWrap = false)
+            }
+            Spacer(Modifier.height(12.dp))
+
+            when {
+                vm.dataLoading && !hasData -> ExtStatSkeletonGrid()
+                !hasData -> ExtStatEmptyPanel("该赛季该阶段暂无进阶数据")
+                else -> {
+                    ExtThreeColGrid(coreKeys.size) { idx, mod ->
+                        val key = coreKeys[idx]
+                        val item = byName[key]
+                        ExtQuotaCell(
+                            value = hupuQuotaText(item?.quota),
+                            label = item?.cnName?.takeIf { it.isNotBlank() } ?: coreFallbackLabels[key].orEmpty(),
+                            modifier = mod,
+                            valueSp = 17,
+                            valueLh = 22,
+                            labelSp = 11,
+                            labelLh = 13,
+                            labelColor = colors.text2,
+                            vPad = 8.dp,
+                            showRankSlot = true,
+                            rank = item?.rank,
+                        )
+                    }
+                    if (advExpanded && extraList.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        ExtThreeColGrid(extraList.size) { idx, mod ->
+                            val item = extraList[idx]
+                            ExtQuotaCell(
+                                value = item.quota,
+                                label = item.cnName.ifBlank { item.name },
+                                modifier = mod,
+                                valueSp = 17,
+                                valueLh = 22,
+                                labelSp = 11,
+                                labelLh = 13,
+                                vPad = 8.dp,
+                                showRankSlot = true,
+                                rank = item.rank,
+                            )
+                        }
+                    }
+                    if (extraList.isNotEmpty()) {
+                        ExtExpandChip(
+                            expanded = advExpanded,
+                            expandText = "展开全部 $validCount 项进阶数据",
+                            collapseText = "收起进阶数据",
+                            motionReduced = motionReduced,
+                            onToggle = { advExpanded = !advExpanded },
+                        )
+                    }
+                }
+            }
+        }
+        SectionFooter("基础与进阶数据来自虎扑官方统计；进攻/防守/净效率为每百回合口径，未出战阶段显示暂无数据。")
+    }
+}
+
+@Composable
+fun PlayerSeasonGamesPreviewCard(
+    vm: PlayerDetailViewModel,
+    motionReduced: Boolean,
+    onOpenMatch: (MatchDetailRoute) -> Unit,
+    onOpenPlayerSeasonGames: (Int, Int) -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    val list = vm.dataGames
+    val stageText = if (vm.dataStageType == PlayerDetailViewModel.REG_TYPE) "常规赛" else "季后赛"
+    val shortLabel = "${vm.dataYear - 1}-${(vm.dataYear % 100).toString().padStart(2, '0')}"
+
+    Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(16.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            BasicText("赛季逐场", style = extTextStyle(colors.text1, 17, 22, FontWeight.SemiBold), modifier = Modifier.weight(1f), maxLines = 1, softWrap = false)
+            BasicText("$shortLabel · $stageText · 共 ${list.size} 场", style = extTextStyle(colors.text3, 11, 13, tnum = true), maxLines = 1, softWrap = false)
+        }
+        Spacer(Modifier.height(8.dp))
+
+        when {
+            vm.dataGamesLoading && list.isEmpty() -> {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    repeat(5) {
+                        Row(modifier = Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ExtSkeletonBar(34.dp, 12.dp)
+                            Spacer(Modifier.width(12.dp))
+                            ExtSkeletonBar(72.dp, 13.dp)
+                            Spacer(Modifier.weight(1f))
+                            ExtSkeletonBar(44.dp, 13.dp)
+                            Spacer(Modifier.width(12.dp))
+                            ExtSkeletonBar(20.dp, 13.dp)
+                        }
+                    }
+                }
+            }
+            list.isEmpty() -> ExtStatEmptyPanel("该赛季该阶段暂无逐场记录", onRetry = { vm.retryDataGames() })
+            else -> {
+                PlayerGameLogTableHeader()
+                Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+                val shown = list.take(10)
+                val multiTeam = distinctGameLogTeamIds(list).size > 1
+                shown.forEachIndexed { idx, g ->
+                    PlayerGameLogTableRow(
+                        g = g,
+                        onClick = if (g.eventId.isNotBlank()) {
+                            { onOpenMatch(playerGameLogToMatchRoute(g, vm.detail?.profile)) }
+                        } else {
+                            null
+                        },
+                        showDivider = idx < shown.lastIndex,
+                        ownTeamLabel = if (multiTeam) gameLogRowOwnTeamLabel(g) else null,
+                    )
+                }
+                if (list.size > 10) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
+                        PdChip(
+                            text = "查看全部 ${list.size} 场比赛 ›",
+                            selected = true,
+                            onClick = { onOpenPlayerSeasonGames(vm.dataYear, vm.dataStageType) },
+                            motionReduced = motionReduced,
+                            visualHeight = 32.dp,
+                            fontSizeSp = 12,
+                            lineHeightSp = 16,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PlayerCareerMaxCard(vm: PlayerDetailViewModel, motionReduced: Boolean) {
+    val colors = LiquidTheme.colors
+    var maxExpanded by remember(vm.careerStageType) { mutableStateOf(false) }
+    val stageText = if (vm.careerStageType == PlayerDetailViewModel.REG_TYPE) "常规赛" else "季后赛"
+    val coreSpecs = listOf("maxPts" to "得分", "maxReb" to "篮板", "maxAsts" to "助攻", "maxStl" to "抢断", "maxBlk" to "盖帽", "maxTpm" to "三分命中")
+    val coreNames = coreSpecs.map { it.first }.toSet()
+    val byName = vm.careerMaxList.associateBy { it.name }
+    val hasData = PlayerTeamExtraLogic.hasValidHupuQuota(vm.careerMaxList)
+    val validCount = vm.careerMaxList.count { val q = it.quota.trim(); q.isNotEmpty() && q != "-" }
+    val extraList = vm.careerMaxList.filter { it.name !in coreNames && it.quota.isNotBlank() && it.quota.trim() != "-" }
+
+    Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(16.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            BasicText("生涯最高", style = extTextStyle(colors.text1, 17, 22, FontWeight.SemiBold), modifier = Modifier.weight(1f), maxLines = 1, softWrap = false)
+            BasicText(stageText, style = extTextStyle(colors.text3, 11, 13), maxLines = 1, softWrap = false)
+        }
+        Spacer(Modifier.height(12.dp))
+
+        when {
+            vm.careerLoading && !hasData -> ExtStatSkeletonGrid()
+            !hasData -> ExtStatEmptyPanel("该阶段暂无生涯最高数据")
+            else -> {
+                ExtThreeColGrid(coreSpecs.size) { idx, mod ->
+                    val (key, label) = coreSpecs[idx]
+                    ExtQuotaCell(value = hupuQuotaText(byName[key]?.quota), label = label, modifier = mod)
+                }
+                if (maxExpanded && extraList.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    ExtThreeColGrid(extraList.size) { idx, mod ->
+                        val item = extraList[idx]
+                        ExtQuotaCell(
+                            value = item.quota,
+                            label = item.cnName.ifBlank { item.name },
+                            modifier = mod,
+                            valueSp = 17,
+                            valueLh = 22,
+                            labelSp = 11,
+                            labelLh = 13,
+                            vPad = 8.dp,
+                        )
+                    }
+                }
+                if (extraList.isNotEmpty()) {
+                    ExtExpandChip(
+                        expanded = maxExpanded,
+                        expandText = "展开全部 $validCount 项生涯最高",
+                        collapseText = "收起生涯最高",
+                        motionReduced = motionReduced,
+                        onToggle = { maxExpanded = !maxExpanded },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PlayerCareerTotalCard(vm: PlayerDetailViewModel, motionReduced: Boolean) {
+    val colors = LiquidTheme.colors
+    var totalExpanded by remember(vm.careerStageType) { mutableStateOf(false) }
+    val stageText = if (vm.careerStageType == PlayerDetailViewModel.REG_TYPE) "常规赛" else "季后赛"
+    val coreSpecs = listOf(
+        "pts" to "总得分", "reb" to "总篮板", "ast" to "总助攻", "stl" to "总抢断", "blk" to "总盖帽",
+        "games" to "出场数", "tpm" to "三分命中", "fgm" to "投篮命中", "td" to "三双",
+    )
+    val coreNames = coreSpecs.map { it.first }.toSet()
+    val byName = vm.careerTotalList.associateBy { it.name }
+    val hasData = PlayerTeamExtraLogic.hasValidHupuQuota(vm.careerTotalList)
+    val validCount = vm.careerTotalList.count { val q = it.quota.trim(); q.isNotEmpty() && q != "-" }
+    val extraList = vm.careerTotalList.filter { it.name !in coreNames && it.quota.isNotBlank() && it.quota.trim() != "-" }
+
+    Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(16.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            BasicText("生涯总数", style = extTextStyle(colors.text1, 17, 22, FontWeight.SemiBold), modifier = Modifier.weight(1f), maxLines = 1, softWrap = false)
+            BasicText(stageText, style = extTextStyle(colors.text3, 11, 13), maxLines = 1, softWrap = false)
+        }
+        Spacer(Modifier.height(12.dp))
+
+        when {
+            vm.careerLoading && !hasData -> ExtStatSkeletonGrid()
+            !hasData -> ExtStatEmptyPanel("该阶段暂无生涯总数数据")
+            else -> {
+                ExtThreeColGrid(coreSpecs.size) { idx, mod ->
+                    val (key, label) = coreSpecs[idx]
+                    ExtQuotaCell(value = PlayerTeamExtraLogic.formatThousands(hupuQuotaText(byName[key]?.quota)), label = label, modifier = mod)
+                }
+                if (totalExpanded && extraList.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    ExtThreeColGrid(extraList.size) { idx, mod ->
+                        val item = extraList[idx]
+                        ExtQuotaCell(
+                            value = PlayerTeamExtraLogic.formatThousands(item.quota),
+                            label = item.cnName.ifBlank { item.name },
+                            modifier = mod,
+                            valueSp = 17,
+                            valueLh = 22,
+                            labelSp = 11,
+                            labelLh = 13,
+                            vPad = 8.dp,
+                        )
+                    }
+                }
+                if (extraList.isNotEmpty()) {
+                    ExtExpandChip(
+                        expanded = totalExpanded,
+                        expandText = "展开全部 $validCount 项生涯总数",
+                        collapseText = "收起生涯总数",
+                        motionReduced = motionReduced,
+                        onToggle = { totalExpanded = !totalExpanded },
+                    )
+                }
+            }
+        }
     }
 }

@@ -10,8 +10,10 @@ import androidx.lifecycle.viewModelScope
 import com.yiyu.app.data.AppRepository
 import com.yiyu.app.data.EspnEvent
 import com.yiyu.app.data.LeagueStandingRow
+import com.yiyu.app.data.NbaPlayerCareerSeason
 import com.yiyu.app.data.NbaPlayerDetail
 import com.yiyu.app.data.NbaPlayerGameLogItem
+import com.yiyu.app.data.NbaPlayerProfile
 import com.yiyu.app.data.NbaPlayerSeasonAverages
 import com.yiyu.app.data.NbaRosterPlayer
 import com.yiyu.app.data.PlayerTeamExtraLogic
@@ -87,6 +89,50 @@ class PlayerDetailViewModel(
         private set
     private var heatReqSeq = 0
     private var heatJob: Job? = null
+    private var heatLoadedKey: String? = null
+    private var heatLoadingKey: String? = null
+    private var contractsLoadedOnce = false
+    private var awardsLoadedOnce = false
+
+    var selectedTab by mutableIntStateOf(0)
+        private set
+
+    var dataYear by mutableIntStateOf(currentSeasonYear)
+        private set
+    var dataStageType by mutableIntStateOf(REG_TYPE)
+        private set
+    var dataBasic by mutableStateOf<List<PlayerTeamExtraLogic.HupuStatQuota>>(emptyList())
+        private set
+    var dataAdvanced by mutableStateOf<List<PlayerTeamExtraLogic.HupuStatQuota>>(emptyList())
+        private set
+    var dataGames by mutableStateOf<List<NbaPlayerGameLogItem>>(emptyList())
+        private set
+    var dataLoading by mutableStateOf(false)
+        private set
+    var dataGamesLoading by mutableStateOf(false)
+        private set
+
+    private var dataStatsReqSeq = 0
+    private var dataStatsRawJson: String? = null
+    private var dataStatsYearLoaded: Int? = null
+    private var dataGamesReqSeq = 0
+    private var dataGamesLoadedKey: String? = null
+    private val dataGamesMemCache = HashMap<String, List<NbaPlayerGameLogItem>>()
+
+    var careerStageType by mutableIntStateOf(REG_TYPE)
+        private set
+    var careerTableList by mutableStateOf<List<NbaPlayerCareerSeason>>(emptyList())
+        private set
+    var careerMaxList by mutableStateOf<List<PlayerTeamExtraLogic.HupuStatQuota>>(emptyList())
+        private set
+    var careerTotalList by mutableStateOf<List<PlayerTeamExtraLogic.HupuStatQuota>>(emptyList())
+        private set
+    var careerLoading by mutableStateOf(false)
+        private set
+    private var careerAllJson: String? = null
+    private var careerStatsJson: String? = null
+    private var careerLoadedOnce = false
+    private var careerLoadingKey: String? = null
 
     var contracts by mutableStateOf<List<PlayerTeamExtraLogic.PlayerContractItem>>(emptyList())
         private set
@@ -104,10 +150,16 @@ class PlayerDetailViewModel(
     private var awardsReqSeq = 0
     private var awardsJob: Job? = null
 
+    fun selectTab(i: Int) {
+        selectedTab = i.coerceIn(0, 4)
+    }
+
     fun selectHeatYear(year: Int) {
         if (year > currentSeasonYear || year < currentSeasonYear - 9) return
         if (heatYear == year) return
         heatYear = year
+        heatData = null
+        heatLoadedKey = null
         loadHeatmap(force = false)
     }
 
@@ -115,34 +167,46 @@ class PlayerDetailViewModel(
         if (type != REG_TYPE && type != POST_TYPE) return
         if (heatStageType == type) return
         heatStageType = type
+        heatData = null
+        heatLoadedKey = null
         loadHeatmap(force = false)
     }
 
     fun loadHeatmap(force: Boolean = false) {
         val p = detail?.profile ?: return
-        if (!force && heatJob?.isActive == true) return
+        val key = "${heatYear}_${if (heatStageType == REG_TYPE) "REGULAR" else "PLAYOFF"}"
+        if (!force && ((heatLoadedKey == key && heatData != null) || (heatLoading && heatLoadingKey == key))) return
         val seq = ++heatReqSeq
         heatJob?.cancel()
         val stage = if (heatStageType == REG_TYPE) "REGULAR" else "PLAYOFF"
         heatLoading = true
+        heatLoadingKey = key
         heatJob = viewModelScope.launch {
-            val res = runCatching {
-                repo.loadHupuShotHeatmap(
-                    athleteId = athleteId,
-                    playerNameEn = p.nameEn,
-                    teamNameCn = p.teamNameCn,
-                    year = heatYear,
-                    stage = stage,
-                    forceRefresh = force,
-                )
-            }.getOrNull()
-            if (!isActive || seq != heatReqSeq) return@launch
-            heatData = res?.data
-            heatLoading = false
+            try {
+                val res = runCatching {
+                    repo.loadHupuShotHeatmap(
+                        athleteId = athleteId,
+                        playerNameEn = p.nameEn,
+                        teamNameCn = p.teamNameCn,
+                        year = heatYear,
+                        stage = stage,
+                        forceRefresh = force,
+                    )
+                }.getOrNull()
+                if (!isActive || seq != heatReqSeq) return@launch
+                heatData = res?.data
+                heatLoadedKey = key
+            } finally {
+                if (seq == heatReqSeq) {
+                    heatLoading = false
+                    heatLoadingKey = null
+                }
+            }
         }
     }
 
     fun loadContracts(force: Boolean = false) {
+        if (!force && contractsLoadedOnce) return
         if (!force && contractsJob?.isActive == true) return
         val seq = ++contractsReqSeq
         contractsJob?.cancel()
@@ -159,6 +223,7 @@ class PlayerDetailViewModel(
                     }.getOrDefault(emptyList())
                 } else emptyList()
                 if (!isActive || seq != contractsReqSeq) return@launch
+                contractsLoadedOnce = true
                 val hSupplied = hList.filter { h -> esList.none { it.year == h.year } }
                 val merged = (esList + hSupplied).distinctBy { it.year }.sortedBy { it.year }
                 if (merged.isNotEmpty() || contracts.isEmpty()) {
@@ -176,6 +241,7 @@ class PlayerDetailViewModel(
     }
 
     fun loadAwards(force: Boolean = false) {
+        if (!force && awardsLoadedOnce) return
         if (!force && awardsJob?.isActive == true) return
         val seq = ++awardsReqSeq
         awardsJob?.cancel()
@@ -184,6 +250,7 @@ class PlayerDetailViewModel(
             try {
                 val list = runCatching { repo.loadPlayerAwardSummaries(athleteId, force) }.getOrDefault(emptyList())
                 if (!isActive || seq != awardsReqSeq) return@launch
+                awardsLoadedOnce = true
                 if (list.isNotEmpty() || awards.isEmpty()) awards = list
             } finally {
                 if (seq == awardsReqSeq) awardsLoading = false
@@ -241,6 +308,166 @@ class PlayerDetailViewModel(
     fun refresh() {
         load(force = true)
         loadSelection(force = true)
+        when (selectedTab) {
+            1 -> ensureDataTabLoaded(force = true)
+            2 -> {
+                loadHeatmap(force = true)
+                if (loadedShotIds.isNotEmpty()) ensureShotsLoaded(lastShotRange, force = true)
+            }
+            3 -> ensureCareerTabLoaded(force = true)
+            4 -> loadContracts(force = true)
+            else -> Unit
+        }
+    }
+
+    fun selectDataYear(year: Int) {
+        if (year > currentSeasonYear || year < currentSeasonYear - 9) return
+        if (dataYear == year) return
+        dataYear = year
+        loadDataSeasonStats(force = false)
+        loadDataGames(force = false)
+    }
+
+    fun setDataStage(type: Int) {
+        if (type != REG_TYPE && type != POST_TYPE) return
+        if (dataStageType == type) return
+        dataStageType = type
+        if (dataStatsYearLoaded == dataYear && dataStatsRawJson != null) {
+            rebuildDataStatsFromRaw(dataStatsRawJson)
+        } else {
+            loadDataSeasonStats(force = false)
+        }
+        loadDataGames(force = false)
+    }
+
+    fun ensureDataTabLoaded(force: Boolean = false) {
+        loadDataSeasonStats(force = force)
+        loadDataGames(force = force)
+    }
+
+    fun retryDataGames() {
+        loadDataGames(force = true)
+    }
+
+    private fun rebuildDataStatsFromRaw(raw: String?) {
+        val reg = dataStageType == REG_TYPE
+        dataBasic = raw?.let { runCatching { PlayerTeamExtraLogic.parseHupuSeasonStageQuotas(it, reg, false) }.getOrDefault(emptyList()) } ?: emptyList()
+        dataAdvanced = raw?.let { runCatching { PlayerTeamExtraLogic.parseHupuSeasonStageQuotas(it, reg, true) }.getOrDefault(emptyList()) } ?: emptyList()
+    }
+
+    private fun loadDataSeasonStats(force: Boolean) {
+        val y = dataYear
+        if (!force && dataStatsYearLoaded == y && dataStatsRawJson != null) {
+            rebuildDataStatsFromRaw(dataStatsRawJson)
+            return
+        }
+        val seq = ++dataStatsReqSeq
+        dataLoading = true
+        viewModelScope.launch {
+            try {
+                val p = detail?.profile
+                val raw = runCatching {
+                    repo.loadHupuPlayerSeasonStats(athleteId, p?.nameEn.orEmpty(), p?.teamNameCn.orEmpty(), y, force)
+                }.getOrNull()
+                if (!isActive || seq != dataStatsReqSeq || y != dataYear) return@launch
+                if (raw != null) {
+                    dataStatsRawJson = raw
+                    dataStatsYearLoaded = y
+                }
+                val effective = raw ?: dataStatsRawJson?.takeIf { dataStatsYearLoaded == y }
+                val reg = dataStageType == REG_TYPE
+                val basic = withContext(Dispatchers.IO) {
+                    effective?.let { runCatching { PlayerTeamExtraLogic.parseHupuSeasonStageQuotas(it, reg, false) }.getOrDefault(emptyList()) } ?: emptyList()
+                }
+                val adv = withContext(Dispatchers.IO) {
+                    effective?.let { runCatching { PlayerTeamExtraLogic.parseHupuSeasonStageQuotas(it, reg, true) }.getOrDefault(emptyList()) } ?: emptyList()
+                }
+                if (!isActive || seq != dataStatsReqSeq || y != dataYear) return@launch
+                dataBasic = basic
+                dataAdvanced = adv
+            } finally {
+                if (seq == dataStatsReqSeq) dataLoading = false
+            }
+        }
+    }
+
+    private fun loadDataGames(force: Boolean) {
+        val y = dataYear
+        val t = dataStageType
+        val key = "${y}_${t}"
+        val seq = ++dataGamesReqSeq
+        if (!force) {
+            dataGamesMemCache[key]?.let { cached ->
+                dataGames = cached
+                dataGamesLoadedKey = key
+                dataGamesLoading = false
+                return
+            }
+        }
+        if (dataGamesLoadedKey != key) dataGames = emptyList()
+        dataGamesLoading = true
+        viewModelScope.launch {
+            try {
+                val list = runCatching {
+                    repo.loadNbaPlayerGameLogForSeason(athleteId, y, force, if (t == REG_TYPE) "Regular Season" else "Postseason")
+                }.getOrDefault(emptyList())
+                dataGamesMemCache[key] = list
+                if (!isActive || seq != dataGamesReqSeq || key != "${dataYear}_${dataStageType}") return@launch
+                dataGames = list
+                dataGamesLoadedKey = key
+            } finally {
+                if (seq == dataGamesReqSeq) dataGamesLoading = false
+            }
+        }
+    }
+
+    private fun rebuildCareerFromMemory() {
+        val reg = careerStageType == REG_TYPE
+        careerTableList = careerAllJson?.let { runCatching { PlayerTeamExtraLogic.parseHupuCareerRows(it, reg) }.getOrDefault(emptyList()) } ?: emptyList()
+        careerMaxList = careerStatsJson?.let { runCatching { PlayerTeamExtraLogic.parseHupuCareerMax(it, reg) }.getOrDefault(emptyList()) } ?: emptyList()
+        careerTotalList = careerStatsJson?.let { runCatching { PlayerTeamExtraLogic.parseHupuCareerTotal(it, reg) }.getOrDefault(emptyList()) } ?: emptyList()
+    }
+
+    fun setCareerStage(type: Int) {
+        if (type != REG_TYPE && type != POST_TYPE) return
+        if (careerStageType == type) return
+        careerStageType = type
+        rebuildCareerFromMemory()
+    }
+
+    fun ensureCareerTabLoaded(force: Boolean = false) {
+        if (!force && careerLoadedOnce && (careerAllJson != null || careerStatsJson != null)) {
+            rebuildCareerFromMemory()
+            return
+        }
+        val key = "$athleteId|career"
+        if (!force && careerLoading && careerLoadingKey == key) return
+        careerLoading = true
+        careerLoadingKey = key
+        viewModelScope.launch {
+            try {
+                val p = detail?.profile
+                val nameEn = p?.nameEn.orEmpty()
+                val teamCn = p?.teamNameCn.orEmpty()
+                coroutineScope {
+                    val allDef = async { runCatching { repo.loadHupuPlayerAllSeasonStats(athleteId, nameEn, teamCn, force) }.getOrNull() }
+                    val statsDef = async { runCatching { repo.loadHupuPlayerCareerStats(athleteId, nameEn, teamCn, force) }.getOrNull() }
+                    loadAwards(force = force)
+                    val allRaw = allDef.await()
+                    val statsRaw = statsDef.await()
+                    if (!isActive) return@coroutineScope
+                    if (allRaw != null) careerAllJson = allRaw
+                    if (statsRaw != null) careerStatsJson = statsRaw
+                    if (careerAllJson != null || careerStatsJson != null) careerLoadedOnce = true
+                    withContext(Dispatchers.IO) { rebuildCareerFromMemory() }
+                }
+            } finally {
+                if (isActive) {
+                    careerLoading = false
+                    careerLoadingKey = null
+                }
+            }
+        }
     }
 
     fun refreshShots() = ensureShotsLoaded(lastShotRange, force = true)
@@ -345,7 +572,6 @@ class PlayerDetailViewModel(
                 val games = repo.loadNbaPlayerGameLogForSeason(athleteId, gameYear, force, "Regular Season")
                 if (!isActive || seq != seasonReqSeq) return@launch
                 currentGames = games
-                ensureShotsLoaded(lastShotRange, force = force)
             } finally {
                 if (seq == seasonReqSeq) seasonLoading = false
             }
@@ -423,10 +649,6 @@ class PlayerDetailViewModel(
                 d.profile?.let { p ->
                     repo.settingsStore.recordRecentPlayer(athleteId, displayName(p.nameEn).ifBlank { p.nameEn }, p.headshotUrl.orEmpty().ifBlank { "https://a.espncdn.com/i/headshots/nba/players/full/$athleteId.png" })
                 }
-                ensureShotsLoaded(lastShotRange, force = false)
-                loadHeatmap(force = force)
-                loadContracts(force = force)
-                loadAwards(force = force)
                 if (!force) loadSelection(force = false)
             } else if (detail == null) {
                 error = "球员数据加载失败，请稍后重试"
@@ -437,6 +659,102 @@ class PlayerDetailViewModel(
     fun displayName(en: String): String {
         dictTick
         return repo.playerCnFor(en)?.takeIf { it.isNotBlank() } ?: en
+    }
+}
+
+class PlayerSeasonGamesViewModel(
+    private val repo: AppRepository,
+    val athleteId: String,
+    initialSeasonYear: Int,
+    initialRegularSeason: Boolean,
+) : ViewModel() {
+    private val defaultYear: Int = if (initialSeasonYear > 0) {
+        initialSeasonYear
+    } else {
+        EspnParser.nbaSeasonYearFor(System.currentTimeMillis())
+    }
+
+    var year by mutableIntStateOf(defaultYear)
+        private set
+    var type by mutableIntStateOf(if (initialRegularSeason) 2 else 3)
+        private set
+    var games by mutableStateOf<List<NbaPlayerGameLogItem>>(emptyList())
+        private set
+    var profile by mutableStateOf<NbaPlayerProfile?>(null)
+        private set
+    var loading by mutableStateOf(true)
+        private set
+    var loadedKey: String? = null
+        private set
+
+    private var reqSeq = 0
+    private var loadingKey: String? = null
+    private val memCache = HashMap<String, List<NbaPlayerGameLogItem>>()
+
+    init {
+        loadForFilter(force = false)
+    }
+
+    fun selectFilter(newYear: Int, newType: Int) {
+        if (newYear <= 0 || (newType != 2 && newType != 3)) return
+        if (year == newYear && type == newType) return
+        year = newYear
+        type = newType
+        loadForFilter(force = false)
+    }
+
+    fun refresh() {
+        loadForFilter(force = true)
+    }
+
+    private fun loadForFilter(force: Boolean) {
+        val y = year
+        val t = type
+        val key = "${y}_${t}"
+        if (!force && loading && loadingKey == key) return
+        if (!force) {
+            memCache[key]?.let { cached ->
+                reqSeq++
+                games = cached
+                loadedKey = key
+                loading = false
+                loadingKey = null
+                return
+            }
+        }
+        val seq = ++reqSeq
+        if (loadedKey != key) games = emptyList()
+        loading = true
+        loadingKey = key
+        viewModelScope.launch {
+            try {
+                coroutineScope {
+                    val pDef = async { runCatching { repo.loadNbaPlayerDetail(athleteId, false) }.getOrNull() }
+                    val gDef = async {
+                        runCatching {
+                            repo.loadNbaPlayerGameLogForSeason(
+                                athleteId,
+                                y,
+                                force,
+                                if (t == 2) "Regular Season" else "Postseason",
+                            )
+                        }.getOrDefault(emptyList())
+                    }
+                    val d = pDef.await()
+                    val list = gDef.await()
+                    if (!isActive || seq != reqSeq || key != "${year}_${type}") return@coroutineScope
+                    if (d?.profile != null) profile = d.profile
+                    games = list
+                    loadedKey = key
+                    memCache[key] = list
+                }
+            } finally {
+                if (seq == reqSeq) {
+                    loading = false
+                    loadingKey = null
+                }
+            }
+        }
     }
 }
 

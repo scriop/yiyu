@@ -4,13 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yiyu.app.data.AppRepository
 import com.yiyu.app.data.TradeHubEntry
+import com.yiyu.app.data.TradeHubLogic
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -44,10 +47,15 @@ class TradeHubViewModel(
 
     private var loadJob: Job? = null
     private var translateJob: Job? = null
+    private var enrichJob: Job? = null
+    private val assetFallbackZh = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val assetFallbackTried = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
 
     fun ensureLoaded() {
         if (!_ui.value.loadedOnce && _ui.value.trades.isEmpty() && _ui.value.shams.isEmpty()) {
             load(false)
+        } else if (_ui.value.loadedOnce) {
+            startTradeNameEnrichment()
         }
     }
 
@@ -102,7 +110,41 @@ class TradeHubViewModel(
                     shamsFailed = shList == null,
                 )
                 startTranslations(nextTrades, nextShams)
+                startTradeNameEnrichment()
             }
+        }
+    }
+
+    private fun applyLocalTradeNamesOnIo() {
+        _ui.update { cur ->
+            val next = cur.trades.map { e ->
+                TradeHubLogic.applyTradeAssetNameOverrides(
+                    TradeHubLogic.remapTradeEntryAssets(e) { en -> repo.playerCnFor(en) },
+                    assetFallbackZh,
+                )
+            }
+            if (next == cur.trades) cur else cur.copy(trades = next)
+        }
+    }
+
+    private fun startTradeNameEnrichment() {
+        if (_ui.value.trades.none { it.entryType == "trade" }) return
+        enrichJob?.cancel()
+        enrichJob = viewModelScope.launch(Dispatchers.IO) {
+            applyLocalTradeNamesOnIo()
+            runCatching { repo.syncAllNbaRosterPlayerNames(force = false) }
+            if (!isActive) return@launch
+            applyLocalTradeNamesOnIo()
+
+            val remaining = TradeHubLogic.findUntranslatedPlayerAssets(_ui.value.trades)
+                .filter { it !in assetFallbackTried }
+                .take(30)
+            if (remaining.isEmpty()) return@launch
+            remaining.forEach { assetFallbackTried.add(it) }
+            val translated = runCatching { repo.translateTradePlayerNames(remaining) }.getOrDefault(emptyMap())
+            if (!isActive || translated.isEmpty()) return@launch
+            assetFallbackZh.putAll(translated)
+            applyLocalTradeNamesOnIo()
         }
     }
 

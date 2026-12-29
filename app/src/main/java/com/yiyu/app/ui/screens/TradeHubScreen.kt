@@ -2,6 +2,7 @@ package com.yiyu.app.ui.screens
 
 import android.Manifest
 import android.content.Intent
+import android.graphics.Bitmap
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -42,6 +43,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,6 +75,10 @@ import com.yiyu.app.data.TeamDirectory
 import com.yiyu.app.data.TradeHubEntry
 import com.yiyu.app.data.TradeHubLogic
 import com.yiyu.app.data.decodeRecentEntries
+import com.yiyu.app.poster.ShamsPosterData
+import com.yiyu.app.poster.TradeReportPosterData
+import com.yiyu.app.poster.renderShamsPoster
+import com.yiyu.app.poster.renderTradeReportPoster
 import com.yiyu.app.remind.TradeAlertManager
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
@@ -82,6 +88,7 @@ import com.yiyu.app.ui.components.LiquidDialogOverlayColor
 import com.yiyu.app.ui.components.LiquidDialogPanel
 import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.components.MatchTeamBadge
+import com.yiyu.app.ui.components.PosterPreviewDialog
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.components.liquidRowPress
 import com.yiyu.app.ui.components.pullToRefresh
@@ -98,6 +105,10 @@ import com.yiyu.app.ui.liquidglass.solidGlassButton
 import com.yiyu.app.ui.navigation.TeamDetailRoute
 import com.yiyu.app.ui.state.TradeHubViewModel
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 private fun thText(
     color: Color,
@@ -137,6 +148,74 @@ fun TradeHubScreen(
     LaunchedEffect(Unit) { vm.ensureLoaded() }
 
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
+    var shareEntry by remember { mutableStateOf<TradeHubEntry?>(null) }
+    var shBmp by remember { mutableStateOf<Bitmap?>(null) }
+    var shLoading by remember { mutableStateOf(false) }
+    var shErr by remember { mutableStateOf(false) }
+    var shTick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(shareEntry, shTick) {
+        val e = shareEntry
+        if (e != null && shBmp == null) {
+            shLoading = true
+            shErr = false
+            try {
+                val timeText = if (e.timeMs > 0L) {
+                    SimpleDateFormat("M月d日 HH:mm", Locale.CHINA).apply {
+                        timeZone = TimeZone.getTimeZone("Asia/Shanghai")
+                    }.format(Date(e.timeMs))
+                } else ""
+                if (e.entryType == "shams") {
+                    val isOriginal = (e.id in ui.originalIds) || ui.translations[e.id].isNullOrBlank()
+                    val bodyText = if (isOriginal) e.rawText else ui.translations[e.id].orEmpty()
+                    val teamShort = e.relatedTeamKeys.firstOrNull()?.let { TeamDirectory.cnNameForKey(it).orEmpty() }.orEmpty()
+                    val relatedLabel = "Shams Charania" + (if (teamShort.isNotEmpty()) " · 相关：$teamShort" else " · ESPN")
+                    shBmp = renderShamsPoster(
+                        context = context,
+                        d = ShamsPosterData(
+                            timeText = timeText,
+                            relatedLogoUrls = e.relatedLogoUrls,
+                            relatedLabel = relatedLabel,
+                            bodyText = bodyText,
+                            isOriginal = isOriginal,
+                            rawText = e.rawText,
+                        ),
+                        dark = colors.isDark,
+                    )
+                } else {
+                    shBmp = renderTradeReportPoster(
+                        context = context,
+                        d = TradeReportPosterData(
+                            kindLabel = e.kindLabel.ifBlank { "交易达成" },
+                            timeText = timeText,
+                            teamAName = e.teamACn,
+                            teamALogoUrl = e.teamALogo,
+                            teamBName = e.teamBCn,
+                            teamBLogoUrl = e.teamBLogo,
+                            teamAGets = e.teamAGets,
+                            teamBGets = e.teamBGets,
+                            rawText = e.rawText,
+                        ),
+                        dark = colors.isDark,
+                    )
+                }
+                shLoading = false
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                shErr = true
+                shLoading = false
+            }
+        }
+    }
+
+    val onShareTrade: (TradeHubEntry) -> Unit = { entry ->
+        shBmp = null
+        shErr = false
+        shLoading = true
+        shTick++
+        shareEntry = entry
+    }
 
     val followedKeys = remember(settings.followedTeamsJson) {
         decodeRecentEntries(settings.followedTeamsJson)
@@ -365,6 +444,7 @@ fun TradeHubScreen(
                             expanded = entry.id in ui.expandedIds,
                             onToggleExpand = { vm.toggleExpand(entry.id) },
                             onOpenTeam = onOpenTeam,
+                            onSharePoster = onShareTrade,
                         )
                         entry.entryType == "official_other" -> OfficialOtherCard(
                             entry = entry,
@@ -380,12 +460,30 @@ fun TradeHubScreen(
                             manualOriginal = entry.id in ui.originalIds,
                             translateFailed = entry.id in ui.translationFailedIds,
                             onToggleOriginal = { vm.toggleOriginal(entry.id) },
+                            onSharePoster = onShareTrade,
                         )
                     }
                 }
             }
         }
     }
+    }
+
+    if (shareEntry != null) {
+        PosterPreviewDialog(
+            title = if (shareEntry?.entryType == "shams") "流言爆料海报" else "交易速报海报",
+            bitmap = shBmp,
+            loading = shLoading,
+            error = shErr,
+            fileNameHint = if (shareEntry?.entryType == "shams") "流言爆料海报" else "交易速报海报",
+            onRetry = {
+                shBmp = null
+                shErr = false
+                shLoading = true
+                shTick++
+            },
+            onDismiss = { shareEntry = null },
+        )
     }
 
     if (showFilterSheet) {
@@ -422,6 +520,7 @@ private fun TradeEntryCard(
     expanded: Boolean,
     onToggleExpand: () -> Unit,
     onOpenTeam: (TeamDetailRoute) -> Unit,
+    onSharePoster: (TradeHubEntry) -> Unit = {},
 ) {
     val colors = LiquidTheme.colors
     val nowMs = remember(entry.id, entry.timeMs) { System.currentTimeMillis() }
@@ -431,7 +530,6 @@ private fun TradeEntryCard(
         modifier = Modifier
             .fillMaxWidth()
             .glassCard(20.dp)
-            .liquidRowPress(RoundedCornerShape(20.dp), role = Role.Button, onClick = onToggleExpand)
             .padding(12.dp),
     ) {
         Row(
@@ -514,20 +612,44 @@ private fun TradeEntryCard(
             }
         }
 
-        Spacer(Modifier.height(10.dp))
-        Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 44.dp),
-            contentAlignment = Alignment.CenterStart,
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            BasicText("英文原文", style = thText(colors.text3, 12, 16), modifier = Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 44.dp)
+                    .widthIn(min = 44.dp)
+                    .liquidRowPress(RoundedCornerShape(8.dp), role = Role.Button, onClick = onToggleExpand),
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(
+                    text = if (expanded) "收起" else "展开",
+                    style = thText(colors.accentText, 14, 20, FontWeight.Medium),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+            Spacer(Modifier.width(4.dp))
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .liquidRowPress(RoundedCornerShape(8.dp), role = Role.Button, onClick = { onSharePoster(entry) }),
+                contentAlignment = Alignment.Center,
+            ) {
+                AppIcon(pathData = AppIcons.Share, tint = colors.text2, size = 18.dp)
+            }
+        }
+        if (expanded) {
             BasicText(
                 text = entry.rawText,
-                style = thText(colors.text3, 12, 16),
-                maxLines = if (expanded) Int.MAX_VALUE else 1,
-                softWrap = expanded,
-                overflow = if (expanded) TextOverflow.Visible else TextOverflow.Ellipsis,
+                style = thText(colors.text2, 14, 20),
+                maxLines = Int.MAX_VALUE,
+                softWrap = true,
+                overflow = TextOverflow.Visible,
+                modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
             )
         }
     }
@@ -711,6 +833,7 @@ private fun ShamsCard(
     manualOriginal: Boolean,
     translateFailed: Boolean,
     onToggleOriginal: () -> Unit,
+    onSharePoster: (TradeHubEntry) -> Unit = {},
 ) {
     val colors = LiquidTheme.colors
     val context = LocalContext.current
@@ -802,6 +925,15 @@ private fun ShamsCard(
                 ) {
                     BasicText("原帖 ↗", style = thText(colors.text2, 13, 18, FontWeight.Medium), maxLines = 1, softWrap = false)
                 }
+            }
+            Spacer(Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .liquidRowPress(RoundedCornerShape(8.dp), role = Role.Button, onClick = { onSharePoster(entry) }),
+                contentAlignment = Alignment.Center,
+            ) {
+                AppIcon(pathData = AppIcons.Share, tint = colors.text2, size = 18.dp)
             }
         }
     }

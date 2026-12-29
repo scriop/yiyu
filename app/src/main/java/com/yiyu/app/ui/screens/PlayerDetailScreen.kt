@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -76,6 +77,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.yiyu.app.data.AppRepository
 import com.yiyu.app.data.EspnMatchMapping
 import com.yiyu.app.data.NbaPlayerCareerSeason
 import com.yiyu.app.data.NbaPlayerDetail
@@ -89,8 +91,14 @@ import com.yiyu.app.data.ShotPoint
 import com.yiyu.app.data.TeamDirectory
 import com.yiyu.app.data.decodeRecentEntries
 import com.yiyu.app.data.playerGameLogToMatchRoute
+import com.yiyu.app.poster.CareerHighlightPosterData
+import com.yiyu.app.poster.CareerHonorLine
 import com.yiyu.app.poster.buildPlayerSeasonData
+import com.yiyu.app.poster.formatCommaInt
+import com.yiyu.app.poster.hasValidShareHeat
+import com.yiyu.app.poster.renderCareerHighlightPoster
 import com.yiyu.app.poster.renderPlayerSeasonPoster
+import com.yiyu.app.poster.resolveSeasonShareFilter
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ErrorRetryCard
@@ -99,8 +107,10 @@ import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.components.MatchTeamBadge
 import com.yiyu.app.ui.components.PosterPreviewDialog
 import com.yiyu.app.ui.components.SubPageScaffold
+import com.yiyu.app.ui.liquidglass.LargeSegmentedControl
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
+import com.yiyu.app.ui.liquidglass.LocalContentBackdrop
 import com.yiyu.app.ui.liquidglass.TopBarIconButton
 import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.components.pressScaleFeedback
@@ -110,6 +120,8 @@ import com.yiyu.app.ui.navigation.MatchDetailRoute
 import com.yiyu.app.ui.navigation.TeamDetailRoute
 import com.yiyu.app.ui.state.PlayerDetailViewModel
 import com.kyant.shapes.Capsule
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 internal fun detailTextStyle(
@@ -180,7 +192,7 @@ private fun injuryBadgeColors(statusRaw: String, isDark: Boolean, accent: Color,
 }
 
 @Composable
-private fun PdChip(
+internal fun PdChip(
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -223,19 +235,33 @@ fun PlayerDetailScreen(
     onOpenTeam: (TeamDetailRoute) -> Unit = {},
     onOpenMatch: (MatchDetailRoute) -> Unit = {},
     settingsStore: SettingsStore? = null,
+    onOpenPlayerSeasonGames: (Int, Int) -> Unit = { _, _ -> },
 ) {
     val colors = LiquidTheme.colors
     val d = vm.detail
     val s = settingsStore
     val appSettings = if (s != null) s.settings.collectAsStateWithLifecycle().value else null
     val followedPlayers = remember(appSettings?.followedPlayersJson) { decodeRecentEntries(appSettings?.followedPlayersJson) }
-    val listState = rememberLazyListState()
+    val ovListState = rememberLazyListState()
+    val daListState = rememberLazyListState()
+    val shListState = rememberLazyListState()
+    val caListState = rememberLazyListState()
+    val saListState = rememberLazyListState()
     val context = LocalContext.current
+    var showShareSheet by remember { mutableStateOf(false) }
     var showSeasonPoster by remember { mutableStateOf(false) }
     var sBmp by remember { mutableStateOf<Bitmap?>(null) }
     var sLoading by remember { mutableStateOf(false) }
     var sErr by remember { mutableStateOf(false) }
     var sTick by remember { mutableIntStateOf(0) }
+
+    var showCareerPoster by remember { mutableStateOf(false) }
+    var cBmp by remember { mutableStateOf<Bitmap?>(null) }
+    var cLoading by remember { mutableStateOf(false) }
+    var cErr by remember { mutableStateOf(false) }
+    var cTick by remember { mutableIntStateOf(0) }
+
+    val posterRepoLazy = remember { lazy { AppRepository(context.applicationContext) } }
 
     LaunchedEffect(showSeasonPoster, sTick) {
         val cur = vm.detail
@@ -243,12 +269,58 @@ fun PlayerDetailScreen(
             sLoading = true
             sErr = false
             try {
+                val filter = resolveSeasonShareFilter(
+                    selectedTab = vm.selectedTab,
+                    selectedYear = vm.selectedSeasonYear,
+                    statType = vm.statSeasonType,
+                    careerYearConst = PlayerDetailViewModel.CAREER_YEAR,
+                    curYear = vm.currentSeasonYear,
+                    heatYear = vm.heatYear,
+                    heatType = vm.heatStageType,
+                    dataYear = vm.dataYear,
+                    dataStageType = vm.dataStageType,
+                )
+                val regMap = if (filter.regular) vm.regAvgMap else vm.postAvgMap
+                val cachedAvg = regMap[filter.avgYear]
+                val repo = posterRepoLazy.value
+                val av: NbaPlayerSeasonAverages = if (filter.isCareerAvg) {
+                    vm.displayedAverages ?: cur.averages
+                } else if (cachedAvg != null && cachedAvg.stats.isNotEmpty()) {
+                    cachedAvg
+                } else {
+                    val loadedMap = withContext(Dispatchers.IO) {
+                        runCatching { repo.loadPlayerSeasonAveragesMap(vm.athleteId, regularSeason = filter.regular, forceRefresh = false) }.getOrDefault(emptyMap())
+                    }
+                    loadedMap[filter.avgYear]?.takeIf { it.stats.isNotEmpty() } ?: cur.averages
+                }
+                val pInfo = cur.profile
+                val heatData: PlayerTeamExtraLogic.ShootHeatmapData? = if (!filter.isCareerAvg && pInfo != null) {
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            repo.loadHupuShotHeatmap(
+                                athleteId = vm.athleteId,
+                                playerNameEn = pInfo.nameEn,
+                                teamNameCn = pInfo.teamNameCn,
+                                year = filter.avgYear,
+                                stage = if (filter.regular) "REGULAR" else "PLAYOFF",
+                                forceRefresh = false,
+                            ).data
+                        }.getOrNull()
+                    }
+                } else {
+                    null
+                }
                 val spec = buildPlayerSeasonData(
                     profile = cur.profile,
-                    averages = cur.averages,
+                    averages = av,
                     displayName = cur.profile?.let { vm.displayName(it.nameEn) }.orEmpty(),
+                    seasonLabelOverride = filter.label,
                 )
-                sBmp = renderPlayerSeasonPoster(context, spec, dark = colors.isDark)
+                sBmp = if (hasValidShareHeat(heatData)) {
+                    renderPlayerSeasonPoster(context, spec, heat = heatData, dark = colors.isDark)
+                } else {
+                    renderPlayerSeasonPoster(context, spec, dark = colors.isDark)
+                }
                 sLoading = false
             } catch (ce: kotlinx.coroutines.CancellationException) {
                 throw ce
@@ -260,21 +332,139 @@ fun PlayerDetailScreen(
         }
     }
 
+    LaunchedEffect(showCareerPoster, cTick) {
+        val cur = vm.detail
+        val p = cur?.profile
+        if (showCareerPoster && cur != null && p != null && cBmp == null) {
+            cLoading = true
+            cErr = false
+            try {
+                val repo = posterRepoLazy.value
+                val raw = withContext(Dispatchers.IO) {
+                    runCatching { repo.loadHupuPlayerCareerStats(vm.athleteId, p.nameEn, p.teamNameCn, false).orEmpty() }.getOrDefault("")
+                }
+                val totals = PlayerTeamExtraLogic.parseHupuCareerTotal(raw, true)
+                val maxs = PlayerTeamExtraLogic.parseHupuCareerMax(raw, true)
+                val totalValues = listOf("pts", "reb", "ast").map { key ->
+                    formatCommaInt(totals.firstOrNull { it.name == key }?.quota.orEmpty())
+                }
+                val maxValues = listOf("maxPts", "maxReb", "maxAsts", "maxStl", "maxBlk", "maxTpm").map { key ->
+                    val q = maxs.firstOrNull { it.name == key }?.quota.orEmpty().trim()
+                    if (q.isBlank()) "—" else q
+                }
+                val seasonN = cur.careerSeasons.filterNot { it.isCareer }.size
+                val baseSub = "${p.teamNameCn}" + (if (p.jersey.isNotBlank()) " · #${p.jersey}" else "")
+                val subLine = if (seasonN > 0) "$baseSub · 生涯 $seasonN 个赛季" else baseSub
+                val awardsRaw = vm.awards.ifEmpty {
+                    withContext(Dispatchers.IO) { runCatching { repo.loadPlayerAwardSummaries(vm.athleteId, false) }.getOrDefault(emptyList()) }
+                }
+                val awards = awardsRaw.filter { it.years.isNotEmpty() }
+                val priorityIds = listOf("33", "43", "44", "53")
+                val ordered = ArrayList<PlayerTeamExtraLogic.PlayerAwardSummary>()
+                priorityIds.forEach { aid -> awards.firstOrNull { it.awardId == aid }?.let { ordered.add(it) } }
+                awards.forEach { a -> if (ordered.none { it.awardId == a.awardId }) ordered.add(a) }
+                val honors = ordered.take(4).map { a ->
+                    val ys = a.years.sortedDescending()
+                    val yText = ys.take(4).joinToString("、") + if (ys.size > 4) " 等" else ""
+                    CareerHonorLine(name = a.name, years = yText, countText = "×${ys.size}")
+                }
+                if (totals.isEmpty() && maxs.isEmpty() && honors.isEmpty()) {
+                    cLoading = false
+                    showCareerPoster = false
+                    LiquidToastBus.show("生涯数据暂不可用")
+                } else {
+                    val data = CareerHighlightPosterData(
+                        name = vm.displayName(p.nameEn).ifBlank { p.nameEn },
+                        subLine = subLine,
+                        logoUrl = p.teamLogoUrl,
+                        avatarUrl = p.headshotUrl,
+                        stageLabel = "NBA · 常规赛",
+                        totalValues = totalValues,
+                        maxValues = maxValues,
+                        honors = honors,
+                    )
+                    cBmp = renderCareerHighlightPoster(context, data, dark = colors.isDark)
+                    cLoading = false
+                }
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                android.util.Log.w("PosterRender", "renderCareerHighlightPoster failed", e)
+                cErr = true
+                cLoading = false
+            }
+        }
+    }
+
+    if (showShareSheet) {
+        val pNow = vm.detail?.profile
+        val nameNow = pNow?.let { vm.displayName(it.nameEn).ifBlank { it.nameEn } } ?: "球员"
+        val filterNow = resolveSeasonShareFilter(
+            selectedTab = vm.selectedTab,
+            selectedYear = vm.selectedSeasonYear,
+            statType = vm.statSeasonType,
+            careerYearConst = PlayerDetailViewModel.CAREER_YEAR,
+            curYear = vm.currentSeasonYear,
+            heatYear = vm.heatYear,
+            heatType = vm.heatStageType,
+            dataYear = vm.dataYear,
+            dataStageType = vm.dataStageType,
+        )
+        PlayerShareActionSheet(
+            subtitle = "当前口径：$nameNow · ${filterNow.label}",
+            onGenerateSeason = {
+                sBmp = null
+                sErr = false
+                sLoading = true
+                sTick++
+                showSeasonPoster = true
+            },
+            onGenerateCareer = {
+                cBmp = null
+                cErr = false
+                cLoading = true
+                cTick++
+                showCareerPoster = true
+            },
+            onDismiss = { showShareSheet = false },
+        )
+    }
+
     if (showSeasonPoster) {
         val cur = d
         val plName = cur?.profile?.let { p -> vm.displayName(p.nameEn).ifBlank { p.nameEn } } ?: "球员"
         PosterPreviewDialog(
-            title = "球员赛季名片",
+            title = "赛季数据海报",
             bitmap = sBmp,
             loading = sLoading,
             error = sErr,
-            fileNameHint = "${plName}_赛季名片",
+            fileNameHint = "${plName}_赛季数据海报",
             onRetry = {
                 sBmp = null
                 sLoading = true
+                sErr = false
                 sTick++
             },
             onDismiss = { showSeasonPoster = false },
+        )
+    }
+
+    if (showCareerPoster) {
+        val cur = d
+        val plName = cur?.profile?.let { p -> vm.displayName(p.nameEn).ifBlank { p.nameEn } } ?: "球员"
+        PosterPreviewDialog(
+            title = "生涯高光海报",
+            bitmap = cBmp,
+            loading = cLoading,
+            error = cErr,
+            fileNameHint = "${plName}_生涯高光海报",
+            onRetry = {
+                cBmp = null
+                cLoading = true
+                cErr = false
+                cTick++
+            },
+            onDismiss = { showCareerPoster = false },
         )
     }
 
@@ -290,15 +480,10 @@ fun PlayerDetailScreen(
                     iconPath = AppIcons.Share,
                     contentDescription = "分享球员数据",
                     onClick = {
-                        val cur = vm.detail
-                        if (cur == null || cur.averages.stats.isEmpty()) {
+                        if (vm.detail?.profile == null) {
                             LiquidToastBus.show("球员数据加载中，请稍后再试")
                         } else {
-                            sBmp = null
-                            sErr = false
-                            sLoading = true
-                            sTick++
-                            showSeasonPoster = true
+                            showShareSheet = true
                         }
                     },
                     backdrop = bd,
@@ -312,92 +497,248 @@ fun PlayerDetailScreen(
             }
         },
     ) { pad ->
-        Box(modifier = Modifier.fillMaxSize().background(colors.bgBase)) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = pad,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+        val listContentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 2.dp,
+            bottom = maxOf(28.dp, pad.calculateBottomPadding()),
+        )
+        Column(modifier = Modifier.fillMaxSize().background(colors.bgBase)) {
+            Spacer(Modifier.height(pad.calculateTopPadding()))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.bgBase)
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 10.dp),
             ) {
-                item(key = "pd_header", contentType = "header") {
-                    val p = d?.profile
-                    when {
-                        p != null -> PlayerHeaderCard(
-                            p = p,
-                            nameCn = vm.displayName(p.nameEn),
-                            onOpenTeam = onOpenTeam,
-                            followed = followedPlayers.any { it.id == vm.athleteId },
-                            onToggleFollow = {
-                                if (s != null) {
-                                    val name = vm.displayName(p.nameEn).ifBlank { p.nameEn }
-                                    val logo = p.headshotUrl.orEmpty().ifBlank { "https://a.espncdn.com/i/headshots/nba/players/full/${vm.athleteId}.png" }
-                                    val st = s.toggleFollowPlayer(vm.athleteId, name, logo)
-                                    val msg = when (st) {
-                                        "added" -> "已加入我的关注"
-                                        "removed" -> "已取消关注"
-                                        "limit" -> "最多关注 100 名球员"
-                                        else -> null
-                                    }
-                                    if (msg != null) LiquidToastBus.show(msg)
-                                }
-                            },
-                            showFollow = s != null,
-                        )
-                        vm.loading -> {
-                            PlayerHeaderSkeletonCard()
-                        }
-                        else -> ErrorRetryCard(message = vm.error ?: "球员资料加载失败", onRetry = { vm.refresh() })
-                    }
-                }
+                LargeSegmentedControl(
+                    options = listOf("概览", "数据", "热图", "生涯", "薪资"),
+                    selectedIndex = vm.selectedTab,
+                    onSelected = { vm.selectTab(it) },
+                    backdrop = LocalContentBackdrop.current,
+                    reduceMotion = motionReduced,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
 
-                if (d != null) {
-                    item(key = "pd_avg", contentType = "averages") {
-                        SeasonAveragesCard(
-                            vm = vm,
-                            d = d,
-                            onRetry = { vm.retrySeason() },
-                            motionReduced = motionReduced,
-                        )
-                    }
-                    item(key = "pd_shot", contentType = "shot") {
-                        ShotHeatmapCard(vm = vm, motionReduced = motionReduced)
-                    }
-                    item(key = "pd_salary", contentType = "salary") {
-                        PlayerSalaryCard(vm = vm, motionReduced = motionReduced)
-                    }
-                    item(key = "pd_honors", contentType = "honors") {
-                        PlayerHonorsCard(
-                            vm = vm,
-                            careerSeasonsCount = d.careerSeasons.size,
-                            regAvgCount = vm.regAvgMap.size,
-                            motionReduced = motionReduced,
-                        )
-                    }
-                    if (d.careerSeasons.isNotEmpty()) {
-                        item(key = "pd_career", contentType = "career") {
-                            CareerTableCard(career = d.careerSeasons, motionReduced = motionReduced)
+            Box(modifier = Modifier.weight(1f)) {
+                when (vm.selectedTab) {
+                    0 -> {
+                        LazyColumn(
+                            state = ovListState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = listContentPadding,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            item(key = "pd_header", contentType = "header") {
+                                val p = d?.profile
+                                when {
+                                    p != null -> PlayerHeaderCard(
+                                        p = p,
+                                        nameCn = vm.displayName(p.nameEn),
+                                        onOpenTeam = onOpenTeam,
+                                        followed = followedPlayers.any { it.id == vm.athleteId },
+                                        onToggleFollow = {
+                                            if (s != null) {
+                                                val name = vm.displayName(p.nameEn).ifBlank { p.nameEn }
+                                                val logo = p.headshotUrl.orEmpty().ifBlank { "https://a.espncdn.com/i/headshots/nba/players/full/${vm.athleteId}.png" }
+                                                val st = s.toggleFollowPlayer(vm.athleteId, name, logo)
+                                                val msg = when (st) {
+                                                    "added" -> "已加入我的关注"
+                                                    "removed" -> "已取消关注"
+                                                    "limit" -> "最多关注 100 名球员"
+                                                    else -> null
+                                                }
+                                                if (msg != null) LiquidToastBus.show(msg)
+                                            }
+                                        },
+                                        showFollow = s != null,
+                                    )
+                                    vm.loading -> {
+                                        PlayerHeaderSkeletonCard()
+                                    }
+                                    else -> ErrorRetryCard(message = vm.error ?: "球员资料加载失败", onRetry = { vm.refresh() })
+                                }
+                            }
+
+                            if (d != null) {
+                                item(key = "pd_avg", contentType = "averages") {
+                                    SeasonAveragesCard(
+                                        vm = vm,
+                                        d = d,
+                                        onRetry = { vm.retrySeason() },
+                                        motionReduced = motionReduced,
+                                    )
+                                }
+                                item(key = "pd_trend", contentType = "trend") {
+                                    TrendCard(games = vm.displayGames, motionReduced = motionReduced)
+                                }
+                                item(key = "pd_recent", contentType = "recent") {
+                                    RecentGamesCard(
+                                        detail = d,
+                                        onOpenMatch = onOpenMatch,
+                                        motionReduced = motionReduced,
+                                        overrideGames = vm.displayGames,
+                                        isPlayoff = false,
+                                    )
+                                }
+                            } else if (vm.loading) {
+                                item(key = "pd_sk_avg", contentType = "averages") {
+                                    SeasonAveragesSkeletonCard()
+                                }
+                            }
                         }
                     }
-                    item(key = "pd_trend", contentType = "trend") {
-                        TrendCard(games = vm.displayGames, motionReduced = motionReduced)
+                    1 -> {
+                        LaunchedEffect(Unit) { vm.ensureDataTabLoaded() }
+                        LazyColumn(
+                            state = daListState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = listContentPadding,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            item(key = "pd_data_filter") {
+                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    ExtSeasonDropdown(
+                                        selectedYear = vm.dataYear,
+                                        onSelect = { vm.selectDataYear(it) },
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    ExtRegPostSegment(
+                                        selectedType = vm.dataStageType,
+                                        onSelect = { vm.setDataStage(it) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                            item(key = "pd_data_basic") {
+                                PlayerBasicStatsCard(vm = vm, motionReduced = motionReduced)
+                            }
+                            item(key = "pd_data_adv") {
+                                PlayerAdvancedStatsCard(vm = vm, motionReduced = motionReduced)
+                            }
+                            item(key = "pd_season_games_preview") {
+                                PlayerSeasonGamesPreviewCard(
+                                    vm = vm,
+                                    motionReduced = motionReduced,
+                                    onOpenMatch = onOpenMatch,
+                                    onOpenPlayerSeasonGames = onOpenPlayerSeasonGames,
+                                )
+                            }
+                        }
                     }
-                    item(key = "pd_recent", contentType = "recent") {
-                        RecentGamesCard(
-                            detail = d,
-                            onOpenMatch = onOpenMatch,
-                            motionReduced = motionReduced,
-                            overrideGames = vm.displayGames,
-                            isPlayoff = false,
-                        )
+                    2 -> {
+                        LazyColumn(
+                            state = shListState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = listContentPadding,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            item(key = "pd_shot", contentType = "shot") {
+                                ShotHeatmapCard(vm = vm, motionReduced = motionReduced)
+                            }
+                        }
                     }
-                } else if (vm.loading) {
-                    item(key = "pd_sk_avg", contentType = "averages") {
-                        SeasonAveragesSkeletonCard()
+                    3 -> {
+                        LaunchedEffect(Unit) { vm.ensureCareerTabLoaded() }
+                        LazyColumn(
+                            state = caListState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = listContentPadding,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            item(key = "pd_career_filter") {
+                                ExtRegPostSegment(
+                                    selectedType = vm.careerStageType,
+                                    onSelect = { vm.setCareerStage(it) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            item(key = "pd_career") {
+                                val table = vm.careerTableList
+                                when {
+                                    table.isNotEmpty() -> CareerTableCard(
+                                        career = table,
+                                        motionReduced = motionReduced,
+                                        stageLabel = if (vm.careerStageType == PlayerDetailViewModel.REG_TYPE) "常规赛场均" else "季后赛场均",
+                                    )
+                                    vm.careerLoading -> CareerTableSkeletonCard()
+                                    vm.careerStageType == PlayerDetailViewModel.REG_TYPE && !d?.careerSeasons.isNullOrEmpty() -> {
+                                        CareerTableCard(
+                                            career = d?.careerSeasons.orEmpty(),
+                                            motionReduced = motionReduced,
+                                        )
+                                    }
+                                    else -> {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .glassCard(20.dp)
+                                                .height(120.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center,
+                                        ) {
+                                            BasicText(
+                                                if (vm.careerStageType == PlayerDetailViewModel.REG_TYPE) "暂无生涯数据" else "暂无季后赛生涯数据",
+                                                style = pStyle(colors.text2, 13, 18),
+                                                maxLines = 1,
+                                            )
+                                            Spacer(Modifier.height(8.dp))
+                                            ExtRetryCapsule(onClick = { vm.ensureCareerTabLoaded(force = true) })
+                                        }
+                                    }
+                                }
+                            }
+                            item(key = "pd_career_max") {
+                                PlayerCareerMaxCard(vm = vm, motionReduced = motionReduced)
+                            }
+                            item(key = "pd_career_total") {
+                                PlayerCareerTotalCard(vm = vm, motionReduced = motionReduced)
+                            }
+                            item(key = "pd_honors", contentType = "honors") {
+                                PlayerHonorsCard(
+                                    vm = vm,
+                                    careerSeasonsCount = d?.careerSeasons?.size ?: 0,
+                                    regAvgCount = vm.regAvgMap.size,
+                                    motionReduced = motionReduced,
+                                )
+                            }
+                        }
                     }
-                    item(key = "pd_sk_shot", contentType = "shot") {
-                        ShotHeatmapSkeletonCard()
+                    4 -> {
+                        LaunchedEffect(Unit) { vm.loadContracts(force = false) }
+                        LazyColumn(
+                            state = saListState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = listContentPadding,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            item(key = "pd_salary", contentType = "salary") {
+                                PlayerSalaryCard(vm = vm, motionReduced = motionReduced)
+                            }
+                        }
                     }
+                    else -> Unit
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CareerTableSkeletonCard() {
+    val colors = LiquidTheme.colors
+    Column(modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(16.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            BasicText("生涯数据", style = pStyle(colors.text1, 17, 22, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+            BasicText("加载中…", style = pStyle(colors.text3, 11, 13), maxLines = 1, softWrap = false)
+        }
+        Spacer(Modifier.height(12.dp))
+        repeat(5) {
+            Row(modifier = Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                PdSkBar(40.dp, 12.dp)
+                PdSkBar(200.dp, 12.dp)
             }
         }
     }
@@ -892,8 +1233,10 @@ private fun ShotHeatmapCard(vm: PlayerDetailViewModel, motionReduced: Boolean) {
     var shotRange by rememberSaveable { mutableIntStateOf(10) }
     var mode by rememberSaveable { mutableIntStateOf(0) }
 
-    LaunchedEffect(shotRange) {
-        vm.ensureShotsLoaded(shotRange)
+    LaunchedEffect(Unit) { vm.loadHeatmap(force = false) }
+
+    LaunchedEffect(shotRange, mode) {
+        if (mode == 1) vm.ensureShotsLoaded(shotRange)
     }
 
     val shots = remember(vm.shotPointsByGame, vm.shotGames) {
@@ -1253,7 +1596,7 @@ private fun ShotScatterCanvas(shots: List<ShotPoint>, modifier: Modifier = Modif
 }
 
 @Composable
-private fun CareerTableCard(career: List<NbaPlayerCareerSeason>, motionReduced: Boolean) {
+private fun CareerTableCard(career: List<NbaPlayerCareerSeason>, motionReduced: Boolean, stageLabel: String = "常规赛场均") {
     val colors = LiquidTheme.colors
     var expanded by rememberSaveable { mutableStateOf(false) }
     val hScroll = rememberScrollState()
@@ -1281,7 +1624,7 @@ private fun CareerTableCard(career: List<NbaPlayerCareerSeason>, motionReduced: 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicText("生涯数据", style = pStyle(colors.text1, 17, 22, FontWeight.SemiBold), maxLines = 1, softWrap = false)
-            BasicText("共 ${seasonRows.size} 个赛季 · 常规赛场均", style = pStyle(colors.text3, 11, 16), maxLines = 1, softWrap = false)
+            BasicText("共 ${seasonRows.size} 个赛季 · $stageLabel", style = pStyle(colors.text3, 11, 16), maxLines = 1, softWrap = false)
         }
 
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {

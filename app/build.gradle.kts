@@ -14,8 +14,8 @@ val keyProps = Properties().apply {
     if (keyPropsFile.exists()) FileInputStream(keyPropsFile).use { load(it) }
 }
 
-val releaseVersionCode = 55
-val releaseVersionName = "1.0.8"
+val releaseVersionCode = 81
+val releaseVersionName = "1.0.9"
 val betaBaseVersionName = releaseVersionName.substringBeforeLast('.') + "." + (releaseVersionName.substringAfterLast('.').toIntOrNull()?.plus(1) ?: 1)
 val betaVersionFile = rootProject.file("build/beta-version.properties")
 val betaProps = Properties().apply {

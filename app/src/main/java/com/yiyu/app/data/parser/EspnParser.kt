@@ -1118,7 +1118,9 @@ object EspnParser {
         var chosen: JSONObject? = null
         for (i in 0 until stArr.length()) {
             val st = stArr.objAt(i) ?: continue
-            if (st.optText("displayName").contains(seasonBlockKeyword, ignoreCase = true)) {
+            val dn = st.optText("displayName")
+            if (dn.contains(seasonBlockKeyword, ignoreCase = true)) {
+                if (seasonBlockKeyword == "Regular Season" && dn.contains("Play In", ignoreCase = true)) continue
                 chosen = st
                 break
             }
@@ -1150,6 +1152,19 @@ object EspnParser {
                 if (s.length() == 0 || s.length() < labels.size) continue
 
                 val meta = eventsMeta?.optObj(eid)
+                if (meta != null) {
+                    val teamObj = meta.optObj("team")
+                    val oppObj = meta.optObj("opponent")
+                    val allStarAbbrs = setOf("STRIPES", "STARS", "WORLD", "USA", "EAST", "WEST")
+                    val tAbbr = teamObj?.optText("abbreviation").orEmpty().trim().uppercase(Locale.ROOT)
+                    val oAbbr = oppObj?.optText("abbreviation").orEmpty().trim().uppercase(Locale.ROOT)
+                    val allStarHit = teamObj?.optBoolean("isAllStar", false) == true ||
+                        oppObj?.optBoolean("isAllStar", false) == true ||
+                        tAbbr in allStarAbbrs ||
+                        oAbbr in allStarAbbrs ||
+                        meta.optText("eventNote").orEmpty().contains("All-Star", ignoreCase = true)
+                    if (allStarHit) continue
+                }
                 val gameDateMs = parseIsoTimeMs(meta?.optTextOrNull("gameDate"))
                 val atVs = meta?.optText("atVs").orEmpty()
                 val isHome = atVs.equals("vs", ignoreCase = true)
@@ -1184,12 +1199,17 @@ object EspnParser {
                 val opp = meta?.optObj("opponent")
                 val oppDisplay = opp?.optTextOrNull("displayName")
                 val oppAbbr = opp?.optTextOrNull("abbreviation") ?: ""
-                val oppKey = TeamDirectory.teamKeyFromEspn("basketball/nba", oppDisplay, oppAbbr, null, oppAbbr)
-                    ?: TeamDirectory.keyForInLeague("basketball/nba", oppDisplay)
-                val oppCn = TeamDirectory.cnNameForKey(oppKey)
-                    ?: TeamDirectory.cnNameForEnglish(oppDisplay, "basketball/nba")
-                    ?: TeamDirectory.cnNameForEnglish(oppAbbr, "basketball/nba")
-                    ?: oppAbbr.ifBlank { oppDisplay.orEmpty() }
+                val oppCnById = TeamDirectory.keyForNbaEspnTeamId(opp?.optTextOrNull("id"))
+                    ?.let { TeamDirectory.cnNameForKey(it) }
+                    ?.takeIf { it.isNotBlank() }
+                val oppCn = oppCnById ?: run {
+                    val oppKey = TeamDirectory.teamKeyFromEspn("basketball/nba", oppDisplay, oppAbbr, null, oppAbbr)
+                        ?: TeamDirectory.keyForInLeague("basketball/nba", oppDisplay)
+                    TeamDirectory.cnNameForKey(oppKey)
+                        ?: TeamDirectory.cnNameForEnglish(oppDisplay, "basketball/nba")
+                        ?: TeamDirectory.cnNameForEnglish(oppAbbr, "basketball/nba")
+                        ?: oppAbbr.ifBlank { oppDisplay.orEmpty() }
+                }
 
                 fun statByLabel(label: String): String? {
                     val idx = labels.indexOf(label)
@@ -1225,6 +1245,20 @@ object EspnParser {
             }
         }
         return out.sortedByDescending { it.gameDateMs }.take(limit)
+    }
+
+    fun isExpectedGameLogSeason(raw: String, seasonYear: Int?): Boolean {
+        if (seasonYear == null || seasonYear <= 0) return true
+        val root = runCatching { JSONObject(raw) }.getOrNull() ?: return false
+        val filters = root.optArr("filters") ?: return true
+        for (i in 0 until filters.length()) {
+            val f = filters.objAt(i) ?: continue
+            if (f.optText("name") == "season") {
+                val v = f.optText("value").trim()
+                return v.isEmpty() || v == seasonYear.toString()
+            }
+        }
+        return true
     }
 
     fun parsePlayerShotsFromSummary(json: String, athleteId: String): List<ShotPoint> {

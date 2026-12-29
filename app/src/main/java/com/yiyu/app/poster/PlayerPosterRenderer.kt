@@ -3,7 +3,10 @@ package com.yiyu.app.poster
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
+import com.yiyu.app.data.PlayerTeamExtraLogic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -203,13 +206,18 @@ suspend fun renderPlayerSinglePoster(context: Context, d: PlayerSinglePosterData
     bitmap
 }
 
-suspend fun renderPlayerSeasonPoster(context: Context, d: PlayerSeasonPosterData, dark: Boolean = false): Bitmap = withContext(Dispatchers.IO) {
+suspend fun renderPlayerSeasonPoster(
+    context: Context,
+    d: PlayerSeasonPosterData,
+    dark: Boolean = false,
+    heat: PlayerTeamExtraLogic.ShootHeatmapData? = null,
+): Bitmap = withContext(Dispatchers.IO) {
     val pc = posterColorsFor(dark)
     val avatars = loadPlayerPosterImages(context, listOf(d.avatarUrl), reqSize = 400)
     val logos = loadPlayerPosterImages(context, listOf(d.logoUrl), reqSize = 300)
     val brandLogo = loadPosterBrandLogo(context)
-    val detailH = computePlayerDetailBoxHeight(d.hasDefRow)
-    val stack = computePosterStack(left = 80, width = 920, startY = 392, sectionHeights = listOf(196, detailH))
+    val hasHeat = hasValidShareHeat(heat)
+    val stack = computePosterStack(left = 80, width = 920, startY = 392, sectionHeights = buildPlayerSeasonHeights(d.hasDefRow, hasHeat))
     val innerL = 80f
     val headTop = 172f
     val bitmap = Bitmap.createBitmap(1080, stack.canvasHeight, Bitmap.Config.ARGB_8888)
@@ -258,6 +266,125 @@ suspend fun renderPlayerSeasonPoster(context: Context, d: PlayerSeasonPosterData
         bottomText = d.infoLine,
         pc = pc,
     )
+
+    if (hasHeat && heat != null) {
+        val hb = stack.boxes[2]
+        val boxLeft = hb.left.toFloat()
+        val boxTop = hb.top.toFloat()
+        val boxRight = hb.right.toFloat()
+        val boxBottom = hb.bottom.toFloat()
+        val hbCx = (hb.left + hb.right) / 2f
+        drawRound(canvas, boxLeft, boxTop, boxRight, boxBottom, 36f, paint(pc.INNER, 10f, TF_NORMAL))
+        drawCenterY(canvas, "投篮热区", hb.left + 32f, hb.top + 44f, paint(pc.INK, 26f, TF_BOLD), Paint.Align.LEFT)
+
+        val areaL = hb.left + 24f
+        val areaT = boxTop + 78f
+        val areaW = 872f
+        val areaH = 716f
+        val heatPaths = PlayerTeamExtraLogic.parseAllHeatPaths().map { cmds ->
+            Path().apply {
+                cmds.forEach { c ->
+                    val a = c.args
+                    when (c.op) {
+                        'm' -> moveTo(a[0], a[1])
+                        'l' -> lineTo(a[0], a[1])
+                        'q' -> quadTo(a[0], a[1], a[2], a[3])
+                        'c' -> {
+                            addCircle(a[0], a[1], a[2], Path.Direction.CW)
+                            close()
+                        }
+                    }
+                }
+            }
+        }
+        val zoneFillP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        val divStrokeP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 5f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            color = Color.WHITE
+        }
+        val lineStrokeP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 6f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            color = Color.WHITE
+        }
+        val outerStrokeP = Paint(lineStrokeP).apply { strokeWidth = 6.5f }
+        val bgFillP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pc.INNER.toInt() }
+
+        fun polyLinePath(pts: List<Pair<Float, Float>>): Path = Path().apply {
+            if (pts.isNotEmpty()) {
+                moveTo(pts[0].first, pts[0].second)
+                for (k in 1 until pts.size) lineTo(pts[k].first, pts[k].second)
+            }
+        }
+
+        canvas.save()
+        canvas.clipRect(areaL, areaT, areaL + areaW, areaT + areaH)
+        canvas.translate(areaL, areaT)
+        canvas.scale(areaW / 750f, areaW / 750f)
+
+        canvas.drawRect(0f, 0f, 750f, 616f, bgFillP)
+        for (i in 0 until 14) {
+            val zone = heat.zoneAt(i) ?: continue
+            zoneFillP.color = PlayerTeamExtraLogic.heatLevelColorArgb(zone.level, dark, zone.color).toInt()
+            canvas.drawPath(heatPaths[i], zoneFillP)
+        }
+        PlayerTeamExtraLogic.HEAT_ZONE_DIVIDERS.forEach { poly ->
+            if (poly.size >= 2) canvas.drawPath(polyLinePath(poly), divStrokeP)
+        }
+        canvas.drawRect(3.5f, 3f, 3.5f + 742f, 3f + 610.5f, outerStrokeP)
+        canvas.drawLine(254.5f, 0f, 254.5f, 278f, lineStrokeP)
+        canvas.drawLine(495f, 0f, 495f, 278f, lineStrokeP)
+        canvas.drawLine(254.5f, 278f, 495f, 278f, lineStrokeP)
+        canvas.drawPath(polyLinePath(PlayerTeamExtraLogic.arcPoints(375f, 278f, 93.5f, 0f, 180f)), lineStrokeP)
+        canvas.drawPath(polyLinePath(PlayerTeamExtraLogic.arcPoints(375f, 81f, 58.5f, 25f, 155f)), lineStrokeP)
+        canvas.drawCircle(375f, 81f, 21.5f, lineStrokeP)
+        canvas.drawLine(322f, 54.5f, 429f, 54.5f, lineStrokeP)
+        canvas.drawLine(65.5f, 0f, 65.5f, 113f, lineStrokeP)
+        canvas.drawLine(683.5f, 0f, 683.5f, 113f, lineStrokeP)
+        canvas.drawPath(polyLinePath(PlayerTeamExtraLogic.arcPoints(374.5f, 103.35f, 309.0f, 181.79f, -1.79f)), lineStrokeP)
+        canvas.drawPath(polyLinePath(PlayerTeamExtraLogic.arcPoints(375f, 613f, 95.43f, 180f, 360f)), lineStrokeP)
+
+        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            isFakeBoldText = true
+            color = Color.rgb(0x24, 0x26, 0x2B)
+        }
+        for (i in 0 until 14) {
+            val zone = heat.zoneAt(i) ?: continue
+            if (zone.fgs.isBlank() && zone.fgp.isBlank()) continue
+            val lp = PlayerTeamExtraLogic.HEAT_LABELS[i]
+            labelPaint.textSize = lp.fontPx
+            val tw = labelPaint.measureText(zone.fgp)
+            if ((i == 9 || i == 13) && tw > 48f && tw > 0f) {
+                labelPaint.textSize = labelPaint.textSize * (48f / tw)
+            }
+            canvas.drawText(zone.fgp, lp.x, lp.y, labelPaint)
+            canvas.drawText("${zone.fgm}/${zone.fgs}", lp.x, lp.y + 24f, labelPaint)
+        }
+        canvas.restore()
+
+        val legendItems = listOf("1" to "高于平均水平", "2" to "处于平均水平", "3" to "低于平均水平")
+        val legTp = paint(pc.INK, 24f, TF_BOLD)
+        val itemWs = legendItems.map { (_, label) -> 26f + 10f + legTp.measureText(label) }
+        val totalLegW = itemWs.sum() + 24f * (legendItems.size - 1)
+        var legX = hbCx - totalLegW / 2f
+        val cyL = boxTop + 834f
+        legendItems.forEachIndexed { idx, (level, label) ->
+            drawRound(canvas, legX, cyL - 13f, legX + 26f, cyL + 13f, 6f, paint(PlayerTeamExtraLogic.heatLevelColorArgb(level, dark), 10f, TF_NORMAL))
+            drawCenterY(canvas, label, legX + 36f, cyL, legTp, Paint.Align.LEFT)
+            legX += itemWs[idx] + 24f
+        }
+
+        val noteText = "上方命中率 · 下方命中数/出手数" + (if (heat.lastUpdate.isNotBlank()) " · 更新于 ${PlayerTeamExtraLogic.formatHeatLastUpdate(heat.lastUpdate)}" else "")
+        val noteP = paint(pc.SUB, 22f, TF_NORMAL)
+        fitSize(noteP, noteText, 850f, 22f, 18f)
+        drawCenterY(canvas, noteText, hbCx, boxTop + 888f, noteP, Paint.Align.CENTER)
+    }
 
     drawPosterBrandFooter(canvas, innerLeft = 80, innerWidth = 920, footerY = stack.footerY, brandLogo = brandLogo, pc = pc)
     bitmap

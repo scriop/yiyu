@@ -3,18 +3,22 @@ package com.yiyu.app.data
 import com.yiyu.app.ui.navigation.MatchDetailRoute
 
 fun playerGameLogToMatchRoute(g: NbaPlayerGameLogItem, p: NbaPlayerProfile?): MatchDetailRoute {
-    val ownHome: Boolean = when {
-        p != null && g.homeTeamId.isNotBlank() && g.homeTeamId == p.teamEspnId -> true
-        p != null && g.awayTeamId.isNotBlank() && g.awayTeamId == p.teamEspnId -> false
-        else -> g.isHome
-    }
-    val ownName = p?.teamNameCn?.takeIf { it.isNotBlank() } ?: g.opponentNameCn.ifBlank { g.opponentAbbr }
+    val ownTeamId = g.teamEspnId.ifBlank { if (g.isHome) g.homeTeamId else g.awayTeamId }.ifBlank { p?.teamEspnId.orEmpty() }
+    val ownKey = TeamDirectory.keyForNbaEspnTeamId(g.teamEspnId)
+    val ownName = (ownKey?.let { TeamDirectory.cnNameForKey(it) }?.takeIf { it.isNotBlank() })
+        ?: p?.teamNameCn?.takeIf { it.isNotBlank() }
+        ?: g.opponentNameCn.ifBlank { g.opponentAbbr }
     val oppName = g.opponentNameCn.ifBlank { g.opponentAbbr }.ifBlank { ownName }
+    val ownHome = if (g.homeTeamId.isNotBlank() && ownTeamId.isNotBlank()) g.homeTeamId == ownTeamId else g.isHome
     val homeName = if (ownHome) ownName else oppName
     val awayName = if (ownHome) oppName else ownName
-    val ownLogo = p?.teamLogoUrl
-    val homeScore = (g.homeScoreInt ?: (if (g.isHome) g.ownScore else g.oppScore))?.takeIf { it >= 0 }
-    val awayScore = (g.awayScoreInt ?: (if (g.isHome) g.oppScore else g.ownScore))?.takeIf { it >= 0 }
+    val ownLogo = if (g.teamEspnId.isNotBlank()) {
+        TeamDirectory.espnLogoUrlForNbaAbbr(TeamDirectory.nbaEspnAbbrForTeamId(g.teamEspnId)) ?: p?.teamLogoUrl
+    } else {
+        p?.teamLogoUrl
+    }
+    val homeScore = (g.homeScoreInt ?: (if (ownHome) g.ownScore else g.oppScore))?.takeIf { it >= 0 }
+    val awayScore = (g.awayScoreInt ?: (if (ownHome) g.oppScore else g.ownScore))?.takeIf { it >= 0 }
 
     return MatchDetailRoute(
         matchId = "espn_${g.eventId}",
@@ -43,3 +47,9 @@ fun playerGameLogToMatchRoute(g: NbaPlayerGameLogItem, p: NbaPlayerProfile?): Ma
         awayLinescores = emptyList(),
     )
 }
+
+fun distinctGameLogTeamIds(games: List<NbaPlayerGameLogItem>): Set<String> =
+    games.map { it.teamEspnId }.filter { it.isNotBlank() }.toSet()
+
+fun gameLogRowOwnTeamLabel(g: NbaPlayerGameLogItem): String? =
+    TeamDirectory.cnNameForKey(TeamDirectory.keyForNbaEspnTeamId(g.teamEspnId))

@@ -17,3 +17,4 @@ key.properties
 .verification/
 .reference/
 __pycache__/
+prototype/_tmp_*

@@ -109,6 +109,7 @@ import com.yiyu.app.ui.navigation.LoginRoute
 import com.yiyu.app.ui.navigation.MainShellRoute
 import com.yiyu.app.ui.navigation.MatchDetailRoute
 import com.yiyu.app.ui.navigation.PlayerDetailRoute
+import com.yiyu.app.ui.navigation.PlayerSeasonGamesRoute
 import com.yiyu.app.ui.navigation.TeamDetailRoute
 import com.yiyu.app.ui.navigation.SearchRoute
 import com.yiyu.app.ui.navigation.TeamFilterRoute
@@ -131,6 +132,7 @@ import com.yiyu.app.ui.screens.LoginPlaceholderScreen
 import com.yiyu.app.ui.screens.MatchDetailScreen
 import com.yiyu.app.ui.screens.MatchReportPickScreen
 import com.yiyu.app.ui.screens.PlayerDetailScreen
+import com.yiyu.app.ui.screens.PlayerSeasonGamesScreen
 import com.yiyu.app.ui.screens.TeamDetailScreen
 import com.yiyu.app.ui.screens.SearchScreen
 import com.yiyu.app.ui.screens.ThreadDetailScreen
@@ -138,6 +140,7 @@ import com.yiyu.app.ui.screens.TeamFilterScreen
 import com.yiyu.app.ui.state.BoardFeedViewModel
 import com.yiyu.app.ui.state.MatchDetailViewModel
 import com.yiyu.app.ui.state.PlayerDetailViewModel
+import com.yiyu.app.ui.state.PlayerSeasonGamesViewModel
 import com.yiyu.app.ui.state.TeamDetailViewModel
 import com.yiyu.app.ui.state.SearchViewModel
 import com.yiyu.app.ui.state.SimpleVmFactory
@@ -358,6 +361,25 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         onOpenTeam = { r -> backStack.add(r) },
                                         onOpenMatch = { r -> backStack.add(r) },
                                         settingsStore = repo.settingsStore,
+                                        onOpenPlayerSeasonGames = { year, type -> if (backStack.lastOrNull() !is PlayerSeasonGamesRoute) backStack.add(PlayerSeasonGamesRoute(vm.athleteId, year, type == 2)) },
+                                    )
+                                }
+
+                                entry<PlayerSeasonGamesRoute> { key ->
+                                    val vm: PlayerSeasonGamesViewModel = viewModel(
+                                        key = "player_games_${key.athleteId}_${key.seasonYear}_${key.regularSeason}",
+                                        factory = SimpleVmFactory { PlayerSeasonGamesViewModel(repo, key.athleteId, key.seasonYear, key.regularSeason) },
+                                    )
+                                    LaunchedEffect(key.seasonYear, key.regularSeason) {
+                                        if (key.seasonYear > 0) {
+                                            vm.selectFilter(key.seasonYear, if (key.regularSeason) 2 else 3)
+                                        }
+                                    }
+                                    PlayerSeasonGamesScreen(
+                                        vm = vm,
+                                        onBack = pop,
+                                        motionReduced = reduceMotion,
+                                        onOpenMatch = { r -> backStack.add(r) },
                                     )
                                 }
 

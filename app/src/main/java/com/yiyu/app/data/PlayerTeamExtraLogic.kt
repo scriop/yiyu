@@ -901,4 +901,136 @@ object PlayerTeamExtraLogic {
     }
 
     // endregion
+
+    // region 球员赛季基础/进阶、生涯最高/总数、历年生涯表
+
+    data class HupuStatQuota(val name: String, val cnName: String, val quota: String, val rank: Int? = null)
+
+    private fun parseQuotaListArray(arr: JSONArray?): List<HupuStatQuota> {
+        if (arr == null) return emptyList()
+        val out = ArrayList<HupuStatQuota>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val name = jsonScalarToPlainString(o.opt("name")).orEmpty()
+            if (name.isBlank()) continue
+            val cn = jsonScalarToPlainString(o.opt("cnName")).orEmpty()
+            val quota = jsonScalarToPlainString(o.opt("quota")).orEmpty()
+            val rawRank = o.opt("rank")
+            val rank = if (rawRank == null || rawRank == JSONObject.NULL) null else rawRank.toString().trim().toIntOrNull()
+            out.add(HupuStatQuota(name = name, cnName = cn, quota = quota, rank = rank))
+        }
+        return out
+    }
+
+    fun hasValidHupuQuota(list: List<HupuStatQuota>): Boolean =
+        list.any { val q = it.quota.trim(); q.isNotEmpty() && q != "-" && q != "—" }
+
+    fun parseHupuSeasonStageQuotas(json: String, regular: Boolean, advanced: Boolean): List<HupuStatQuota> {
+        val root = runCatching { JSONObject(json) }.getOrNull() ?: return emptyList()
+        val dim = root.optJSONObject("result")
+            ?.optJSONObject("dataDimensionMap")
+            ?.optJSONObject(if (advanced) "advanced" else "basic") ?: return emptyList()
+        val stageMap = dim.optJSONObject("competitionStagePackListMap") ?: return emptyList()
+        return parseQuotaListArray(stageMap.optJSONArray(if (regular) "REGULAR" else "PLAYOFF"))
+    }
+
+    private fun parseHupuCareerPackQuotas(json: String, regular: Boolean, isMax: Boolean): List<HupuStatQuota> {
+        val root = runCatching { JSONObject(json) }.getOrNull() ?: return emptyList()
+        val map = root.optJSONObject("result")
+            ?.optJSONObject("dataDimensionMap")
+            ?.optJSONObject(if (isMax) "max" else "basic")
+            ?.optJSONObject("competitionStageTypePackListMap") ?: return emptyList()
+        return parseQuotaListArray(map.optJSONArray(if (regular) "REGULAR" else "PLAYOFF"))
+    }
+
+    fun parseHupuCareerMax(json: String, regular: Boolean): List<HupuStatQuota> =
+        parseHupuCareerPackQuotas(json, regular, isMax = true)
+
+    fun parseHupuCareerTotal(json: String, regular: Boolean): List<HupuStatQuota> =
+        parseHupuCareerPackQuotas(json, regular, isMax = false)
+
+    fun formatThousands(raw: String): String {
+        val s = raw.trim()
+        if (s.isEmpty() || !s.all { it.isDigit() }) return raw
+        val v = s.toLongOrNull() ?: return raw
+        return String.format(Locale.US, "%,d", v)
+    }
+
+    fun parseHupuCareerRows(json: String, regular: Boolean): List<NbaPlayerCareerSeason> {
+        val root = runCatching { JSONObject(json) }.getOrNull() ?: return emptyList()
+        val avg = root.optJSONObject("result")
+            ?.optJSONObject("competitionStageMap")
+            ?.optJSONObject(if (regular) "REGULAR" else "PLAYOFF")
+            ?.optJSONObject("statsClassifyMap")
+            ?.optJSONObject("AVG") ?: return emptyList()
+        val headersArr = avg.optJSONArray("tableHeaderFieldList") ?: return emptyList()
+        val rowsArr = avg.optJSONArray("statsRowList") ?: return emptyList()
+
+        val colIdx = HashMap<String, Int>()
+        for (i in 0 until headersArr.length()) {
+            val cn = headersArr.optJSONObject(i)?.optString("fieldCnName")?.trim().orEmpty()
+            if (cn.isNotEmpty() && !colIdx.containsKey(cn)) colIdx[cn] = i
+        }
+
+        fun statsMapOf(ql: JSONArray): Map<String, String> {
+            val out = LinkedHashMap<String, String>()
+            listOf(
+                Pair("avgPoints", "得分"),
+                Pair("avgRebounds", "篮板"),
+                Pair("avgAssists", "助攻"),
+                Pair("fieldGoalPct", "投篮%"),
+                Pair("gamesPlayed", "首发/出场"),
+                Pair("threePointFieldGoalPct", "三分%"),
+                Pair("freeThrowPct", "罚球%"),
+            ).forEach { (key, col) ->
+                val idx = colIdx[col] ?: return@forEach
+                if (idx >= ql.length()) return@forEach
+                var v = jsonScalarToPlainString(ql.opt(idx)).orEmpty().trim()
+                if (key == "gamesPlayed" && v.contains('/')) v = v.substringAfterLast('/').trim()
+                if (v.isNotEmpty() && v != "-") out[key] = v
+            }
+            return out
+        }
+
+        var careerRow: NbaPlayerCareerSeason? = null
+        val seasonRows = ArrayList<NbaPlayerCareerSeason>()
+        for (i in 0 until rowsArr.length()) {
+            val ql = rowsArr.optJSONObject(i)?.optJSONArray("quotaList") ?: continue
+            val seasonCol = colIdx["赛季"]
+            val label = if (seasonCol != null && seasonCol < ql.length()) {
+                jsonScalarToPlainString(ql.opt(seasonCol)).orEmpty().trim()
+            } else ""
+            val teamCol = colIdx["球队"]
+            val team = if (teamCol != null && teamCol < ql.length()) {
+                jsonScalarToPlainString(ql.opt(teamCol)).orEmpty().trim()
+            } else ""
+            if (label == "生涯") {
+                careerRow = NbaPlayerCareerSeason(
+                    seasonLabel = "生涯",
+                    seasonYear = 0,
+                    teamNameCn = team,
+                    isTotal = true,
+                    stats = statsMapOf(ql),
+                    isCareer = true,
+                )
+            } else {
+                val yy = label.substringBefore('-').trim().takeLast(2).toIntOrNull() ?: continue
+                if (yy !in 0..99) continue
+                val startYear = if (yy >= 50) 1900 + yy else 2000 + yy
+                seasonRows.add(
+                    NbaPlayerCareerSeason(
+                        seasonLabel = label,
+                        seasonYear = startYear + 1,
+                        teamNameCn = team,
+                        isTotal = false,
+                        stats = statsMapOf(ql),
+                        isCareer = false,
+                    ),
+                )
+            }
+        }
+        return listOfNotNull(careerRow) + seasonRows.sortedByDescending { it.seasonYear }
+    }
+
+    // endregion
 }

@@ -81,6 +81,9 @@ data object TeamFilterRoute : YiyuNavRoute
 data class PlayerDetailRoute(val athleteId: String) : YiyuNavRoute
 
 @Serializable
+data class PlayerSeasonGamesRoute(val athleteId: String, val seasonYear: Int = 0, val regularSeason: Boolean = true) : YiyuNavRoute
+
+@Serializable
 data class TeamDetailRoute(val espnTeamId: String, val nameCn: String, val logoUrl: String? = null) : YiyuNavRoute
 
 @Serializable

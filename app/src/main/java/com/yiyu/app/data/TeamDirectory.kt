@@ -226,4 +226,32 @@ object TeamDirectory {
     )
 
     fun soccerClubCnName(enFull: String?): String? = enFull?.let { soccerClubCn[normClub(it)] }
+
+    private val nbaEspnIdToAbbr: Map<String, String> = mapOf(
+        "1" to "ATL", "2" to "BOS", "3" to "NO", "4" to "CHI", "5" to "CLE", "6" to "DAL", "7" to "DEN", "8" to "DET",
+        "9" to "GS", "10" to "HOU", "11" to "IND", "12" to "LAC", "13" to "LAL", "14" to "MIA", "15" to "MIL", "16" to "MIN",
+        "17" to "BKN", "18" to "NY", "19" to "ORL", "20" to "PHI", "21" to "PHX", "22" to "POR", "23" to "SAC", "24" to "SA",
+        "25" to "OKC", "26" to "UTAH", "27" to "WSH", "28" to "TOR", "29" to "MEM", "30" to "CHA",
+    )
+
+    fun nbaEspnAbbrForTeamId(id: String?): String? = id?.trim()?.let { nbaEspnIdToAbbr[it] }
+
+    fun keyForNbaEspnTeamId(id: String?): String? {
+        val abbr = nbaEspnAbbrForTeamId(id) ?: return null
+        return when (abbr) {
+            "NO" -> "nba:NOP"
+            "GS" -> "nba:GSW"
+            "SA" -> "nba:SAS"
+            "NY" -> "nba:NYK"
+            "UTAH" -> "nba:UTA"
+            "WSH" -> "nba:WAS"
+            else -> "nba:$abbr"
+        }
+    }
+
+    fun espnLogoUrlForNbaAbbr(abbr: String?): String? {
+        val s = abbr?.trim().orEmpty()
+        if (s.isEmpty()) return null
+        return "https://a.espncdn.com/i/teamlogos/nba/500/${s.lowercase(Locale.ROOT)}.png"
+    }
 }

@@ -247,6 +247,75 @@ object TradeHubLogic {
         return out
     }
 
+    private val PLAYER_ASSET_EN_NAME_RE = Regex("""^[A-Za-z][A-Za-z .'-]{1,48}$""")
+
+    private fun hasCjkLetter(s: String): Boolean = s.any { it.code in 0x4E00..0x9FFF }
+
+    fun remapTradeEntryAssets(entry: TradeHubEntry, playerCn: (String) -> String?): TradeHubEntry {
+        if (entry.entryType != "trade") return entry
+        val desc = entry.rawText
+        TRADE_RE.find(desc)?.let { m ->
+            return entry.copy(
+                teamAGets = cleanAssetList(splitAssets(m.groupValues[1]), playerCn),
+                teamBGets = cleanAssetList(splitAssets(m.groupValues[3]), playerCn),
+            )
+        }
+        TRADED_TO_FOR_RE.find(desc)?.let { m ->
+            val gGive = m.groupValues[1]
+            val gBack = m.groupValues[3]
+            return entry.copy(
+                teamAGets = cleanAssetList(splitAssets(gBack), playerCn),
+                teamBGets = cleanAssetList(splitAssets(gGive), playerCn),
+            )
+        }
+        TRADED_TO_RE.find(desc)?.let { m ->
+            val assets = cleanAssetList(splitAssets(m.groupValues[1]), playerCn)
+            return entry.copy(teamAGets = assets, teamBGets = assets)
+        }
+        return entry
+    }
+
+    fun applyTradeAssetNameOverrides(entry: TradeHubEntry, overrides: Map<String, String>): TradeHubEntry {
+        if (entry.entryType != "trade" || overrides.isEmpty()) return entry
+        return entry.copy(
+            teamAGets = entry.teamAGets.map { overrides[it] ?: it },
+            teamBGets = entry.teamBGets.map { overrides[it] ?: it },
+        )
+    }
+
+    fun findUntranslatedPlayerAssets(entries: List<TradeHubEntry>): List<String> {
+        val out = LinkedHashSet<String>()
+        for (e in entries) {
+            if (e.entryType != "trade") continue
+            for (s in (e.teamAGets + e.teamBGets)) {
+                val t = s.trim()
+                if (t.isNotEmpty() && !hasCjkLetter(t) && PLAYER_ASSET_EN_NAME_RE.matches(t)) out.add(t)
+            }
+        }
+        return out.toList()
+    }
+
+    fun cleanPlayerNameTranslation(enSource: String, rawTranslated: String?): String? {
+        val s = rawTranslated?.trim().orEmpty()
+        if (s.isEmpty()) return null
+        val innerMatches = Regex("""[（(]([^（）()]+)[）)]""").findAll(s).toList()
+        var cand = innerMatches.lastOrNull()?.groupValues?.getOrNull(1)?.trim().orEmpty()
+        if (cand.isEmpty() || !hasCjkLetter(cand)) cand = s
+        cand = cand
+            .replace(' ', ' ')
+            .replace('-', '·')
+            .replace('‑', '·')
+            .replace('–', '·')
+            .replace('—', '·')
+            .trim(' ', '·')
+        if (cand.isEmpty() || !hasCjkLetter(cand)) return null
+        if (Regex("""[A-Za-z]{3,}""").containsMatchIn(cand)) return null
+        if (Regex("""\bJr\.?\b""", RegexOption.IGNORE_CASE).containsMatchIn(enSource) && cand.endsWith("二世")) {
+            cand = "小" + cand.removeSuffix("二世")
+        }
+        return cand
+    }
+
     private fun parseTeamObject(t: org.json.JSONObject): Pair<String?, Triple<String, String, String?>> {
         val display = t.optString("displayName", "")
         val loc = t.optString("location", "")

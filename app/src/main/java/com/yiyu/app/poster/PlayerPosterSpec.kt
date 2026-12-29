@@ -4,6 +4,7 @@ import com.yiyu.app.data.EspnMatchMapping
 import com.yiyu.app.data.MatchStatus
 import com.yiyu.app.data.NbaPlayerProfile
 import com.yiyu.app.data.NbaPlayerSeasonAverages
+import com.yiyu.app.data.PlayerTeamExtraLogic
 import com.yiyu.app.data.TeamBoxPlayer
 import com.yiyu.app.data.TeamBoxScore
 import java.text.SimpleDateFormat
@@ -171,6 +172,7 @@ fun buildPlayerSeasonData(
     profile: NbaPlayerProfile?,
     averages: NbaPlayerSeasonAverages,
     displayName: String,
+    seasonLabelOverride: String = "",
 ): PlayerSeasonPosterData {
     val stats = averages.stats
     val name = displayName.trim().ifBlank { profile?.nameEn?.takeIf { it.isNotBlank() } ?: "球员" }
@@ -197,7 +199,7 @@ fun buildPlayerSeasonData(
         subLine = subLine,
         logoUrl = profile?.teamLogoUrl,
         avatarUrl = profile?.headshotUrl,
-        seasonLabel = averages.seasonLabel,
+        seasonLabel = seasonLabelOverride.ifBlank { averages.seasonLabel },
         ppg = ppg,
         rpg = rpg,
         apg = apg,
@@ -215,4 +217,57 @@ fun buildPlayerSeasonData(
 fun computePlayerDetailBoxHeight(hasDefRow: Boolean): Int {
     val rowsH = if (hasDefRow) 96 + 24 + 96 else 96
     return 20 + rowsH + 10 + 44 + 16
+}
+
+const val PLAYER_SEASON_HEAT_BOX_H: Int = 918
+
+fun hasValidShareHeat(data: PlayerTeamExtraLogic.ShootHeatmapData?): Boolean {
+    if (data == null) return false
+    for (i in 0 until 14) {
+        val z = data.zoneAt(i) ?: continue
+        if ((z.fgs.toIntOrNull() ?: 0) > 0) return true
+    }
+    return false
+}
+
+fun buildPlayerSeasonHeights(hasDefRow: Boolean, hasHeat: Boolean): List<Int> =
+    listOf(196, computePlayerDetailBoxHeight(hasDefRow)) + if (hasHeat) listOf(PLAYER_SEASON_HEAT_BOX_H) else emptyList()
+
+data class SeasonShareFilter(
+    val avgYear: Int,
+    val regular: Boolean,
+    val isCareerAvg: Boolean,
+    val label: String,
+)
+
+fun resolveSeasonShareFilter(
+    selectedTab: Int,
+    selectedYear: Int?,
+    statType: Int,
+    careerYearConst: Int,
+    curYear: Int,
+    heatYear: Int,
+    heatType: Int,
+    dataYear: Int,
+    dataStageType: Int,
+): SeasonShareFilter {
+    fun labelOf(y: Int, reg: Boolean): String =
+        "${y - 1}-${(y % 100).toString().padStart(2, '0')} · " + (if (reg) "常规赛" else "季后赛")
+
+    if (selectedTab == 1) {
+        val reg = dataStageType == 2
+        return SeasonShareFilter(avgYear = dataYear, regular = reg, isCareerAvg = false, label = labelOf(dataYear, reg))
+    }
+    if (selectedTab == 2) {
+        val reg = heatType == 2
+        return SeasonShareFilter(avgYear = heatYear, regular = reg, isCareerAvg = false, label = labelOf(heatYear, reg))
+    }
+    val reg = statType == 2
+    if (selectedYear != null && selectedYear != careerYearConst) {
+        return SeasonShareFilter(avgYear = selectedYear, regular = reg, isCareerAvg = false, label = labelOf(selectedYear, reg))
+    }
+    if (selectedYear == careerYearConst) {
+        return SeasonShareFilter(avgYear = heatYear, regular = reg, isCareerAvg = true, label = "生涯场均（不附单季热图）")
+    }
+    return SeasonShareFilter(avgYear = curYear, regular = reg, isCareerAvg = false, label = labelOf(curYear, reg))
 }

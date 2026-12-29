@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.yiyu.app.data.EspnEvent
 import com.yiyu.app.data.EspnMatchMapping
+import com.yiyu.app.data.NbaTeamHistoryFacts
 import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.data.SkeletonMetrics
 import com.yiyu.app.data.TeamDetailLogic
@@ -63,6 +64,7 @@ import com.yiyu.app.poster.buildTeamLastFiveDetail
 import com.yiyu.app.poster.buildTeamPosterLeaders
 import com.yiyu.app.poster.buildTeamRecordCapsule
 import com.yiyu.app.poster.buildTeamSeasonCells
+import com.yiyu.app.poster.renderTeamHeritagePoster
 import com.yiyu.app.poster.renderTeamSeasonPoster
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
@@ -129,58 +131,102 @@ fun TeamDetailScreen(
 ) {
     val colors = LiquidTheme.colors
     val context = LocalContext.current
+    var showTeamShareSheet by remember { mutableStateOf(false) }
     var showTeamSharePoster by remember { mutableStateOf(false) }
+    var posterMode by remember { mutableIntStateOf(0) }
     var shareBmp by remember { mutableStateOf<Bitmap?>(null) }
     var shareLoading by remember { mutableStateOf(false) }
     var shareErr by remember { mutableStateOf(false) }
     var shareTick by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(showTeamSharePoster, shareTick) {
+    LaunchedEffect(showTeamSharePoster, posterMode, shareTick) {
         if (showTeamSharePoster && shareBmp == null) {
             shareLoading = true
             shareErr = false
             try {
-                val cells = buildTeamSeasonCells(vm.teamProfile)
-                val wlDetail = buildTeamLastFiveDetail(vm.schedule, vm.espnTeamId, vm.nameCn)
-                val recordText = buildTeamRecordCapsule(vm.standing)
-                val (scoreRank, paRank) = TeamDetailLogic.leaguePointRanks(vm.leagueStandings, vm.espnTeamId)
-                val seasonTag = "NBA 常规赛"
-                val spec = TeamSeasonPosterDrawSpec(
-                    teamName = vm.nameCn.ifBlank { vm.standing?.nameCn ?: "球队" },
-                    leagueTag = seasonTag,
-                    logoUrl = vm.logoUrl ?: vm.standing?.logoUrl,
-                    recordText = recordText,
-                    cells = cells,
-                    lastFive = wlDetail.map { it.result },
-                    seasonTag = seasonTag,
-                    scoreRank = scoreRank,
-                    paRank = paRank,
-                    divisionLabel = vm.divisionLabel,
-                    leaders = buildTeamPosterLeaders(vm.seasonLeaders),
-                    lastFiveDetail = wlDetail,
-                )
-                shareBmp = renderTeamSeasonPoster(context, spec, dark = colors.isDark)
+                if (posterMode == 1) {
+                    val cells = buildTeamSeasonCells(vm.teamProfile)
+                    val wlDetail = buildTeamLastFiveDetail(vm.schedule, vm.espnTeamId, vm.nameCn)
+                    val recordText = buildTeamRecordCapsule(vm.standing)
+                    val (scoreRank, paRank) = TeamDetailLogic.leaguePointRanks(vm.leagueStandings, vm.espnTeamId)
+                    val seasonTag = "NBA 常规赛"
+                    val spec = TeamSeasonPosterDrawSpec(
+                        teamName = vm.nameCn.ifBlank { vm.standing?.nameCn ?: "球队" },
+                        leagueTag = seasonTag,
+                        logoUrl = vm.logoUrl ?: vm.standing?.logoUrl,
+                        recordText = recordText,
+                        cells = cells,
+                        lastFive = wlDetail.map { it.result },
+                        seasonTag = seasonTag,
+                        scoreRank = scoreRank,
+                        paRank = paRank,
+                        divisionLabel = vm.divisionLabel,
+                        leaders = buildTeamPosterLeaders(vm.seasonLeaders),
+                        lastFiveDetail = wlDetail,
+                    )
+                    shareBmp = renderTeamSeasonPoster(context, spec, dark = colors.isDark)
+                } else {
+                    val fact = NbaTeamHistoryFacts.factFor(vm.espnTeamId)
+                    if (fact.championships.isEmpty() && fact.cupYears.isEmpty() && fact.retiredJerseys.isEmpty() && fact.finalsCount < 0) {
+                        shareLoading = false
+                        showTeamSharePoster = false
+                        LiquidToastBus.show("该球队暂无荣誉资料")
+                    } else {
+                        shareBmp = renderTeamHeritagePoster(
+                            context = context,
+                            fact = fact,
+                            teamName = vm.nameCn.ifBlank { vm.standing?.nameCn ?: "球队" },
+                            divisionLabel = vm.divisionLabel,
+                            teamLogoUrl = vm.logoUrl ?: vm.standing?.logoUrl,
+                            dark = colors.isDark,
+                        )
+                    }
+                }
                 shareLoading = false
             } catch (ce: kotlinx.coroutines.CancellationException) {
                 throw ce
             } catch (e: Exception) {
-                android.util.Log.w("PosterRender", "renderTeamSeasonPoster failed", e)
+                android.util.Log.w("PosterRender", "renderTeamPoster failed", e)
                 shareErr = true
                 shareLoading = false
             }
         }
     }
 
+    if (showTeamShareSheet) {
+        TeamShareActionSheet(
+            teamName = vm.nameCn,
+            onGenerateHeritage = {
+                posterMode = 0
+                shareBmp = null
+                shareErr = false
+                shareLoading = true
+                shareTick++
+                showTeamSharePoster = true
+            },
+            onGenerateSeason = {
+                posterMode = 1
+                shareBmp = null
+                shareErr = false
+                shareLoading = true
+                shareTick++
+                showTeamSharePoster = true
+            },
+            onDismiss = { showTeamShareSheet = false },
+        )
+    }
+
     if (showTeamSharePoster) {
         PosterPreviewDialog(
-            title = "球队赛季名片",
+            title = if (posterMode == 0) "球队荣誉名片" else "球队赛季名片",
             bitmap = shareBmp,
             loading = shareLoading,
             error = shareErr,
-            fileNameHint = "${vm.nameCn}_赛季名片",
+            fileNameHint = if (posterMode == 0) "${vm.nameCn}_荣誉名片" else "${vm.nameCn}_赛季名片",
             onRetry = {
                 shareBmp = null
                 shareLoading = true
+                shareErr = false
                 shareTick++
             },
             onDismiss = { showTeamSharePoster = false },
@@ -199,15 +245,7 @@ fun TeamDetailScreen(
                     iconPath = AppIcons.Share,
                     contentDescription = "分享球队名片",
                     onClick = {
-                        if (vm.teamProfile == null && vm.standing == null) {
-                            LiquidToastBus.show("球队数据加载中，请稍后再试")
-                        } else {
-                            shareBmp = null
-                            shareErr = false
-                            shareLoading = true
-                            shareTick++
-                            showTeamSharePoster = true
-                        }
+                        showTeamShareSheet = true
                     },
                     backdrop = bd,
                 )
