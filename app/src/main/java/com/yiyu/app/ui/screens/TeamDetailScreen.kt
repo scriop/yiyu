@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -223,6 +224,8 @@ fun TeamDetailScreen(
         val scListState = rememberLazyListState()
         val stListState = rememberLazyListState()
         val roListState = rememberLazyListState()
+        val saListState = rememberLazyListState()
+        val heListState = rememberLazyListState()
         var selectedVenue by remember { mutableIntStateOf(0) }
         val scope = rememberCoroutineScope()
 
@@ -254,7 +257,7 @@ fun TeamDetailScreen(
                     .padding(bottom = 10.dp),
             ) {
                 LargeSegmentedControl(
-                    options = listOf("概览", "赛程", "数据", "阵容"),
+                    options = listOf("概览", "赛程", "数据", "阵容", "薪资", "队史"),
                     selectedIndex = vm.selectedTab,
                     onSelected = { vm.selectTab(it) },
                     backdrop = LocalContentBackdrop.current,
@@ -264,6 +267,7 @@ fun TeamDetailScreen(
             }
 
             if (vm.selectedTab == 1) {
+                val density = LocalDensity.current
                 val currentMonthIdx = scListState.firstVisibleItemIndex.coerceIn(0, (scheduleMonths.size - 1).coerceAtLeast(0))
                 ScheduleToolsBar(
                     selectedVenue = selectedVenue,
@@ -277,9 +281,13 @@ fun TeamDetailScreen(
                         }
                     },
                     onBackToToday = {
-                        val idx = scheduleMonths.indexOfFirst { m -> m.monthKey == TeamDetailLogic.currentBjMonthKey() }.coerceAtLeast(0)
-                        scope.launch {
-                            if (motionReduced) scListState.scrollToItem(idx) else scListState.animateScrollToItem(idx)
+                        val pos = TeamDetailLogic.findTodaySchedulePosition(scheduleMonths)
+                        if (pos != null) {
+                            val (monthIdx, gameIdx) = pos
+                            val offsetPx = with(density) { (TeamDetailLogic.scheduleItemRowOffsetDp(gameIdx) - 10f).dp.roundToPx().coerceAtLeast(0) }
+                            scope.launch {
+                                if (motionReduced) scListState.scrollToItem(monthIdx, scrollOffset = offsetPx) else scListState.animateScrollToItem(monthIdx, scrollOffset = offsetPx)
+                            }
                         }
                     },
                 )
@@ -303,16 +311,31 @@ fun TeamDetailScreen(
                         contentPadding = commonListPadding,
                         onOpenMatch = onOpenMatch,
                     )
-                    2 -> TeamStatsTab(
+                    2 -> TeamDataTab(
                         vm = vm,
                         listState = stListState,
                         contentPadding = commonListPadding,
+                        motionReduced = motionReduced,
+                        onOpenPlayer = onOpenPlayer,
                     )
-                    else -> TeamRosterTab(
+                    3 -> TeamRosterTab(
                         vm = vm,
                         listState = roListState,
                         contentPadding = commonListPadding,
                         onOpenPlayer = onOpenPlayer,
+                    )
+                    4 -> TeamSalaryTab(
+                        vm = vm,
+                        listState = saListState,
+                        contentPadding = commonListPadding,
+                        motionReduced = motionReduced,
+                        onOpenPlayer = onOpenPlayer,
+                    )
+                    5 -> TeamHeritageTab(
+                        vm = vm,
+                        listState = heListState,
+                        contentPadding = commonListPadding,
+                        motionReduced = motionReduced,
                     )
                 }
             }

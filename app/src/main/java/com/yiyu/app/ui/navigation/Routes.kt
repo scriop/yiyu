@@ -45,6 +45,12 @@ data object MatchRemindersRoute : YiyuNavRoute
 data object MatchResultRemindersRoute : YiyuNavRoute
 
 @Serializable
+data class TradeHubRoute(val initialTab: Int = 0) : YiyuNavRoute
+
+@Serializable
+data object ReminderHubRoute : YiyuNavRoute
+
+@Serializable
 data class MatchReportRoute(val day: String, val matchIdsCsv: String = "") : YiyuNavRoute
 
 @Serializable

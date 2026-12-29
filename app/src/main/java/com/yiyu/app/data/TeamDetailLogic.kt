@@ -135,6 +135,31 @@ object TeamDetailLogic {
             else -> events
         }
 
+    fun bjDayKey(ms: Long): String = bjFormat("yyyy-MM-dd", ms)
+
+    /** 返回 (月份下标, 月内比赛下标)：优先今天第一场；今天无比赛取今天之后最近一场，无未来比赛再取最接近的一场。 */
+    fun findTodaySchedulePosition(
+        months: List<MonthGroup>,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Pair<Int, Int>? {
+        if (months.isEmpty()) return null
+        val todayKey = bjDayKey(nowMs)
+        for ((mi, m) in months.withIndex()) {
+            val gi = m.games.indexOfFirst { bjDayKey(it.startTimeMs) == todayKey }
+            if (gi >= 0) return Pair(mi, gi)
+        }
+        val flat = ArrayList<Triple<Int, Int, Long>>()
+        months.forEachIndexed { mi, m ->
+            m.games.forEachIndexed { gi, e -> flat.add(Triple(mi, gi, e.startTimeMs)) }
+        }
+        val future = flat.filter { it.third >= nowMs }.minByOrNull { it.third - nowMs }
+        val chosen = future ?: flat.minByOrNull { kotlin.math.abs(nowMs - it.third) } ?: return null
+        return Pair(chosen.first, chosen.second)
+    }
+
+    /** TeamScheduleTab 月分组 item 内 header 30dp + 行高 52dp + hairline 0.5dp 计算指定场次的像素偏移前 dp 值。 */
+    fun scheduleItemRowOffsetDp(gameIndexInMonth: Int): Float = 30f + gameIndexInMonth.coerceAtLeast(0) * 52.5f
+
     fun formatBjHm(ms: Long): String = bjFormat("HH:mm", ms)
     fun formatBjMd(ms: Long): String = bjFormat("MM-dd", ms)
 

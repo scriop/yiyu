@@ -60,6 +60,7 @@ object AppIcons {
     val Calendar = "M7 3.5v3M17 3.5v3M4 8.5h16M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"
     val Bell = "M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8 M10 19.5a2.2 2.2 0 0 0 4 0"
     val Bookmark = "M7 4.5h10a1 1 0 0 1 1 1V20l-6-3.8L6 20V5.5a1 1 0 0 1 1-1z"
+    val Swap = "M4 8.5h15.5M16 5l3.5 3.5L16 12 M20 15.5H4.5M8 12l-3.5 3.5L8 19"
 }
 
 @Composable

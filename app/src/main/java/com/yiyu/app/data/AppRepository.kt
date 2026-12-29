@@ -11,6 +11,7 @@ import com.yiyu.app.data.parser.HupuScheduleParser
 import com.yiyu.app.data.parser.HupuThreadParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -57,6 +58,19 @@ class AppRepository(
     private val diskCache = DiskCache(java.io.File(appContext.cacheDir, "hujrs_disk_cache_v2"))
     private val preGameProbCache = PreGameProbCache(DiskCache(java.io.File(appContext.cacheDir, "pre_game_prob_v1")))
     val savedThreadsStore: SavedThreadsStore by lazy { SavedThreadsStore(DiskCache(java.io.File(appContext.cacheDir, "saved_threads_cache"))) }
+    private val tradeCache = DiskCache(java.io.File(appContext.cacheDir, "trade_hub_cache"))
+    private val playerTeamExtCache = DiskCache(java.io.File(appContext.cacheDir, "player_team_ext_cache"))
+    private val tradeTranslateCache = DiskCache(java.io.File(appContext.cacheDir, "trade_translate_cache"))
+    private val tradeTranslator = TradeTranslator(tradeTranslateCache) { chunk ->
+        httpGet(
+            "https://api.mymemory.translated.net/get?langpair=en|zh-CN&q=${URLEncoder.encode(chunk, "UTF-8")}",
+            ua = ESPN_UA,
+            referer = null,
+            isHupu = false,
+            connectTimeoutSec = 10,
+            readTimeoutSec = 12,
+        )
+    }
     private val memoryCache = ConcurrentHashMap<String, Any>()
     private val previewExtraMemTtl = 10 * 60_000L
 
@@ -113,7 +127,7 @@ class AppRepository(
         private const val SHOT_POINTS_CACHE_TTL_MS = 30L * 24L * 3600L * 1000L
 
         private val ALLOWED_HOST_SUFFIXES = listOf(".hupu.com", ".hoopchina.com.cn", ".espn.com", ".espncdn.com")
-        private val ALLOWED_EXACT_HOSTS = setOf("hupu.com", "hoopchina.com.cn", "espn.com")
+        private val ALLOWED_EXACT_HOSTS = setOf("hupu.com", "hoopchina.com.cn", "espn.com", "api.mymemory.translated.net")
         private val SCHEDULE_BUSINESS_IDS = setOf("nba", "epl", "cba", "lol", "lpl")
         private val ESPN_LEAGUES = setOf("basketball/nba", "soccer/eng.1")
         val ALLOWED_ATHLETE_SORTS = setOf(
@@ -422,6 +436,84 @@ class AppRepository(
 
     fun peekAllMatchesMemory(): List<MatchItem> =
         memoryGet<List<MatchItem>>("all_matches_parsed_result", ALL_MATCHES_RESULT_TTL_MS).orEmpty()
+
+    suspend fun loadNbaTransactions(forceRefresh: Boolean = false): Result<List<TradeHubEntry>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val memKey = "trade_tx_raw_v1"
+            val diskKey = "tx_json_v1"
+            val playerCn: (String) -> String? = { en -> runCatching { playerCnFor(en) }.getOrNull() }
+            if (!forceRefresh) {
+                memoryGet<String>(memKey, 60_000L)?.let { return@runCatching TradeHubLogic.parseTransactions(it, playerCn) }
+                tradeCache.read(diskKey, 120_000L)?.let { return@runCatching TradeHubLogic.parseTransactions(it, playerCn) }
+            }
+            val url = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/transactions?limit=50"
+            val raw = httpGet(
+                url,
+                ua = ESPN_UA,
+                referer = "https://www.espn.com/",
+                isHupu = false,
+                connectTimeoutSec = 10,
+                readTimeoutSec = 12,
+            )
+            val valid = raw != null && raw.trimStart().startsWith("{") &&
+                runCatching { org.json.JSONObject(raw).has("transactions") }.getOrDefault(false)
+            if (raw != null && valid) {
+                memoryPut(memKey, raw)
+                tradeCache.write(diskKey, raw)
+                TradeHubLogic.parseTransactions(raw, playerCn)
+            } else {
+                error("交易数据加载失败")
+            }
+        }
+    }
+
+    suspend fun loadShamsShortstops(forceRefresh: Boolean = false): Result<List<TradeHubEntry>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val memKey = "trade_shams_raw_v1"
+            val diskKey = "shams_json_v1"
+            if (!forceRefresh) {
+                memoryGet<String>(memKey, 60_000L)?.let { return@runCatching TradeHubLogic.parseShams(it) }
+                tradeCache.read(diskKey, 120_000L)?.let { return@runCatching TradeHubLogic.parseShams(it) }
+            }
+            val url = okhttp3.HttpUrl.Builder()
+                .scheme("https")
+                .host("site.web.api.espn.com")
+                .addPathSegments("apis/v2/flex")
+                .addQueryParameter("contentorigin", "espn")
+                .addQueryParameter("contributor", "shams-charania")
+                .addQueryParameter("defaultsort", "")
+                .addQueryParameter("enable", "peers")
+                .addQueryParameter("lang", "en")
+                .addQueryParameter("limit", "20")
+                .addQueryParameter("logosize", "")
+                .addQueryParameter("pubkey", "contributor-page")
+                .addQueryParameter("region", "us")
+                .addQueryParameter("content", "shortstop")
+                .build()
+                .toString()
+            val raw = httpGet(
+                url,
+                ua = ESPN_UA,
+                referer = null,
+                isHupu = false,
+                connectTimeoutSec = 10,
+                readTimeoutSec = 12,
+            )
+            val valid = raw != null && raw.trimStart().startsWith("{") &&
+                runCatching { org.json.JSONObject(raw).has("columns") }.getOrDefault(false)
+            if (raw != null && valid) {
+                memoryPut(memKey, raw)
+                tradeCache.write(diskKey, raw)
+                TradeHubLogic.parseShams(raw)
+            } else {
+                error("Shams 数据加载失败")
+            }
+        }
+    }
+
+    suspend fun translateTradeText(text: String): String? = withContext(Dispatchers.IO) {
+        tradeTranslator.translate(text)
+    }
 
     suspend fun findScheduledMatchForReminder(matchId: String, leaguePath: String?): MatchItem? = withContext(Dispatchers.IO) {
         if (matchId.isBlank()) return@withContext null
@@ -793,17 +885,18 @@ class AppRepository(
         forceRefresh: Boolean = false,
     ): Map<Int, NbaPlayerSeasonAverages> = withContext(Dispatchers.IO) {
         if (athleteId.isBlank() || !athleteId.all { it.isDigit() }) return@withContext emptyMap()
-        val key = "nba_player_avg_map_v1_${if (regularSeason) "reg" else "post"}_$athleteId"
+        val key = "nba_player_avg_map_v2_${if (regularSeason) "reg" else "post"}_$athleteId"
         val ttlMs = 2 * 3600_000L
         if (!forceRefresh) {
             diskCache.read(key, ttlMs)?.let { cachedRaw ->
                 decodePlayerAvgMap(cachedRaw).takeIf { it.isNotEmpty() }?.let { return@withContext it }
             }
         }
-        val url = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/$athleteId/stats?seasontype=${if (regularSeason) 2 else 3}"
+        val expectedSeasonType = if (regularSeason) 2 else 3
+        val url = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/$athleteId/stats?seasontype=$expectedSeasonType"
         val raw = httpGet(url, ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
             ?: httpGet(url.replace("site.web.api.espn.com", "site.api.espn.com"), ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
-        if (raw != null) {
+        if (raw != null && PlayerTeamExtraLogic.isSeasonTypePayload(raw, expectedSeasonType)) {
             val parsed = runCatching { EspnParser.parseNbaPlayerSeasonAveragesMap(raw) }.getOrDefault(emptyMap())
             if (parsed.isNotEmpty()) {
                 diskCache.write(key, encodePlayerAvgMap(parsed))
@@ -812,6 +905,419 @@ class AppRepository(
         }
         diskCache.readAnyAge(key)?.let { staleRaw -> decodePlayerAvgMap(staleRaw) } ?: emptyMap()
     }
+
+    // region 球员热图 / 合同 / 荣誉 与 球队数据 / 薪资 / 队史扩展（独立缓存目录 player_team_ext_cache）
+
+    data class HupuHeatmapLoadResult(
+        val data: PlayerTeamExtraLogic.ShootHeatmapData?,
+        val fromCache: Boolean = false,
+        val networkFailed: Boolean = false,
+        val mappedPlayer: Boolean = true,
+    )
+
+    private fun readExtCacheAnyAge(key: String): String? = playerTeamExtCache.readAnyAge(key)
+
+    private data class HupuResolvedIds(val internalPid: String, val nbaGdcId: String)
+
+    private val hupuResolveMutex = Mutex()
+    private val hupuTeamLinksMem = ConcurrentHashMap<String, Pair<Long, List<PlayerTeamExtraLogic.HupuPlayerLink>>>()
+
+    private fun writeHupuPidCache(key: String, value: String, nowMs: Long = System.currentTimeMillis()) {
+        playerTeamExtCache.write(key, "$nowMs|$value")
+    }
+
+    private fun readCachedHupuPidBody(cacheKey: String, forceRefresh: Boolean): String? {
+        if (forceRefresh) return null
+        val raw = readExtCacheAnyAge(cacheKey) ?: return null
+        val idx = raw.indexOf('|')
+        if (idx <= 0) return null
+        val ts = raw.substring(0, idx).trim().toLongOrNull() ?: return null
+        val body = raw.substring(idx + 1).trim()
+        val age = System.currentTimeMillis() - ts
+        return when {
+            body == "NONE" && age in 0 until 24L * 3600_000L -> "NONE"
+            body.contains('|') && age in 0 until 30L * 24L * 3600_000L -> body
+            else -> null
+        }
+    }
+
+    private fun parseHupuIdsBody(body: String): HupuResolvedIds? {
+        val parts = body.split('|')
+        if (parts.size < 2 || parts[0].isBlank() || parts[1].isBlank()) return null
+        return HupuResolvedIds(parts[0], parts[1])
+    }
+
+    private suspend fun resolveHupuIds(
+        athleteId: String,
+        playerNameEn: String,
+        teamNameCn: String,
+        forceRefresh: Boolean,
+    ): HupuResolvedIds? {
+        val cacheKey = "hupu_pid_v2_$athleteId"
+        readCachedHupuPidBody(cacheKey, forceRefresh)?.let { body ->
+            return if (body == "NONE") null else parseHupuIdsBody(body)
+        }
+        return hupuResolveMutex.withLock {
+            readCachedHupuPidBody(cacheKey, forceRefresh)?.let { body ->
+                return@withLock if (body == "NONE") null else parseHupuIdsBody(body)
+            }
+            val teamKeyCandidates = listOf(
+                TeamDirectory.keyForInLeague("basketball/nba", playerNameEn),
+                TeamDirectory.teamKeyFromEspn("basketball/nba", playerNameEn, null, null, playerNameEn),
+                TeamDirectory.keyForInLeague("basketball/nba", teamNameCn),
+                TeamDirectory.teamKeyFromEspn("basketball/nba", teamNameCn, null, null, teamNameCn),
+            )
+            val teamKey = teamKeyCandidates.firstOrNull { it?.startsWith("nba:") == true }
+            val slug = TeamDirectory.hupuSlugForNbaKey(teamKey)
+            if (teamKey == null || slug.isNullOrBlank()) {
+                writeHupuPidCache(cacheKey, "NONE")
+                return@withLock null
+            }
+            val now = System.currentTimeMillis()
+            val memHit = hupuTeamLinksMem[slug]
+            val cachedLinks = memHit?.takeIf { it.first > 0 && now - it.first < 10 * 60_000L && it.second.isNotEmpty() }?.second
+            val links = cachedLinks ?: run {
+                val teamHtml = httpGet(
+                    "https://nba.hupu.com/players/$slug",
+                    ua = DESKTOP_UA,
+                    referer = "https://nba.hupu.com/",
+                    isHupu = true,
+                    connectTimeoutSec = 12,
+                    readTimeoutSec = 14,
+                )
+                if (teamHtml == null) return@withLock null
+                runCatching { PlayerTeamExtraLogic.parseHupuPlayerLinksFromHtml(teamHtml) }.getOrDefault(emptyList())
+            }
+            // 页面空链接视为网络/反爬异常：不写负缓存，直接返回失败以便下次重试
+            if (links.isEmpty()) return@withLock null
+            hupuTeamLinksMem[slug] = Pair(now, links)
+            val cnFallback = playerCnFor(playerNameEn).orEmpty()
+            val matched = PlayerTeamExtraLogic.matchHupuLinkForPlayer(links, playerNameEn, cnFallback)
+            if (matched == null) {
+                writeHupuPidCache(cacheKey, "NONE")
+                return@withLock null
+            }
+            val ppUrl = "https://games.mobileapi.hupu.com/1/8.2.10/nba/playerPage?player_id=${matched.nbaGdcId}&night=0&entrance=1"
+            val ppHtml = httpGet(
+                ppUrl,
+                ua = MOBILE_UA,
+                referer = "https://nba.hupu.com/",
+                isHupu = true,
+                connectTimeoutSec = 12,
+                readTimeoutSec = 14,
+            )
+            if (ppHtml == null) return@withLock null
+            val pid = PlayerTeamExtraLogic.parseHupuInternalPlayerId(ppHtml, matched.nbaGdcId)
+            if (pid == null) return@withLock null
+            writeHupuPidCache(cacheKey, "$pid|${matched.nbaGdcId}")
+            HupuResolvedIds(pid, matched.nbaGdcId)
+        }
+    }
+
+    suspend fun loadHupuShotHeatmap(
+        athleteId: String,
+        playerNameEn: String,
+        teamNameCn: String,
+        year: Int,
+        stage: String,
+        forceRefresh: Boolean = false,
+    ): HupuHeatmapLoadResult = withContext(Dispatchers.IO) {
+        val stageNorm = if (stage.uppercase(Locale.ROOT) == "PLAYOFF") "PLAYOFF" else "REGULAR"
+        val season = "${year - 1}-$year"
+        val cacheKey = "hupu_heat_${athleteId}_${season}_$stageNorm"
+        val memKey = "mem_hupu_heat_${athleteId}_${season}_$stageNorm"
+        if (!forceRefresh) {
+            memoryGet<PlayerTeamExtraLogic.ShootHeatmapData>(memKey, 10 * 60_000L)?.let {
+                return@withContext HupuHeatmapLoadResult(data = it, fromCache = true)
+            }
+            playerTeamExtCache.read(cacheKey, 30 * 60_000L)?.let { raw ->
+                PlayerTeamExtraLogic.parseShootHotMap(raw)?.let { parsed ->
+                    memoryPut(memKey, parsed)
+                    return@withContext HupuHeatmapLoadResult(data = parsed, fromCache = true)
+                }
+            }
+        }
+        val pid = resolveHupuIds(athleteId, playerNameEn, teamNameCn, forceRefresh)?.internalPid
+        if (pid.isNullOrBlank()) {
+            val stale = readExtCacheAnyAge(cacheKey)?.let { PlayerTeamExtraLogic.parseShootHotMap(it) }
+            return@withContext HupuHeatmapLoadResult(data = stale, fromCache = stale != null, mappedPlayer = false)
+        }
+        val url = "https://games.mobileapi.hupu.com/3/7.5.50/basketballapi/shootHotMap" +
+            "?playerId=$pid&competitionType=NBA&competitionLeagueType=NBA&competitionStageType=$stageNorm&season=$season"
+        val raw = httpGet(
+            url,
+            ua = MOBILE_UA,
+            referer = "https://nba.hupu.com/",
+            isHupu = true,
+            connectTimeoutSec = 12,
+            readTimeoutSec = 14,
+        )
+        if (raw != null) {
+            val parsed = PlayerTeamExtraLogic.parseShootHotMap(raw)
+            if (parsed != null) {
+                playerTeamExtCache.write(cacheKey, raw)
+                memoryPut(memKey, parsed)
+            }
+            return@withContext HupuHeatmapLoadResult(data = parsed)
+        }
+        val stale = readExtCacheAnyAge(cacheKey)?.let { PlayerTeamExtraLogic.parseShootHotMap(it) }
+        if (stale != null) memoryPut(memKey, stale)
+        HupuHeatmapLoadResult(data = stale, fromCache = stale != null, networkFailed = true)
+    }
+
+    suspend fun loadHupuPlayerContracts(
+        athleteId: String,
+        playerNameEn: String,
+        teamNameCn: String,
+        curYear: Int,
+        forceRefresh: Boolean = false,
+    ): List<PlayerTeamExtraLogic.PlayerContractItem> = withContext(Dispatchers.IO) {
+        val key = "hupu_player_contracts_v1_${athleteId}_$curYear"
+        if (!forceRefresh) {
+            playerTeamExtCache.read(key, 12 * 3600_000L)?.let {
+                PlayerTeamExtraLogic.contractsFromJson(it).takeIf { l -> l.isNotEmpty() }?.let { return@withContext it }
+            }
+        }
+        val ids = resolveHupuIds(athleteId, playerNameEn, teamNameCn, forceRefresh)
+        if (ids == null || ids.nbaGdcId.isBlank()) {
+            return@withContext readExtCacheAnyAge(key)?.let { PlayerTeamExtraLogic.contractsFromJson(it) } ?: emptyList()
+        }
+        val ppUrl = "https://games.mobileapi.hupu.com/1/8.2.10/nba/playerPage?player_id=${ids.nbaGdcId}&night=0&entrance=1"
+        val ppHtml = httpGet(
+            ppUrl,
+            ua = MOBILE_UA,
+            referer = "https://nba.hupu.com/",
+            isHupu = true,
+            connectTimeoutSec = 12,
+            readTimeoutSec = 14,
+        )
+        val parsed = ppHtml?.let { PlayerTeamExtraLogic.parseHupuPlayerContractsFromHtml(it, curYear) }.orEmpty()
+        if (parsed.isNotEmpty()) {
+            playerTeamExtCache.write(key, PlayerTeamExtraLogic.contractsToJson(parsed))
+            return@withContext parsed
+        }
+        readExtCacheAnyAge(key)?.let { PlayerTeamExtraLogic.contractsFromJson(it) } ?: emptyList()
+    }
+
+    suspend fun loadPlayerContracts(
+        athleteId: String,
+        forceRefresh: Boolean = false,
+    ): List<PlayerTeamExtraLogic.PlayerContractItem> = withContext(Dispatchers.IO) {
+        if (athleteId.isBlank() || !athleteId.all { it.isDigit() }) return@withContext emptyList()
+        val key = "player_contracts_v1_$athleteId"
+        if (!forceRefresh) {
+            playerTeamExtCache.read(key, 12 * 3600_000L)?.let {
+                PlayerTeamExtraLogic.contractsFromJson(it).takeIf { list -> list.isNotEmpty() }?.let { return@withContext it }
+            }
+        }
+        val url = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/athletes/$athleteId/contracts?lang=en&region=us&limit=20"
+        val raw = httpGet(url, ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+        val refs = ArrayList<String>()
+        if (raw != null) {
+            runCatching {
+                val items = org.json.JSONObject(raw).optJSONArray("items")
+                if (items != null) {
+                    for (i in 0 until items.length()) {
+                        val ref = items.optJSONObject(i)?.optString("\$ref").orEmpty()
+                        if (ref.isNotBlank()) refs.add(ref.replaceFirst("http://", "https://"))
+                    }
+                }
+            }
+        }
+        val items = ArrayList<PlayerTeamExtraLogic.PlayerContractItem>()
+        for (batch in refs.chunked(4)) {
+            val part = coroutineScope {
+                batch.map { u ->
+                    async {
+                        val body = httpGet(u, ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+                        if (body != null) PlayerTeamExtraLogic.parsePlayerContract(u, body) else null
+                    }
+                }.awaitAll()
+            }
+            items.addAll(part.filterNotNull())
+        }
+        val clean = items.distinctBy { it.year }.sortedBy { it.year }
+        if (clean.isNotEmpty()) {
+            playerTeamExtCache.write(key, PlayerTeamExtraLogic.contractsToJson(clean))
+            return@withContext clean
+        }
+        readExtCacheAnyAge(key)?.let { PlayerTeamExtraLogic.contractsFromJson(it) } ?: emptyList()
+    }
+
+    suspend fun loadPlayerAwardSummaries(
+        athleteId: String,
+        forceRefresh: Boolean = false,
+    ): List<PlayerTeamExtraLogic.PlayerAwardSummary> = withContext(Dispatchers.IO) {
+        if (athleteId.isBlank() || !athleteId.all { it.isDigit() }) return@withContext emptyList()
+        val key = "player_awards_v1_$athleteId"
+        if (!forceRefresh) {
+            playerTeamExtCache.read(key, 24 * 3600_000L)?.let {
+                val parsed = PlayerTeamExtraLogic.awardsFromJson(it)
+                if (parsed.isNotEmpty()) return@withContext parsed
+            }
+        }
+        val url = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/athletes/$athleteId/awards?limit=100&lang=en&region=us"
+        val raw = httpGet(url, ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+        if (raw == null) {
+            return@withContext readExtCacheAnyAge(key)?.let { PlayerTeamExtraLogic.awardsFromJson(it) } ?: emptyList()
+        }
+        val refs = ArrayList<String>()
+        runCatching {
+            val items = org.json.JSONObject(raw).optJSONArray("items")
+            if (items != null) {
+                for (i in 0 until items.length()) {
+                    val ref = items.optJSONObject(i)?.optString("\$ref").orEmpty()
+                    if (ref.isNotBlank()) refs.add(ref)
+                }
+            }
+        }
+        val groupedYears = PlayerTeamExtraLogic.groupAwardYearsFromRefs(refs)
+        if (groupedYears.isEmpty()) {
+            return@withContext readExtCacheAnyAge(key)?.let { PlayerTeamExtraLogic.awardsFromJson(it) } ?: emptyList()
+        }
+        val repRefs = PlayerTeamExtraLogic.awardRepresentativeRefs(refs)
+        val unknownAids = groupedYears.keys.filter { !PlayerTeamExtraLogic.AWARD_CN_BY_AID.containsKey(it) }
+        val fetchedEnNames = HashMap<String, String>()
+        for (batch in unknownAids.chunked(4)) {
+            val part = coroutineScope {
+                batch.map { aid ->
+                    async {
+                        val u = repRefs[aid]
+                        val body = if (u != null) httpGet(u, ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14) else null
+                        val en = body?.let { b -> runCatching { org.json.JSONObject(b).optString("name", "") }.getOrDefault("") }.orEmpty()
+                        Pair(aid, en)
+                    }
+                }.awaitAll()
+            }
+            part.forEach { (aid, en) -> if (en.isNotBlank()) fetchedEnNames[aid] = en }
+        }
+        val summaries = groupedYears.map { (aid, years) ->
+            val en = fetchedEnNames[aid]
+            PlayerTeamExtraLogic.PlayerAwardSummary(
+                awardId = aid,
+                name = PlayerTeamExtraLogic.resolveAwardDisplayName(aid, en),
+                years = years,
+            )
+        }
+        val sorted = PlayerTeamExtraLogic.sortAwardSummaries(summaries)
+        playerTeamExtCache.write(key, PlayerTeamExtraLogic.awardsToJson(sorted))
+        sorted
+    }
+
+    suspend fun loadTeamByteamMaps(
+        type: Int,
+        year: Int,
+        forceRefresh: Boolean = false,
+    ): Map<String, Map<String, Double>> = withContext(Dispatchers.IO) {
+        val curYear = EspnParser.nbaSeasonYearFor(System.currentTimeMillis())
+        val key = "nba_byteam_v1_${type}_${year}"
+        val ttl = if (year < curYear) Long.MAX_VALUE / 4 else 2 * 3600_000L
+        if (!forceRefresh) {
+            playerTeamExtCache.read(key, ttl)?.let {
+                PlayerTeamExtraLogic.parseByteamStatsMaps(it).takeIf { m -> m.isNotEmpty() }?.let { return@withContext it }
+            }
+        }
+        val path = "/apis/common/v3/sports/basketball/nba/statistics/byteam?region=us&lang=en&contentorigin=espn&page=1&limit=50&sort=offensive.avgPoints:desc&seasontype=$type&season=$year"
+        val raw = httpGet("https://site.web.api.espn.com$path", ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+            ?: httpGet("https://site.api.espn.com$path", ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+        if (raw != null && PlayerTeamExtraLogic.isByteamRequestedType(raw, type, year)) {
+            val parsed = PlayerTeamExtraLogic.parseByteamStatsMaps(raw)
+            if (parsed.isNotEmpty()) {
+                playerTeamExtCache.write(key, raw)
+                return@withContext parsed
+            }
+        }
+        readExtCacheAnyAge(key)?.let { PlayerTeamExtraLogic.parseByteamStatsMaps(it) } ?: emptyMap()
+    }
+
+    suspend fun loadTeamHistorySeasonRow(
+        espnTeamId: String,
+        year: Int,
+        type: Int,
+        forceRefresh: Boolean = false,
+    ): PlayerTeamExtraLogic.HistorySeasonRow? = withContext(Dispatchers.IO) {
+        val curYear = EspnParser.nbaSeasonYearFor(System.currentTimeMillis())
+        val ttl = if (year < curYear) 365L * 24L * 3600_000L else 30L * 60_000L
+        val recKey = "nba_hist_rec_v1_${type}_${year}_$espnTeamId"
+        val statKey = "nba_hist_stat_v1_${type}_${year}_$espnTeamId"
+        val base = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/$year/types/$type/teams/$espnTeamId"
+        coroutineScope {
+            val recDef = async {
+                val cached = if (!forceRefresh) playerTeamExtCache.read(recKey, ttl) else null
+                if (cached != null) cached else {
+                    val net = httpGet("$base/record?lang=en&region=us", ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+                    if (net != null) {
+                        playerTeamExtCache.write(recKey, net)
+                        net
+                    } else {
+                        readExtCacheAnyAge(recKey)
+                    }
+                }
+            }
+            val statDef = async {
+                val cached = if (!forceRefresh) playerTeamExtCache.read(statKey, ttl) else null
+                if (cached != null) cached else {
+                    val net = httpGet("$base/statistics?lang=en&region=us", ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+                    if (net != null) {
+                        playerTeamExtCache.write(statKey, net)
+                        net
+                    } else {
+                        readExtCacheAnyAge(statKey)
+                    }
+                }
+            }
+            val recRaw = recDef.await() ?: return@coroutineScope null
+            val statRaw = statDef.await()
+            PlayerTeamExtraLogic.buildHistorySeasonRow(year, recRaw, statRaw)
+        }
+    }
+
+    suspend fun loadTeamSalaryRosterEntries(
+        espnTeamId: String,
+        curYear: Int,
+        forceRefresh: Boolean = false,
+    ): List<PlayerTeamExtraLogic.RosterSalaryEntry> = withContext(Dispatchers.IO) {
+        val key = "team_salary_roster_v1_${espnTeamId}_$curYear"
+        if (!forceRefresh) {
+            playerTeamExtCache.read(key, 60 * 60_000L)?.let {
+                PlayerTeamExtraLogic.parseRosterSalaryEntries(it, curYear).takeIf { l -> l.isNotEmpty() }?.let { return@withContext it }
+            }
+        }
+        val path = "/apis/site/v2/sports/basketball/nba/teams/$espnTeamId/roster"
+        val raw = httpGet("https://site.web.api.espn.com$path", ua = ESPN_UA, referer = "https://www.espn.com/", isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+            ?: httpGet("https://site.api.espn.com$path", ua = ESPN_UA, referer = "https://www.espn.com/", isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+        if (raw != null) {
+            val parsed = PlayerTeamExtraLogic.parseRosterSalaryEntries(raw, curYear)
+            if (parsed.isNotEmpty()) {
+                playerTeamExtCache.write(key, raw)
+                return@withContext parsed
+            }
+        }
+        readExtCacheAnyAge(key)?.let { PlayerTeamExtraLogic.parseRosterSalaryEntries(it, curYear) } ?: emptyList()
+    }
+
+    suspend fun loadContractYearsRemaining(
+        athleteId: String,
+        year: Int,
+        forceRefresh: Boolean = false,
+    ): Int? = withContext(Dispatchers.IO) {
+        if (athleteId.isBlank()) return@withContext null
+        val key = "player_contract_years_v1_${athleteId}_$year"
+        if (!forceRefresh) {
+            playerTeamExtCache.read(key, 12 * 3600_000L)?.let {
+                return@withContext PlayerTeamExtraLogic.parseContractYearsRemainingFromJson(it)
+            }
+        }
+        val url = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/athletes/$athleteId/contracts/$year?lang=en&region=us"
+        val raw = httpGet(url, ua = ESPN_UA, isHupu = false, connectTimeoutSec = 12, readTimeoutSec = 14)
+        if (raw != null) {
+            playerTeamExtCache.write(key, raw)
+            return@withContext PlayerTeamExtraLogic.parseContractYearsRemainingFromJson(raw)
+        }
+        readExtCacheAnyAge(key)?.let { PlayerTeamExtraLogic.parseContractYearsRemainingFromJson(it) }
+    }
+
+    // endregion
 
     private fun encodePlayerAvgMap(map: Map<Int, NbaPlayerSeasonAverages>): String {
         val root = org.json.JSONObject()

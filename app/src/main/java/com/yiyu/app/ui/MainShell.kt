@@ -102,7 +102,9 @@ import com.yiyu.app.ui.state.LeagueDataViewModel
 import com.yiyu.app.ui.state.LeagueTabs
 import com.yiyu.app.ui.state.MatchViewModel
 import com.yiyu.app.ui.state.SimpleVmFactory
+import com.yiyu.app.ui.state.TradeHubViewModel
 import com.yiyu.app.ui.state.ZoneViewModel
+import com.yiyu.app.data.TradeHubLogic
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -131,6 +133,8 @@ fun MainShell(
     onOpenRemindLead: () -> Unit = {},
     onOpenHomeChannels: () -> Unit = {},
     onOpenResultReminders: () -> Unit = {},
+    onOpenTradeHub: () -> Unit = {},
+    onOpenReminderHub: () -> Unit = {},
 ) {
     val settings by settingsStore.settings.collectAsStateWithLifecycle()
     val colors = LiquidTheme.colors
@@ -162,6 +166,16 @@ fun MainShell(
     val zoneVm: ZoneViewModel = viewModel(factory = SimpleVmFactory { ZoneViewModel(repo) })
     val matchVm: MatchViewModel = viewModel(factory = SimpleVmFactory { MatchViewModel(repo) })
     val dataVm: LeagueDataViewModel = viewModel(key = "league_data_main", factory = SimpleVmFactory { LeagueDataViewModel(repo) })
+    val tradeHubVm: TradeHubViewModel = viewModel(key = "trade_hub_shared", factory = SimpleVmFactory { TradeHubViewModel(repo) })
+    val tradeHubUi by tradeHubVm.ui.collectAsStateWithLifecycle()
+    val tradePreviewText: String? = remember(tradeHubUi.trades, tradeHubUi.shams, tradeHubUi.translations) {
+        val top = TradeHubLogic.mergeSorted(tradeHubUi.trades + tradeHubUi.shams).firstOrNull()
+        when {
+            top == null -> null
+            top.entryType == "shams" -> "Shams：" + (tradeHubUi.translations[top.id] ?: top.rawText).trim().take(40)
+            else -> "交易达成：${top.teamACn}⇄${top.teamBCn}"
+        }
+    }
     val homeUi by homeVm.ui.collectAsStateWithLifecycle()
     val matchUi by matchVm.ui.collectAsStateWithLifecycle()
     val reportBase = remember(matchUi.allMatches, matchUi.selectedDay, matchUi.sportFilter, matchUi.filterTeamKeys, matchUi.leagueVisiblePaths, matchUi.showCbaMatches, matchUi.showOtherLeagueMatches) {
@@ -306,6 +320,8 @@ fun MainShell(
                         vm = zoneVm,
                         onOpenBoard = onOpenBoard,
                         listState = zoneListState,
+                        onOpenTradeHub = onOpenTradeHub,
+                        tradePreviewText = tradePreviewText,
                     )
                     4 -> MeContent(
                         onOpenAppearance = onOpenAppearance,
@@ -325,6 +341,7 @@ fun MainShell(
                         onOpenRemindLead = onOpenRemindLead,
                         onOpenHomeChannels = onOpenHomeChannels,
                         onOpenResultReminders = onOpenResultReminders,
+                        onOpenReminderHub = onOpenReminderHub,
                     )
                 }
             }
@@ -353,6 +370,7 @@ fun MainShell(
                         chromeBackdrop = topBarBackdrop,
                         reduceMotion = settings.motionReduced,
                         channelLabels = homeUi.visibleChannels.ifEmpty { AppRepository.HOME_CHANNELS }.map { it.label },
+                        onOpenTradeHub = onOpenTradeHub,
                     )
                 }
                 1 -> UnifiedTopChrome(

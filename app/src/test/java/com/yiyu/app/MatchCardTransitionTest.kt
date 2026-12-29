@@ -85,33 +85,50 @@ class MatchCardTransitionTest {
         val me = File(baseDir, "com/yiyu/app/ui/screens/MeScreen.kt").readText(Charsets.UTF_8)
         val board = File(baseDir, "com/yiyu/app/ui/screens/BoardAndSearchScreens.kt").readText(Charsets.UTF_8)
 
+        val reminderHub = File(baseDir, "com/yiyu/app/ui/screens/ReminderHubScreen.kt").readText(Charsets.UTF_8)
+
         val expansionBranches = appRoot.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1
-        // MatchDetail + Thread + UsagePrefs + FollowHub + RecentHistory + SavedThreads + Appearance + About + HomeChannels + LeagueDisplayPrefs + MatchReminders + MatchResultReminders + UsageOption = 13
-        assertEquals(13, expansionBranches)
+        // MatchDetail + Thread + UsagePrefs + FollowHub + RecentHistory + SavedThreads + Appearance + About + HomeChannels + LeagueDisplayPrefs + MatchReminders + MatchResultReminders + UsageOption + ReminderHub = 14
+        assertEquals(14, expansionBranches)
+        assertTrue(appRoot.contains("entry<TradeHubRoute> {"))
+        assertTrue(appRoot.contains("entry<ReminderHubRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion)"))
 
         assertTrue(commonUi.contains("sourceKey = \"thread_\${item.tid}\""))
         assertTrue(commonUi.contains("val threadRoute = expansionRoute ?: ThreadRoute(item.tid)"))
         assertTrue(commonUi.contains("cornerRadius = 16.dp"))
         assertTrue(board.contains("expansionRoute = ThreadRoute(item.tid, boardName)"))
 
-        for (key in listOf("me_recent", "me_saved", "me_follow", "me_prefs", "me_appearance", "me_about", "me_reminders", "me_result_reminders", "me_remind_lead")) {
+        for (key in listOf("me_recent", "me_saved", "me_follow", "me_prefs", "me_appearance", "me_about", "me_reminder_hub")) {
             assertTrue("missing me sourceKey $key", me.contains("sourceKey = \"$key\""))
         }
-        for (route in listOf("RecentHistoryRoute", "SavedThreadsRoute", "FollowHubRoute", "UsagePrefsRoute", "AppearanceRoute", "AboutRoute", "MatchRemindersRoute", "MatchResultRemindersRoute", "UsageOptionRoute")) {
+        for (route in listOf("RecentHistoryRoute", "SavedThreadsRoute", "FollowHubRoute", "UsagePrefsRoute", "AppearanceRoute", "AboutRoute", "ReminderHubRoute")) {
             assertTrue("missing me route $route", me.contains("route = $route"))
         }
-        for (sk in listOf("me_reminders", "me_result_reminders", "me_remind_lead")) {
-            val keyIdx = me.indexOf("sourceKey = \"$sk\"")
-            assertTrue("missing sourceKey $sk", keyIdx > 0)
-            val colStart = me.lastIndexOf("Column(", keyIdx)
-            assertTrue(colStart in 0 until keyIdx)
-            val seg = me.substring(colStart, minOf(me.length, keyIdx + 300))
-            val navIdx = seg.indexOf("navTransitionSource")
-            val glassIdx = seg.indexOf(".glassCard(20.dp)")
-            assertTrue("$sk navTransitionSource must precede glassCard", navIdx >= 0 && glassIdx > navIdx)
-        }
+        assertFalse(me.contains("\"已设开赛提醒\""))
+        assertFalse(me.contains("\"已设完赛提醒\""))
+        assertFalse(me.contains("\"默认提前提醒\""))
+
+        assertSourceBeforeGlass(reminderHub, "me_reminders")
+        assertSourceBeforeGlass(reminderHub, "me_result_reminders")
+        assertSourceBeforeGlass(reminderHub, "me_remind_lead")
+        assertSourceBeforeGlass(me, "me_reminder_hub")
+        assertTrue(reminderHub.contains("route = MatchRemindersRoute"))
+        assertTrue(reminderHub.contains("route = MatchResultRemindersRoute"))
+        assertTrue(reminderHub.contains("route = UsageOptionRoute"))
+        assertTrue(me.contains("route = ReminderHubRoute"))
         assertTrue(commonUi.contains(".glassCard(cornerRadius = 16.dp)"))
         assertTrue(me.contains(".glassCard(26.dp)"))
         assertEquals(com.yiyu.app.ui.navigation.ThreadRoute("1"), com.yiyu.app.ui.navigation.ThreadRoute("1", ""))
+    }
+
+    private fun assertSourceBeforeGlass(src: String, key: String) {
+        val keyIdx = src.indexOf("sourceKey = \"$key\"")
+        assertTrue("missing sourceKey $key", keyIdx > 0)
+        val colStart = src.lastIndexOf("Column(", keyIdx)
+        assertTrue(colStart in 0 until keyIdx)
+        val seg = src.substring(colStart, minOf(src.length, keyIdx + 300))
+        val navIdx = seg.indexOf("navTransitionSource")
+        val glassIdx = seg.indexOf(".glassCard(20.dp)")
+        assertTrue("$key navTransitionSource must precede glassCard", navIdx >= 0 && glassIdx > navIdx)
     }
 }

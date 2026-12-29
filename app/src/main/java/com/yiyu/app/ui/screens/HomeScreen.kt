@@ -150,18 +150,30 @@ fun HomeTopChrome(
     chromeBackdrop: com.kyant.backdrop.Backdrop?,
     reduceMotion: Boolean,
     channelLabels: List<String> = AppRepository.HOME_CHANNELS.map { it.label },
+    onOpenTradeHub: () -> Unit = {},
 ) {
     val labels = channelLabels.ifEmpty { AppRepository.HOME_CHANNELS.map { it.label } }
     Column(modifier = Modifier.fillMaxWidth()) {
         MainTabHeaderBar(
             title = "首页",
             action = {
-                TopBarIconButton(
-                    iconPath = AppIcons.Search,
-                    contentDescription = "搜索",
-                    onClick = onOpenSearch,
-                    backdrop = chromeBackdrop,
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TopBarIconButton(
+                        iconPath = AppIcons.Swap,
+                        contentDescription = "交易与流言",
+                        onClick = onOpenTradeHub,
+                        backdrop = chromeBackdrop,
+                    )
+                    TopBarIconButton(
+                        iconPath = AppIcons.Search,
+                        contentDescription = "搜索",
+                        onClick = onOpenSearch,
+                        backdrop = chromeBackdrop,
+                    )
+                }
             },
         )
         Spacer(Modifier.height(4.dp))

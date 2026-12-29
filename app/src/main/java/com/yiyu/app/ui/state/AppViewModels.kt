@@ -5,6 +5,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.yiyu.app.AppForegroundTracker
 import com.yiyu.app.data.AppRepository
 import com.yiyu.app.data.BoardCategory
 import com.yiyu.app.data.BoardTopic
@@ -49,6 +50,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -368,7 +370,8 @@ class MatchViewModel(private val repo: AppRepository) : ViewModel() {
             viewModelScope.launch {
                 while (isActive) {
                     delay(30_000L)
-                    refreshLiveScoreboardSilently()
+                    AppForegroundTracker.foregroundFlow.first { it }
+                    if (isActive) refreshLiveScoreboardSilently()
                 }
             }
         }
@@ -1175,7 +1178,8 @@ class MatchDetailViewModel(
             loadSummary(silent = summary != null)
             viewModelScope.launch {
                 while (isActive) {
-                    delay(20_000L)
+                    delay(30_000L)
+                    AppForegroundTracker.foregroundFlow.first { it }
                     if (!isActive) break
                     val wasFinished = currentStatus() == MatchStatus.FINISHED
                     refreshMatchMetaNow(force = true)
@@ -1190,6 +1194,7 @@ class MatchDetailViewModel(
             viewModelScope.launch {
                 while (isActive && currentStatus() != MatchStatus.FINISHED) {
                     delay(30_000L)
+                    AppForegroundTracker.foregroundFlow.first { it }
                     if (!isActive || currentStatus() == MatchStatus.FINISHED) break
                     refreshMatchMetaNow(force = false)
                 }

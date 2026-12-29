@@ -1,0 +1,1037 @@
+package com.yiyu.app.ui.screens
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kyant.shapes.Capsule
+import com.yiyu.app.data.LocalTeamLogos
+import com.yiyu.app.data.SettingsStore
+import com.yiyu.app.data.TeamDirectory
+import com.yiyu.app.data.TradeHubEntry
+import com.yiyu.app.data.TradeHubLogic
+import com.yiyu.app.data.decodeRecentEntries
+import com.yiyu.app.remind.TradeAlertManager
+import com.yiyu.app.ui.components.AppIcon
+import com.yiyu.app.ui.components.AppIcons
+import com.yiyu.app.ui.components.ErrorRetryCard
+import com.yiyu.app.ui.components.LiquidDialogButton
+import com.yiyu.app.ui.components.LiquidDialogOverlayColor
+import com.yiyu.app.ui.components.LiquidDialogPanel
+import com.yiyu.app.ui.components.LiquidToastBus
+import com.yiyu.app.ui.components.MatchTeamBadge
+import com.yiyu.app.ui.components.SubPageScaffold
+import com.yiyu.app.ui.components.liquidRowPress
+import com.yiyu.app.ui.components.pullToRefresh
+import com.yiyu.app.ui.liquidglass.AppHapticLogic
+import com.yiyu.app.ui.liquidglass.GlassSwitch
+import com.yiyu.app.ui.liquidglass.LargeSegmentedControl
+import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
+import com.yiyu.app.ui.liquidglass.LiquidTheme
+import com.yiyu.app.ui.liquidglass.LocalHapticsEnabled
+import com.yiyu.app.ui.liquidglass.LocalMotionReduced
+import com.yiyu.app.ui.liquidglass.TopBarIconButton
+import com.yiyu.app.ui.liquidglass.glassCard
+import com.yiyu.app.ui.liquidglass.solidGlassButton
+import com.yiyu.app.ui.navigation.TeamDetailRoute
+import com.yiyu.app.ui.state.TradeHubViewModel
+import kotlinx.coroutines.launch
+
+private fun thText(
+    color: Color,
+    sp: Int,
+    lh: Int,
+    weight: FontWeight = FontWeight.Normal,
+): TextStyle = TextStyle(
+    color = color,
+    fontSize = sp.sp,
+    fontWeight = weight,
+    lineHeight = lh.sp,
+    letterSpacing = 0.sp,
+    lineHeightStyle = LiquidLineHeightStyle,
+)
+
+private fun isDraftLikeAsset(asset: String): Boolean =
+    asset.contains("选秀") || asset.contains("次轮") || asset.contains("首轮") || asset.contains("现金")
+
+private val ALL_NBA_TEAM_KEYS: List<String> by lazy {
+    LocalTeamLogos.localKeys.filter { it.startsWith("nba:") }.sorted()
+}
+
+@Composable
+fun TradeHubScreen(
+    vm: TradeHubViewModel,
+    settingsStore: SettingsStore,
+    onBack: () -> Unit,
+    onOpenTeam: (TeamDetailRoute) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LiquidTheme.colors
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val settings by settingsStore.settings.collectAsStateWithLifecycle()
+    val ui by vm.ui.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) { vm.ensureLoaded() }
+
+    var showFilterSheet by rememberSaveable { mutableStateOf(false) }
+
+    val followedKeys = remember(settings.followedTeamsJson) {
+        decodeRecentEntries(settings.followedTeamsJson)
+            .mapNotNull { TeamDirectory.keyForInLeague("basketball/nba", it.name) }
+            .toSet()
+    }
+
+    val displayList = remember(ui.trades, ui.shams, ui.tab, ui.followOnly, ui.teamKeys, ui.includeOfficialOther, followedKeys) {
+        TradeHubLogic.filterEntries(
+            trades = ui.trades,
+            shams = ui.shams,
+            tab = ui.tab,
+            followOnly = ui.followOnly,
+            followedTeamKeys = followedKeys,
+            selectedTeamKeys = ui.teamKeys,
+            includeOfficialOther = ui.includeOfficialOther,
+        )
+    }
+    val filterActive = ui.followOnly || ui.teamKeys.isNotEmpty() || ui.includeOfficialOther
+
+    fun canNotifyNow(): Boolean {
+        val enabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        val perm = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        return enabled && perm
+    }
+
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted && canNotifyNow()) {
+            LiquidToastBus.show("已开启交易达成通知")
+            scope.launch { TradeAlertManager.enableTradeAlert(context.applicationContext) }
+        } else {
+            LiquidToastBus.show("未获得通知权限，可在系统设置中开启")
+        }
+    }
+
+    val onToggleTradeAlert: (Boolean) -> Unit = { enable ->
+        if (!enable) {
+            TradeAlertManager.disableTradeAlert(context.applicationContext)
+            LiquidToastBus.show("已关闭交易达成通知")
+        } else if (canNotifyNow()) {
+            LiquidToastBus.show("已开启交易达成通知")
+            scope.launch { TradeAlertManager.enableTradeAlert(context.applicationContext) }
+        } else if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            LiquidToastBus.show("未获得通知权限，可在系统设置中开启")
+        }
+    }
+
+    Box(modifier = modifier) {
+    SubPageScaffold(
+        title = "交易与流言",
+        onBack = onBack,
+        rightAction = { bd ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box {
+                    TopBarIconButton(
+                        iconPath = AppIcons.Bell,
+                        contentDescription = "交易达成通知",
+                        onClick = { onToggleTradeAlert(!settings.tradeAlertEnabled) },
+                        backdrop = bd,
+                    )
+                    if (settings.tradeAlertEnabled) {
+                        Box(
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 5.dp, end = 5.dp)
+                                .size(6.dp)
+                                .background(colors.accent, CircleShape),
+                        )
+                    }
+                }
+                Box {
+                    TopBarIconButton(
+                        iconPath = AppIcons.Filter,
+                        contentDescription = "筛选",
+                        onClick = { showFilterSheet = true },
+                        backdrop = bd,
+                    )
+                    if (filterActive) {
+                        Box(
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 5.dp, end = 5.dp)
+                                .size(6.dp)
+                                .background(colors.accent, CircleShape),
+                        )
+                    }
+                }
+            }
+        },
+    ) { pad ->
+        val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val listState = rememberLazyListState()
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .pullToRefresh(
+                    isRefreshing = ui.refreshing,
+                    onRefresh = { vm.refresh() },
+                    indicatorTopPadding = statusTop + 64.dp,
+                ),
+            contentPadding = pad,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            overscrollEffect = null,
+        ) {
+            item(key = "th_seg", contentType = "seg") {
+                LargeSegmentedControl(
+                    options = listOf("全部", "交易达成", "流言爆料"),
+                    selectedIndex = ui.tab,
+                    onSelected = { vm.selectTab(it) },
+                    modifier = Modifier.fillMaxWidth(),
+                    backdrop = null,
+                )
+            }
+
+            val allEmpty = ui.trades.isEmpty() && ui.shams.isEmpty()
+            val bothFailed = ui.txFailed && ui.shamsFailed && allEmpty
+            if ((ui.txFailed || ui.shamsFailed) && !bothFailed) {
+                item(key = "th_partial_err", contentType = "notice") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 44.dp)
+                            .liquidRowPress(RoundedCornerShape(12.dp), role = Role.Button) { vm.refresh() },
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        BasicText(
+                            text = "部分数据源暂不可用 · 点击重试",
+                            style = thText(colors.accentText, 12, 16, FontWeight.Medium),
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    }
+                }
+            }
+
+            if (ui.loading && allEmpty) {
+                item(key = "th_skeleton", contentType = "skeleton") {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        repeat(3) {
+                            ThSkeletonCard()
+                        }
+                    }
+                }
+            } else if (bothFailed) {
+                item(key = "th_all_error", contentType = "error") {
+                    ErrorRetryCard(
+                        message = "交易与流言数据加载失败，请检查网络后重试",
+                        onRetry = { vm.refresh() },
+                    )
+                }
+            } else if (displayList.isEmpty()) {
+                if (filterActive) {
+                    item(key = "th_empty_filter", contentType = "empty") {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            BasicText("暂无符合筛选条件的动态", style = thText(colors.text2, 14, 20), maxLines = 1)
+                            Spacer(Modifier.height(12.dp))
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .widthIn(min = 44.dp)
+                                    .liquidRowPress(Capsule(), role = Role.Button) { vm.resetFilters() },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    Modifier
+                                        .height(34.dp)
+                                        .solidGlassButton(Capsule())
+                                        .padding(horizontal = 14.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    BasicText("重置筛选", style = thText(colors.accentText, 13, 18, FontWeight.Medium), maxLines = 1, softWrap = false)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    item(key = "th_empty", contentType = "empty") {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            BasicText("暂无交易与流言数据", style = thText(colors.text2, 14, 20), maxLines = 1)
+                            Spacer(Modifier.height(12.dp))
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .widthIn(min = 44.dp)
+                                    .liquidRowPress(Capsule(), role = Role.Button) { vm.refresh() },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    Modifier
+                                        .height(34.dp)
+                                        .solidGlassButton(Capsule())
+                                        .padding(horizontal = 14.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    BasicText("重试", style = thText(colors.accentText, 13, 18, FontWeight.Medium), maxLines = 1, softWrap = false)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                items(
+                    items = displayList,
+                    key = { it.id },
+                    contentType = { it.entryType },
+                ) { entry ->
+                    when {
+                        entry.entryType == "trade" -> TradeEntryCard(
+                            entry = entry,
+                            expanded = entry.id in ui.expandedIds,
+                            onToggleExpand = { vm.toggleExpand(entry.id) },
+                            onOpenTeam = onOpenTeam,
+                        )
+                        entry.entryType == "official_other" -> OfficialOtherCard(
+                            entry = entry,
+                            zhText = ui.translations[entry.id],
+                            manualOriginal = entry.id in ui.originalIds,
+                            translateFailed = entry.id in ui.translationFailedIds,
+                            onToggleOriginal = { vm.toggleOriginal(entry.id) },
+                            onOpenTeam = onOpenTeam,
+                        )
+                        else -> ShamsCard(
+                            entry = entry,
+                            zhText = ui.translations[entry.id],
+                            manualOriginal = entry.id in ui.originalIds,
+                            translateFailed = entry.id in ui.translationFailedIds,
+                            onToggleOriginal = { vm.toggleOriginal(entry.id) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+    }
+
+    if (showFilterSheet) {
+        TradeFilterSheet(
+            followOnly = ui.followOnly,
+            teamKeys = ui.teamKeys,
+            includeOfficialOther = ui.includeOfficialOther,
+            onFollowOnlyChange = { v -> vm.setFollowOnly(v) },
+            onIncludeOtherChange = { v -> vm.setIncludeOfficialOther(v) },
+            onToggleTeam = { vm.toggleTeamKey(it) },
+            onReset = { vm.resetFilters() },
+            onDismiss = { showFilterSheet = false },
+        )
+    }
+}
+
+@Composable
+private fun ThSkeletonCard() {
+    val colors = LiquidTheme.colors
+    Column(
+        modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.width(84.dp).height(16.dp).clip(RoundedCornerShape(6.dp)).background(colors.innerFill))
+        Box(Modifier.fillMaxWidth().height(16.dp).clip(RoundedCornerShape(6.dp)).background(colors.innerFill))
+        Box(Modifier.fillMaxWidth(0.68f).height(16.dp).clip(RoundedCornerShape(6.dp)).background(colors.innerFill))
+        Box(Modifier.width(110.dp).height(14.dp).clip(RoundedCornerShape(6.dp)).background(colors.innerFill))
+    }
+}
+
+@Composable
+private fun TradeEntryCard(
+    entry: TradeHubEntry,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onOpenTeam: (TeamDetailRoute) -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    val nowMs = remember(entry.id, entry.timeMs) { System.currentTimeMillis() }
+    val twoWay = entry.teamAGets.isNotEmpty() && entry.teamBGets.isNotEmpty()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassCard(20.dp)
+            .liquidRowPress(RoundedCornerShape(20.dp), role = Role.Button, onClick = onToggleExpand)
+            .padding(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(entry.kindLabel, style = thText(colors.accentText, 13, 18, FontWeight.SemiBold), maxLines = 1)
+            BasicText(TradeHubLogic.timeLabel(entry.timeMs, nowMs), style = thText(colors.text3, 12, 16), maxLines = 1)
+        }
+
+        if (twoWay) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                TradeSideColumn(
+                    name = entry.teamACn,
+                    logo = entry.teamALogo,
+                    espnTeamId = entry.teamAId,
+                    assets = entry.teamAGets,
+                    onOpenTeam = onOpenTeam,
+                    modifier = Modifier.weight(1f),
+                    alignEnd = false,
+                    actionLabel = entry.teamAActionLabel,
+                )
+                Box(
+                    modifier = Modifier.width(44.dp).height(44.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier.size(30.dp).background(colors.innerFill, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AppIcon(pathData = AppIcons.Swap, tint = colors.accentText, size = 16.dp, strokeWidth = 1.8f)
+                    }
+                }
+                TradeSideColumn(
+                    name = entry.teamBCn,
+                    logo = entry.teamBLogo,
+                    espnTeamId = entry.teamBId,
+                    assets = entry.teamBGets,
+                    onOpenTeam = onOpenTeam,
+                    modifier = Modifier.weight(1f),
+                    alignEnd = true,
+                    actionLabel = entry.teamBActionLabel,
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+                    .heightIn(min = 44.dp)
+                    .then(
+                        if (entry.teamAId.isNotBlank()) {
+                            Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(role = Role.Button) {
+                                    onOpenTeam(TeamDetailRoute(entry.teamAId, entry.teamACn, entry.teamALogo))
+                                }
+                        } else Modifier,
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MatchTeamBadge(entry.teamALogo, entry.teamACn, size = 24.dp)
+                Spacer(Modifier.width(8.dp))
+                BasicText(entry.teamACn, style = thText(colors.text1, 15, 20, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            val oneWayLines = entry.teamAGets.ifEmpty { listOf(entry.rawText) }.filter { it.isNotBlank() }
+            if (oneWayLines.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    oneWayLines.take(4).forEach { line ->
+                        BasicText(line, style = thText(colors.text1, 13, 18), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            BasicText(
+                text = entry.rawText,
+                style = thText(colors.text3, 12, 16),
+                maxLines = if (expanded) Int.MAX_VALUE else 1,
+                softWrap = expanded,
+                overflow = if (expanded) TextOverflow.Visible else TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TradeSideColumn(
+    name: String,
+    logo: String?,
+    espnTeamId: String,
+    assets: List<String>,
+    onOpenTeam: (TeamDetailRoute) -> Unit,
+    modifier: Modifier = Modifier,
+    alignEnd: Boolean = false,
+    actionLabel: String = "得到",
+) {
+    val colors = LiquidTheme.colors
+    Column(
+        modifier = modifier,
+        horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
+    ) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = 44.dp)
+                .then(
+                    if (espnTeamId.isNotBlank()) {
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button) { onOpenTeam(TeamDetailRoute(espnTeamId, name, logo)) }
+                    } else Modifier,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (alignEnd) {
+                BasicText(actionLabel, style = thText(colors.text3, 11, 13), maxLines = 1, softWrap = false)
+                Spacer(Modifier.width(6.dp))
+                BasicText(
+                    text = name,
+                    style = thText(colors.text1, 15, 20, FontWeight.SemiBold),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Spacer(Modifier.width(7.dp))
+                MatchTeamBadge(logo, name, size = 24.dp)
+            } else {
+                MatchTeamBadge(logo, name, size = 24.dp)
+                Spacer(Modifier.width(7.dp))
+                BasicText(
+                    text = name,
+                    style = thText(colors.text1, 15, 20, FontWeight.SemiBold),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Spacer(Modifier.width(6.dp))
+                BasicText(actionLabel, style = thText(colors.text3, 11, 13), maxLines = 1, softWrap = false)
+            }
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+            horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
+        ) {
+            assets.take(4).forEach { asset ->
+                val draftLike = isDraftLikeAsset(asset)
+                BasicText(
+                    text = asset,
+                    style = (if (draftLike) thText(colors.text2, 13, 18, FontWeight.Normal) else thText(colors.text1, 13, 18, FontWeight.Medium))
+                        .copy(textAlign = if (alignEnd) TextAlign.End else TextAlign.Start),
+                    modifier = Modifier.fillMaxWidth(),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (assets.size > 4) {
+                BasicText("等 ${assets.size} 项", style = thText(colors.text3, 12, 16), maxLines = 1, softWrap = false)
+            }
+        }
+    }
+}
+
+@Composable
+private fun OfficialOtherCard(
+    entry: TradeHubEntry,
+    zhText: String?,
+    manualOriginal: Boolean,
+    translateFailed: Boolean,
+    onToggleOriginal: () -> Unit,
+    onOpenTeam: (TeamDetailRoute) -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    val nowMs = remember(entry.id, entry.timeMs) { System.currentTimeMillis() }
+    val hasZh = !zhText.isNullOrBlank()
+    val isOriginal = manualOriginal || !hasZh
+    val bodyText = if (isOriginal) entry.rawText else zhText.orEmpty()
+    val statusText = when {
+        !hasZh && translateFailed -> "翻译暂不可用"
+        !hasZh && manualOriginal -> "英文原文"
+        !hasZh -> "翻译中…"
+        isOriginal -> "英文原文"
+        else -> "机器翻译"
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassCard(20.dp)
+            .padding(start = 14.dp, end = 14.dp, top = 13.dp, bottom = 8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(entry.kindLabel, style = thText(colors.text2, 13, 18, FontWeight.SemiBold), maxLines = 1)
+            BasicText(TradeHubLogic.timeLabel(entry.timeMs, nowMs), style = thText(colors.text3, 12, 16), maxLines = 1)
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp)
+                .heightIn(min = 44.dp)
+                .then(
+                    if (entry.teamAId.isNotBlank()) {
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button) {
+                                onOpenTeam(TeamDetailRoute(entry.teamAId, entry.teamACn, entry.teamALogo))
+                            }
+                    } else Modifier,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MatchTeamBadge(entry.teamALogo, entry.teamACn, size = 24.dp)
+            Spacer(Modifier.width(8.dp))
+            BasicText(entry.teamACn, style = thText(colors.text1, 15, 20, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        BasicText(
+            text = bodyText,
+            style = thText(colors.text1, 14, 20),
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                text = statusText,
+                style = thText(colors.text3, 12, 16),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (hasZh) {
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .widthIn(min = 44.dp)
+                        .liquidRowPress(RoundedCornerShape(8.dp), role = Role.Button, onClick = onToggleOriginal),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        text = if (isOriginal) "查看译文" else "查看原文",
+                        style = thText(colors.accentText, 14, 20, FontWeight.Medium),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShamsCard(
+    entry: TradeHubEntry,
+    zhText: String?,
+    manualOriginal: Boolean,
+    translateFailed: Boolean,
+    onToggleOriginal: () -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    val context = LocalContext.current
+    val nowMs = remember(entry.id, entry.timeMs) { System.currentTimeMillis() }
+    val hasZh = !zhText.isNullOrBlank()
+    val isOriginal = manualOriginal || !hasZh
+    val bodyText = if (isOriginal) entry.rawText else zhText.orEmpty()
+
+    val statusText = when {
+        !hasZh && translateFailed -> "翻译暂不可用"
+        !hasZh && manualOriginal -> "英文原文"
+        !hasZh -> "翻译中…"
+        isOriginal -> "英文原文"
+        else -> "机器翻译"
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassCard(20.dp)
+            .padding(start = 14.dp, end = 14.dp, top = 13.dp, bottom = 8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText("Shams 爆料", style = thText(colors.accentText, 13, 18, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                entry.relatedLogoUrls.take(3).forEachIndexed { idx, logo ->
+                    MatchTeamBadge(
+                        logoUrl = logo,
+                        teamName = entry.relatedTeamKeys.getOrNull(idx).orEmpty(),
+                        size = 18.dp,
+                        modifier = if (idx > 0) Modifier.padding(start = 2.dp) else Modifier,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                BasicText(TradeHubLogic.timeLabel(entry.timeMs, nowMs), style = thText(colors.text3, 12, 16), maxLines = 1, softWrap = false)
+            }
+        }
+
+        BasicText(
+            text = bodyText,
+            style = thText(colors.text1, 15, 22, FontWeight.Normal),
+            modifier = Modifier.padding(top = 8.dp),
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                text = statusText,
+                style = thText(colors.text3, 12, 16),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (hasZh) {
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .widthIn(min = 44.dp)
+                        .liquidRowPress(RoundedCornerShape(8.dp), role = Role.Button, onClick = onToggleOriginal),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        text = if (isOriginal) "查看译文" else "查看原文",
+                        style = thText(colors.accentText, 14, 20, FontWeight.Medium),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+            if (isOriginal && entry.webUrl.isNotBlank()) {
+                Spacer(Modifier.width(14.dp))
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .widthIn(min = 44.dp)
+                        .liquidRowPress(RoundedCornerShape(8.dp), role = Role.Button) {
+                            val ok = runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(entry.webUrl)))
+                            }.isSuccess
+                            if (!ok) LiquidToastBus.show("未找到可打开链接的应用")
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText("原帖 ↗", style = thText(colors.text2, 13, 18, FontWeight.Medium), maxLines = 1, softWrap = false)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TradeFilterSheet(
+    followOnly: Boolean,
+    teamKeys: Set<String>,
+    includeOfficialOther: Boolean,
+    onFollowOnlyChange: (Boolean) -> Unit,
+    onIncludeOtherChange: (Boolean) -> Unit,
+    onToggleTeam: (String) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val maxPanelH = maxHeight - 96.dp
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(LiquidDialogOverlayColor(colors.isDark))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { onDismiss() },
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 20.dp)
+                    .fillMaxWidth(),
+            ) {
+                LiquidDialogPanel(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = maxPanelH)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 14.dp)
+                            .padding(bottom = 14.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().height(28.dp).padding(top = 8.dp),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(36.dp)
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(if (colors.isDark) Color(0xFF636366) else Color(0xFFC7C7CC)),
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            BasicText("筛选", style = thText(colors.text1, 17, 22, FontWeight.SemiBold), maxLines = 1)
+                            Spacer(Modifier.weight(1f))
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .widthIn(min = 44.dp)
+                                    .liquidRowPress(Capsule(), role = Role.Button, onClick = onReset),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                BasicText("重置", style = thText(colors.accentText, 14, 20, FontWeight.Medium), maxLines = 1, softWrap = false)
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(colors.innerFill),
+                        ) {
+                            TradeSwitchRow(
+                                title = "只看我的关注球队",
+                                checked = followOnly,
+                                onCheckedChange = onFollowOnlyChange,
+                            )
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp)
+                                    .height(0.5.dp)
+                                    .background(colors.hairline),
+                            )
+                            TradeSwitchRow(
+                                title = "包含官方签约 / 裁减记录",
+                                checked = includeOfficialOther,
+                                onCheckedChange = onIncludeOtherChange,
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            BasicText("指定球队", style = thText(colors.text2, 13, 18, FontWeight.SemiBold), maxLines = 1)
+                            BasicText("不选为全部球队", style = thText(colors.text3, 12, 16), maxLines = 1)
+                        }
+
+                        Column(modifier = Modifier.alpha(if (followOnly) 0.45f else 1f)) {
+                            ALL_NBA_TEAM_KEYS.chunked(4).forEach { rowKeys ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    rowKeys.forEach { key ->
+                                        val cn = TeamDirectory.cnNameForKey(key) ?: key.removePrefix("nba:")
+                                        val selected = key in teamKeys
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(44.dp)
+                                                .clickable(
+                                                    enabled = !followOnly,
+                                                    role = Role.Button,
+                                                    onClick = { onToggleTeam(key) },
+                                                ),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(36.dp)
+                                                    .then(
+                                                        if (selected) {
+                                                            Modifier.solidGlassButton(Capsule())
+                                                        } else {
+                                                            Modifier
+                                                                .clip(Capsule())
+                                                                .background(colors.innerFill)
+                                                                .border(1.dp, colors.hairline, Capsule())
+                                                        },
+                                                    )
+                                                    .padding(horizontal = 3.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.Center,
+                                            ) {
+                                                MatchTeamBadge(
+                                                    logoUrl = TradeHubLogic.nbaLogoUrlForKey(key),
+                                                    teamName = cn,
+                                                    size = 16.dp,
+                                                )
+                                                Spacer(Modifier.width(3.dp))
+                                                BasicText(
+                                                    text = cn,
+                                                    style = if (selected) {
+                                                        thText(colors.accentText, 12, 16, FontWeight.SemiBold)
+                                                    } else {
+                                                        thText(colors.text1, 12, 16, FontWeight.Normal)
+                                                    },
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (rowKeys.size < 4) {
+                                        repeat(4 - rowKeys.size) {
+                                            Spacer(Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        SectionFooter("开启「只看我的关注球队」时手动选队不生效，手动选队会自动关闭该开关。球队筛选同时作用于官方交易与 Shams 爆料。")
+
+                        Spacer(Modifier.height(8.dp))
+                        LiquidDialogButton(
+                            text = "完成",
+                            primary = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = onDismiss,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TradeSwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    val view = LocalView.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .toggleable(
+                value = checked,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Switch,
+                onValueChange = { v -> if (hapticsEnabled) view.performHapticFeedback(AppHapticLogic.constantForToggle()); onCheckedChange(v) },
+            )
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        BasicText(
+            title,
+            style = thText(colors.text1, 17, 22),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(12.dp))
+        GlassSwitch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            reduceMotion = LocalMotionReduced.current,
+        )
+    }
+}

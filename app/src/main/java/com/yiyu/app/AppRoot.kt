@@ -38,9 +38,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.MutableState
 import androidx.compose.foundation.layout.widthIn
 import com.yiyu.app.remind.MatchReminderManager
 import com.yiyu.app.remind.MatchResultReminderManager
+import com.yiyu.app.remind.TradeAlertLogic
+import com.yiyu.app.remind.TradeAlertManager
 import com.yiyu.app.ui.components.LiquidDialogButton
 import com.yiyu.app.ui.components.LiquidDialogOverlayColor
 import com.yiyu.app.ui.components.LiquidDialogPanel
@@ -51,6 +54,8 @@ import com.yiyu.app.ui.navigation.HomeChannelsRoute
 import com.yiyu.app.ui.navigation.LeagueDisplayPrefsRoute
 import com.yiyu.app.ui.navigation.MatchRemindersRoute
 import com.yiyu.app.ui.navigation.MatchResultRemindersRoute
+import com.yiyu.app.ui.navigation.TradeHubRoute
+import com.yiyu.app.ui.navigation.ReminderHubRoute
 import com.yiyu.app.ui.navigation.MatchReportRoute
 import com.yiyu.app.ui.navigation.RecentHistoryRoute
 import com.yiyu.app.ui.navigation.SavedThreadsRoute
@@ -61,6 +66,10 @@ import com.yiyu.app.ui.screens.HomeChannelPrefsScreen
 import com.yiyu.app.ui.screens.LeagueDisplayPrefsScreen
 import com.yiyu.app.ui.screens.MatchRemindersScreen
 import com.yiyu.app.ui.screens.MatchResultRemindersScreen
+import com.yiyu.app.ui.screens.TradeHubScreen
+import com.yiyu.app.ui.screens.ReminderHubScreen
+import com.yiyu.app.ui.state.TradeHubViewModel
+import kotlinx.coroutines.launch
 import com.yiyu.app.ui.screens.RecentHistoryScreen
 import com.yiyu.app.ui.screens.SavedThreadsScreen
 import com.yiyu.app.ui.screens.UsageOptionScreen
@@ -136,7 +145,7 @@ import com.yiyu.app.ui.state.ThreadDetailViewModel
 import com.yiyu.app.ui.state.TeamFilterViewModel
 
 @Composable
-fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? = null) {
+fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? = null, externalTradeTab: MutableState<Int?>? = null) {
     val settings by repo.settingsStore.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
@@ -190,6 +199,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                     reminderRestored = true
                     MatchReminderManager.rescheduleAllOnAppStart(context.applicationContext, repo.settingsStore)
                     MatchResultReminderManager.rescheduleAllOnAppStart(context.applicationContext, repo.settingsStore)
+                    TradeAlertManager.ensureScheduledOnAppStart(context.applicationContext, repo.settingsStore)
                 }
             }
         }
@@ -198,6 +208,33 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
             if (settings.disclaimerAccepted && r != null && backStack.lastOrNull() != r) {
                 backStack.add(r)
             }
+        }
+        LaunchedEffect(externalTradeTab?.value, settings.disclaimerAccepted) {
+            val tab = externalTradeTab?.value
+            if (settings.disclaimerAccepted && tab != null) {
+                if (backStack.lastOrNull() !is TradeHubRoute) {
+                    backStack.add(TradeHubRoute(initialTab = tab))
+                }
+                externalTradeTab?.value = null
+            }
+        }
+        LaunchedEffect(settings.disclaimerAccepted) {
+            if (!settings.disclaimerAccepted) return@LaunchedEffect
+            AppForegroundTracker.foregroundFlow
+                .collect { fg ->
+                    if (fg) {
+                        val st = repo.settingsStore.settings.value
+                        val now = System.currentTimeMillis()
+                        if (st.tradeAlertEnabled && now - st.tradeAlertLastCheckMs >= 5 * 60_000L) {
+                            launch {
+                                TradeAlertManager.checkNow(context.applicationContext, isBaselineIfEmpty = false, forceEnableCheck = false)
+                                if (repo.settingsStore.settings.value.tradeAlertEnabled) {
+                                    TradeAlertManager.scheduleNext(context.applicationContext, System.currentTimeMillis() + TradeAlertLogic.POLL_INTERVAL_MS)
+                                }
+                            }
+                        }
+                    }
+                }
         }
         LaunchedEffect(updateController.notice) {
             val msg = updateController.notice ?: return@LaunchedEffect
@@ -256,6 +293,8 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         onOpenRemindLead = { if (backStack.lastOrNull() != UsageOptionRoute("remindLead")) backStack.add(UsageOptionRoute("remindLead")) },
                                         onOpenHomeChannels = { if (backStack.lastOrNull() !is HomeChannelsRoute) backStack.add(HomeChannelsRoute) },
                                         onOpenResultReminders = { if (backStack.lastOrNull() !is MatchResultRemindersRoute) backStack.add(MatchResultRemindersRoute) },
+                                        onOpenTradeHub = { if (backStack.lastOrNull() !is TradeHubRoute) backStack.add(TradeHubRoute()) },
+                                        onOpenReminderHub = { if (backStack.lastOrNull() !is ReminderHubRoute) backStack.add(ReminderHubRoute) },
                                         onShareReport = { day, csv -> backStack.add(MatchReportRoute(day, csv)) },
                                     )
                                 }
@@ -409,6 +448,25 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         settingsStore = repo.settingsStore,
                                         onBack = pop,
                                         onOpenMatch = { r -> backStack.add(r) },
+                                    )
+                                }
+
+                                entry<TradeHubRoute> { key ->
+                                    TradeHubScreen(
+                                        vm = viewModel(key = "trade_hub_${key.initialTab}", factory = SimpleVmFactory { TradeHubViewModel(repo, key.initialTab) }),
+                                        settingsStore = repo.settingsStore,
+                                        onBack = pop,
+                                        onOpenTeam = { r -> backStack.add(r) },
+                                    )
+                                }
+
+                                entry<ReminderHubRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion) {
+                                    ReminderHubScreen(
+                                        settingsStore = repo.settingsStore,
+                                        onBack = pop,
+                                        onOpenPreList = { backStack.add(MatchRemindersRoute) },
+                                        onOpenResList = { backStack.add(MatchResultRemindersRoute) },
+                                        onOpenLead = { backStack.add(UsageOptionRoute("remindLead")) },
                                     )
                                 }
 

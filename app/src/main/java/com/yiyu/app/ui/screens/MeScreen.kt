@@ -79,12 +79,10 @@ import com.yiyu.app.ui.navigation.AppearanceRoute
 import com.yiyu.app.ui.navigation.FollowHubRoute
 import com.yiyu.app.ui.navigation.HomeChannelsRoute
 import com.yiyu.app.ui.navigation.LeagueDisplayPrefsRoute
-import com.yiyu.app.ui.navigation.MatchRemindersRoute
-import com.yiyu.app.ui.navigation.MatchResultRemindersRoute
 import com.yiyu.app.ui.navigation.RecentHistoryRoute
+import com.yiyu.app.ui.navigation.ReminderHubRoute
 import com.yiyu.app.ui.navigation.SavedThreadsRoute
 import com.yiyu.app.ui.navigation.TeamDetailRoute
-import com.yiyu.app.ui.navigation.UsageOptionRoute
 import com.yiyu.app.ui.navigation.UsagePrefsRoute
 import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 
@@ -128,6 +126,7 @@ fun MeContent(
     onOpenRemindLead: () -> Unit = {},
     onOpenHomeChannels: () -> Unit = {},
     onOpenResultReminders: () -> Unit = {},
+    onOpenReminderHub: () -> Unit = {},
 ) {
     LaunchedEffect(savedThreadsStore) { savedThreadsStore?.ensureLoaded() }
     val savedItems = savedThreadsStore?.items?.collectAsStateWithLifecycle()?.value.orEmpty()
@@ -194,11 +193,7 @@ fun MeContent(
         val st = settingsStore
         if (st != null) MatchResultReminderManager.activeItems(st).size else 0
     }
-    val leadLabel = when (settings?.remindLeadMinutes) {
-        30 -> "30 分钟"
-        60 -> "1 小时"
-        else -> "15 分钟"
-    }
+
     val visLeagues = parseLeagueOrderAndVisible(settings?.leagueVisiblePaths ?: "", LEAGUE_MAIN_PATHS)
     val leagueDetail = if (visLeagues.size == 6 && (settings?.showCbaMatches ?: true) && (settings?.showOtherLeagueMatches ?: true)) {
         "全部联赛"
@@ -338,24 +333,11 @@ fun MeContent(
                     }
                     Column(
                         modifier = Modifier.fillMaxWidth()
-                            .navTransitionSource(route = MatchRemindersRoute, cornerRadius = 20.dp, containerColor = meSourceColor, sourceKey = "me_reminders")
+                            .navTransitionSource(route = ReminderHubRoute, cornerRadius = 20.dp, containerColor = meSourceColor, sourceKey = "me_reminder_hub")
                             .glassCard(20.dp),
                     ) {
-                        MeNavRow("已设开赛提醒", "$activeReminderCount 场", false, onOpenReminders)
-                    }
-                    Column(
-                        modifier = Modifier.fillMaxWidth()
-                            .navTransitionSource(route = MatchResultRemindersRoute, cornerRadius = 20.dp, containerColor = meSourceColor, sourceKey = "me_result_reminders")
-                            .glassCard(20.dp),
-                    ) {
-                        MeNavRow("已设完赛提醒", "$resultReminderCount 场", false, onClick = onOpenResultReminders)
-                    }
-                    Column(
-                        modifier = Modifier.fillMaxWidth()
-                            .navTransitionSource(route = UsageOptionRoute("remindLead"), cornerRadius = 20.dp, containerColor = meSourceColor, sourceKey = "me_remind_lead")
-                            .glassCard(20.dp),
-                    ) {
-                        MeNavRow("默认提前提醒", leadLabel, false, onOpenRemindLead)
+                        val reminderDetail = if (activeReminderCount > 0 || resultReminderCount > 0 || settings?.tradeAlertEnabled == true) "已开启" else "未开启"
+                        MeNavRow("提醒", reminderDetail, false, onOpenReminderHub)
                     }
                 }
             }

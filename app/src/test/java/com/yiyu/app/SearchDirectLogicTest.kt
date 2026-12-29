@@ -104,7 +104,7 @@ class SearchDirectLogicTest {
         assertTrue(searchFn.contains("search_mode_seg"))
 
         val appRoot = File(baseDir, "com/yiyu/app/AppRoot.kt").readText(Charsets.UTF_8)
-        assertEquals(13, appRoot.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1)
+        assertEquals(14, appRoot.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1)
         assertFalse(appRoot.contains("androidx.navigation3"))
     }
 }

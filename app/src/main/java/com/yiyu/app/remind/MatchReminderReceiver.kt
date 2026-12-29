@@ -28,6 +28,10 @@ import kotlinx.coroutines.launch
 class MatchReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action == TradeAlertManager.ACTION_POLL) {
+            handleTradePollAlarm(context)
+            return
+        }
         if (intent?.action == MatchResultReminderManager.ACTION_MATCH_RESULT_REMIND) {
             handleResultAlarm(context, intent)
             return
@@ -383,5 +387,10 @@ class MatchReminderReceiver : BroadcastReceiver() {
             .addAction(0, "关闭提醒", dismissPi)
         if (largeIcon != null) builder.setLargeIcon(largeIcon)
         return builder.build()
+    }
+
+    private fun handleTradePollAlarm(context: Context) {
+        val pendingResult = goAsync()
+        TradeAlertManager.onPollAlarm(context, pendingResult)
     }
 }

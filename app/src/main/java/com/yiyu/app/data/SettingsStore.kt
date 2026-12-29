@@ -152,6 +152,9 @@ data class AppSettings(
     val showCbaMatches: Boolean = true,
     val showOtherLeagueMatches: Boolean = true,
     val matchResultRemindersJson: String = "",
+    val tradeAlertEnabled: Boolean = false,
+    val tradeAlertSeenJson: String = "",
+    val tradeAlertLastCheckMs: Long = 0L,
 )
 
 class SettingsStore(context: Context) {
@@ -193,6 +196,9 @@ class SettingsStore(context: Context) {
         showCbaMatches = prefs.getBoolean("showCbaMatches", true),
         showOtherLeagueMatches = prefs.getBoolean("showOtherLeagueMatches", true),
         matchResultRemindersJson = prefs.getString("matchResultRemindersJson", "") ?: "",
+        tradeAlertEnabled = prefs.getBoolean("tradeAlertEnabled", false),
+        tradeAlertSeenJson = prefs.getString("tradeAlertSeenJson", "") ?: "",
+        tradeAlertLastCheckMs = prefs.getLong("tradeAlertLastCheckMs", 0L),
     )
 
     private fun update(block: (AppSettings) -> AppSettings) {
@@ -231,6 +237,9 @@ class SettingsStore(context: Context) {
             .putBoolean("showCbaMatches", next.showCbaMatches)
             .putBoolean("showOtherLeagueMatches", next.showOtherLeagueMatches)
             .putString("matchResultRemindersJson", next.matchResultRemindersJson)
+            .putBoolean("tradeAlertEnabled", next.tradeAlertEnabled)
+            .putString("tradeAlertSeenJson", next.tradeAlertSeenJson)
+            .putLong("tradeAlertLastCheckMs", next.tradeAlertLastCheckMs)
             .apply()
     }
 
@@ -257,6 +266,9 @@ class SettingsStore(context: Context) {
     fun setHomeFavSchedule(enabled: Boolean) = update { it.copy(homeFavSchedule = enabled) }
     fun setMatchRemindersJson(value: String) = update { it.copy(matchRemindersJson = value) }
     fun setMatchResultRemindersJson(value: String) = update { it.copy(matchResultRemindersJson = value) }
+    fun setTradeAlertEnabled(enabled: Boolean) = update { it.copy(tradeAlertEnabled = enabled) }
+    fun setTradeAlertSeenJson(value: String) = update { it.copy(tradeAlertSeenJson = value) }
+    fun setTradeAlertLastCheckMs(value: Long) = update { it.copy(tradeAlertLastCheckMs = value) }
     fun setRemindPermGuideShown(shown: Boolean = true) = update { it.copy(remindPermGuideShown = shown) }
 
     private fun homeChannelPoolIds(): List<String> = AppRepository.HOME_CHANNELS.map { it.id }

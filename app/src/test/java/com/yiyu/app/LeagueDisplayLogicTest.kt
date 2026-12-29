@@ -156,8 +156,9 @@ class LeagueDisplayLogicTest {
             lastIdx = idx
         }
         assertTrue(me.contains("GroupCaption(\"通知与提醒\")"))
-        assertTrue(me.indexOf("本地通知权限") < me.indexOf("已设开赛提醒", me.indexOf("本地通知权限")))
-        assertTrue(me.contains("MeNavRow(\"默认提前提醒\", leadLabel, false, onOpenRemindLead)"))
+        assertTrue(me.indexOf("本地通知权限") < me.indexOf("me_reminder_hub", me.indexOf("本地通知权限")))
+        assertTrue(me.contains("onOpenReminderHub"))
+        assertFalse(me.contains("\"已设开赛提醒\""))
 
         val up = read("com/yiyu/app/ui/screens/UsagePrefsScreens.kt")
         val upFn = up.substring(up.indexOf("fun UsagePrefsScreen("), up.indexOf("private data class UsageOptionSpec"))

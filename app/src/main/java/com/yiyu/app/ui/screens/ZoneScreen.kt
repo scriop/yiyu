@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -54,6 +55,7 @@ import com.yiyu.app.ui.liquidglass.MainTabHeaderBar
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.liquidglass.glassCapsule
+import com.yiyu.app.ui.liquidglass.solidGlassButton
 import com.yiyu.app.ui.state.ZoneViewModel
 import com.yiyu.app.ui.state.favShortLabel
 import com.yiyu.app.ui.state.pickFavTopics
@@ -65,6 +67,8 @@ fun ZoneContent(
     onOpenBoard: (url: String, name: String) -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    onOpenTradeHub: () -> Unit = {},
+    tradePreviewText: String? = null,
 ) {
     val state by vm.ui.collectAsStateWithLifecycle()
     val colors = LiquidTheme.colors
@@ -169,6 +173,57 @@ fun ZoneContent(
                                 .fillMaxWidth()
                                 .glassCard(26.dp),
                         ) {
+                            if (cat.name == "NBA" && state.query.isBlank()) {
+                                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(colors.innerFill)
+                                            .liquidRowPress(RoundedCornerShape(16.dp), role = Role.Button, onClick = onOpenTradeHub)
+                                            .padding(horizontal = 12.dp, vertical = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(38.dp)
+                                                .solidGlassButton(RoundedCornerShape(11.dp)),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            AppIcon(pathData = AppIcons.Swap, tint = colors.accentText, size = 20.dp, strokeWidth = 1.8f)
+                                        }
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                BasicText(
+                                                    text = "交易与流言",
+                                                    style = TextStyle(color = colors.text1, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                )
+                                                Spacer(Modifier.width(8.dp))
+                                                BasicText(
+                                                    text = "已达成 · Shams 爆料",
+                                                    style = TextStyle(color = colors.accentText, fontSize = 11.sp, fontWeight = FontWeight.Normal, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                )
+                                            }
+                                            Spacer(Modifier.height(3.dp))
+                                            BasicText(
+                                                text = tradePreviewText?.takeIf { it.isNotBlank() } ?: "官方交易达成 · Shams 一手爆料聚合",
+                                                style = TextStyle(color = colors.text3, fontSize = 12.sp, fontWeight = FontWeight.Normal, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        Spacer(Modifier.width(8.dp))
+                                        AppIcon(pathData = AppIcons.Chevron, tint = colors.text3, size = 16.dp, strokeWidth = 2f)
+                                    }
+                                }
+                                HairlineSeparator(startInset = 16.dp)
+                            }
                             shownTopics.forEachIndexed { idx, topic ->
                                 TopicRow(topic = topic, onClick = { onOpenBoard(topic.url, topic.name) })
                                 if (idx < shownTopics.lastIndex) {
