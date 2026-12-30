@@ -60,8 +60,8 @@ class AppRepository(
     val savedThreadsStore: SavedThreadsStore by lazy { SavedThreadsStore(DiskCache(java.io.File(appContext.cacheDir, "saved_threads_cache"))) }
     private val tradeCache = DiskCache(java.io.File(appContext.cacheDir, "trade_hub_cache"))
     private val playerTeamExtCache = DiskCache(java.io.File(appContext.cacheDir, "player_team_ext_cache"))
-    private val tradeTranslateCache = DiskCache(java.io.File(appContext.cacheDir, "trade_translate_cache"))
-    private val tradePlayerNameCache = DiskCache(java.io.File(appContext.cacheDir, "trade_player_name_cache"))
+    private val tradeTranslateCache = DiskCache(java.io.File(appContext.cacheDir, "trade_translate_cache"), maxFiles = 2000)
+    private val tradePlayerNameCache = DiskCache(java.io.File(appContext.cacheDir, "trade_player_name_cache"), maxFiles = 2000)
     private val rosterBulkSyncMutex = Mutex()
     private val tradeTranslator = TradeTranslator(tradeTranslateCache) { chunk ->
         httpGet(
@@ -448,14 +448,14 @@ class AppRepository(
                 memoryGet<String>(memKey, 60_000L)?.let { return@runCatching TradeHubLogic.parseTransactions(it, playerCn) }
                 tradeCache.read(diskKey, 120_000L)?.let { return@runCatching TradeHubLogic.parseTransactions(it, playerCn) }
             }
-            val url = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/transactions?limit=50"
+            val url = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/transactions?limit=100"
             val raw = httpGet(
                 url,
                 ua = ESPN_UA,
                 referer = "https://www.espn.com/",
                 isHupu = false,
                 connectTimeoutSec = 10,
-                readTimeoutSec = 12,
+                readTimeoutSec = 15,
             )
             val valid = raw != null && raw.trimStart().startsWith("{") &&
                 runCatching { org.json.JSONObject(raw).has("transactions") }.getOrDefault(false)
@@ -486,7 +486,7 @@ class AppRepository(
                 .addQueryParameter("defaultsort", "")
                 .addQueryParameter("enable", "peers")
                 .addQueryParameter("lang", "en")
-                .addQueryParameter("limit", "20")
+                .addQueryParameter("limit", "30")
                 .addQueryParameter("logosize", "")
                 .addQueryParameter("pubkey", "contributor-page")
                 .addQueryParameter("region", "us")
@@ -510,6 +510,63 @@ class AppRepository(
             } else {
                 error("Shams 数据加载失败")
             }
+        }
+    }
+
+    suspend fun loadNbaInjuriesHub(forceRefresh: Boolean = false): Result<List<NbaInjuryTeamGroup>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val memKey = "nba_injuries_hub_v1"
+            val diskKey = "nba_injuries_hub_raw_v1"
+            val parse: (String) -> List<NbaInjuryTeamGroup> = { raw ->
+                parseInjuriesHub(raw) { en -> runCatching { playerCnFor(en) }.getOrNull() }
+            }
+            if (!forceRefresh) {
+                memoryGet<String>(memKey, 60_000L)?.let { return@runCatching parse(it) }
+                playerTeamExtCache.read(diskKey, 30 * 60_000L)?.let { return@runCatching parse(it) }
+            }
+            val url = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/injuries"
+            val raw = httpGet(
+                url,
+                ua = ESPN_UA,
+                referer = "https://www.espn.com/",
+                isHupu = false,
+                connectTimeoutSec = 10,
+                readTimeoutSec = 12,
+            )
+            val valid = raw != null && raw.trimStart().startsWith("{") &&
+                runCatching { org.json.JSONObject(raw).has("injuries") }.getOrDefault(false)
+            if (raw != null && valid) {
+                memoryPut(memKey, raw)
+                playerTeamExtCache.write(diskKey, raw)
+                parse(raw)
+            } else {
+                playerTeamExtCache.readAnyAge(diskKey)?.let { old -> return@runCatching parse(old) }
+                error("伤病数据加载失败")
+            }
+        }
+    }
+
+    suspend fun loadNbaScoreboardEventsForResultCheck(dateStr: String): List<EspnEvent> = withContext(Dispatchers.IO) {
+        if (dateStr.length != 8 || !dateStr.all { it.isDigit() }) return@withContext emptyList()
+        val url = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=$dateStr"
+        val raw = try {
+            httpGet(
+                url,
+                ua = ESPN_UA,
+                referer = "https://www.espn.com/",
+                isHupu = false,
+                connectTimeoutSec = 6,
+                readTimeoutSec = 8,
+            )
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            null
+        }
+        if (raw != null && raw.trimStart().startsWith("{")) {
+            runCatching { EspnParser.parseScoreboard(raw, "basketball/nba") }.getOrDefault(emptyList())
+        } else {
+            emptyList()
         }
     }
 

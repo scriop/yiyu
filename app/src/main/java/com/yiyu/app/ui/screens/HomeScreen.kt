@@ -21,7 +21,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
@@ -30,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yiyu.app.data.AppRepository
+import com.yiyu.app.data.filterBlockedFeedItems
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.CompactFeedCard
 import com.yiyu.app.ui.components.ErrorRetryCard
@@ -55,12 +58,19 @@ fun HomeContent(
     modifier: Modifier = Modifier,
     motionReduced: Boolean = false,
     favHeader: (@Composable () -> Unit)? = null,
+    blockedKeywords: List<String> = emptyList(),
 ) {
     val state by vm.ui.collectAsStateWithLifecycle()
     val channels = state.visibleChannels.ifEmpty { AppRepository.HOME_CHANNELS }
     val channel = channels.getOrElse(state.selectedIndex) { channels[0] }
     val page = state.pages[channel.id]
     val items = page?.items.orEmpty()
+    var showBlockedTemp by remember { mutableStateOf(false) }
+    val homeFilterPair = remember(items, blockedKeywords, showBlockedTemp) {
+        if (showBlockedTemp) items to 0 else filterBlockedFeedItems(items, blockedKeywords)
+    }
+    val visibleItems = homeFilterPair.first
+    val hiddenBlockedCount = homeFilterPair.second
     val listState = listStates.getOrPut(channel.id) { LazyListState() }
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -129,12 +139,17 @@ fun HomeContent(
                     }
                 }
                 else -> {
-                    items(items = items, key = { it.tid }, contentType = { "feed" }) { item ->
+                    items(items = visibleItems, key = { it.tid }, contentType = { "feed" }) { item ->
                         CompactFeedCard(
                             item = item,
                             onClick = { onOpenThread(item.tid) },
                             motionReduced = motionReduced,
                         )
+                    }
+                    if (hiddenBlockedCount > 0) {
+                        item(key = "blocked_hint_row", contentType = "blocked_hint") {
+                            BlockedFeedHintRow(hiddenCount = hiddenBlockedCount, onShowTemp = { showBlockedTemp = true })
+                        }
                     }
                 }
             }

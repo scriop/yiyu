@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.shapes.Capsule
 import com.yiyu.app.data.SettingsStore
+import com.yiyu.app.data.decodeBlockedThreadKeywords
 import com.yiyu.app.remind.MatchReminderManager
 import com.yiyu.app.remind.MatchResultReminderManager
 import com.yiyu.app.ui.components.AppIcon
@@ -137,6 +138,7 @@ fun UsagePrefsScreen(
     onOpenStartupPicker: () -> Unit,
     onOpenSportPicker: () -> Unit,
     motionReduced: Boolean = false,
+    onOpenBlockedKeywords: () -> Unit = {},
 ) {
     val settings by settingsStore.settings.collectAsStateWithLifecycle()
 
@@ -193,6 +195,21 @@ fun UsagePrefsScreen(
                         }
                     }
                     SectionFooter("关闭自动应用后，已选球队仍保留，可在比赛页随时恢复筛选。首页显示关注球队赛程与比赛页筛选互不影响。")
+                }
+            }
+
+            item(key = "up_group_content", contentType = "group") {
+                Column {
+                    GroupCaption("内容与阅读")
+                    Column(Modifier.fillMaxWidth().glassCard(26.dp)) {
+                        val kwCount = decodeBlockedThreadKeywords(settings.blockedThreadKeywordsJson).size
+                        UNavRow("标题屏蔽词", if (kwCount > 0) "已设 $kwCount 个" else "未设置", onOpenBlockedKeywords)
+                        URowHairline()
+                        USwitchRow("记录帖子阅读位置", settings.recordThreadReadPosition) {
+                            settingsStore.setRecordThreadReadPosition(it)
+                        }
+                    }
+                    SectionFooter("屏蔽词与阅读位置仅保存在本机；关闭记录将清空已记页码。屏蔽在首页、专区与搜索结果的标题中生效。")
                 }
             }
         }
@@ -430,7 +447,7 @@ fun MatchResultRemindersScreen(
                                         )
                                         Spacer(Modifier.height(2.dp))
                                         BasicText(
-                                            "${com.yiyu.app.ui.components.formatFullDateTime(item.startTimeMs)} 开赛 · 预计 ${com.yiyu.app.ui.components.formatClockHm(item.triggerAtMs)} 后检查",
+                                            "${com.yiyu.app.ui.components.formatFullDateTime(item.startTimeMs)} 开赛 · 预计 ${com.yiyu.app.ui.components.formatClockHm(item.startTimeMs + com.yiyu.app.remind.MatchResultReminderLogic.durationMsOf(true))} 起检查",
                                             style = uStyle(colors.text3, 12, 16),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
@@ -460,7 +477,7 @@ fun MatchResultRemindersScreen(
                                 if (idx < items.lastIndex) URowHairline()
                             }
                         }
-                        SectionFooter("本机定时检查比分，完赛后自动推送最终比分通知；若届时未结束（如加时）将每 30 分钟重试，超过最长等待时间自动清理。")
+                        SectionFooter("预计开赛后约 2 小时起定时检查比分，若届时未结束（如加时）每 5 分钟复查一次，完赛后自动推送最终比分通知；超过最长等待时间自动清理。")
                     }
                 }
             }

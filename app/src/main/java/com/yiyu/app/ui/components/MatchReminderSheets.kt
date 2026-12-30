@@ -567,7 +567,7 @@ fun MatchReminderSheetDialog(
                                     }
                                 } else {
                                     BasicText(
-                                        text = "本机定时检查比分，若届时未结束（如加时）将每 30 分钟自动重查，完赛后立即推送最终比分通知。",
+                                        text = "本机定时检查比分，预计开赛后约 2 小时起检查；若届时未结束（如加时）将每 5 分钟自动复查，完赛后立即推送最终比分通知。",
                                         style = sText(colors.text3, 12, 16),
                                         modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
                                     )

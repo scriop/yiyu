@@ -3,7 +3,7 @@ package com.yiyu.app.data
 import java.io.File
 import java.security.MessageDigest
 
-class DiskCache(private val dir: File) {
+class DiskCache(private val dir: File, private val maxFiles: Int = 100) {
 
     init {
         if (!dir.exists()) dir.mkdirs()
@@ -44,18 +44,20 @@ class DiskCache(private val dir: File) {
     private fun readEntry(key: String): Pair<Long, String>? {
         val f = fileFor(key)
         if (!f.isFile) return null
-        return runCatching {
+        val entry = runCatching {
             val text = f.readText(Charsets.UTF_8)
             val nl = text.indexOf('\n')
             if (nl <= 0) return null
             val ts = text.substring(0, nl).trim().toLongOrNull() ?: return null
             ts to text.substring(nl + 1)
-        }.getOrNull()
+        }.getOrNull() ?: return null
+        runCatching { f.setLastModified(System.currentTimeMillis()) }
+        return entry
     }
 
-    private fun prune(maxFiles: Int = 100) {
+    private fun prune() {
         val files = dir.listFiles { f -> f.isFile && f.name.endsWith(".cache") } ?: return
-        if (files.size <= maxFiles) return
+        if (maxFiles <= 0 || files.size <= maxFiles) return
         files.sortedBy { it.lastModified() }.take(files.size - maxFiles).forEach { it.delete() }
     }
 

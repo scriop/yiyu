@@ -86,7 +86,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.kyant.shapes.Capsule
 import com.yiyu.app.data.ContentBlock
+import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.data.ThreadDetail
+import com.yiyu.app.data.decodeThreadReadProgress
+import com.yiyu.app.data.pageForThread
 import com.yiyu.app.data.ThreadReplySortLogic
 import com.yiyu.app.poster.ThreadPosterDrawSpec
 import com.yiyu.app.poster.posterImageUrls
@@ -104,14 +107,14 @@ import com.yiyu.app.ui.components.PosterPreviewDialog
 import com.yiyu.app.ui.components.RichTextContent
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.components.formatCompactCount
+import com.yiyu.app.ui.components.liquidButtonPress
 import com.yiyu.app.ui.components.liquidRowPress
+import com.yiyu.app.ui.liquidglass.LargeSegmentedControl
 import com.yiyu.app.ui.liquidglass.LiquidIconButton
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.TopBarIconButton
 import com.yiyu.app.ui.liquidglass.glassCard
-import com.yiyu.app.ui.liquidglass.scheme1Thumb
-import com.yiyu.app.ui.liquidglass.scheme1TrackCapsule
 import com.yiyu.app.ui.liquidglass.solidGlassButton
 import com.yiyu.app.ui.state.ThreadDetailViewModel
 import kotlinx.coroutines.flow.collect
@@ -142,12 +145,17 @@ fun ThreadDetailScreen(
     initialBoardName: String,
     onBack: () -> Unit,
     onOpenBoard: (String, String) -> Unit = { _, _ -> },
+    settingsStore: SettingsStore? = null,
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val savedList by vm.savedItems.collectAsStateWithLifecycle()
     val colors = LiquidTheme.colors
     val context = LocalContext.current
     val d = ui.detail
+    val threadSettings = if (settingsStore != null) settingsStore.settings.collectAsStateWithLifecycle().value else null
+    val progressMap = remember(threadSettings?.threadReadProgressJson) { decodeThreadReadProgress(threadSettings?.threadReadProgressJson) }
+    val savedPage = pageForThread(progressMap, d?.tid.orEmpty())
+    var resumePromptHidden by remember(d?.tid) { mutableStateOf(false) }
     val shownReplies = remember(ui.replies, ui.hotSort, ui.onlyStarter, d?.authorName) {
         ThreadReplySortLogic.displayReplies(ui.replies, ui.onlyStarter, d?.authorName.orEmpty(), ui.hotSort)
     }
@@ -341,16 +349,67 @@ fun ThreadDetailScreen(
                         item(key = "sp_1") { Spacer(Modifier.height(12.dp)) }
 
                         item(key = "reply_control", contentType = "reply_control") {
-                            ReplyControlBar(
-                                onlyStarter = ui.onlyStarter,
-                                displayPage = ui.displayPage,
-                                totalPages = ui.totalPages,
-                                onToggleStarter = { vm.setOnlyStarter(it) },
-                                onOpenJump = { showJumpDialog = true },
-                                hotSort = ui.hotSort,
-                                loadedCount = ui.replies.size,
-                                onToggleHotSort = { vm.setHotSort(it) },
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val tp = ui.totalPages.coerceAtLeast(1)
+                                if (threadSettings != null && threadSettings.recordThreadReadPosition && !resumePromptHidden &&
+                                    !ui.onlyStarter && !ui.hotSort && savedPage >= 2 && savedPage != ui.displayPage && savedPage <= tp
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(start = 12.dp, top = 5.dp, end = 10.dp, bottom = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.size(28.dp).background(colors.accentSoft, CircleShape),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            BasicText("↓", style = tStyle(colors.accentText, 15, 18, FontWeight.Bold), maxLines = 1)
+                                        }
+                                        Spacer(Modifier.width(10.dp))
+                                        BasicText("上次读到第 $savedPage 页", style = tStyle(colors.text1, 13, 18, FontWeight.Medium), maxLines = 1, softWrap = false)
+                                        Spacer(Modifier.width(4.dp))
+                                        BasicText("（共 $tp 页）", style = tStyle(colors.text3, 11, 16), maxLines = 1, softWrap = false)
+                                        Spacer(Modifier.weight(1f))
+                                        Box(
+                                            modifier = Modifier
+                                                .heightIn(min = 44.dp)
+                                                .widthIn(min = 48.dp)
+                                                .liquidRowPress(RoundedCornerShape(8.dp), role = Role.Button) { resumePromptHidden = true },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            BasicText("忽略", style = tStyle(colors.text3, 13, 18, FontWeight.Medium), maxLines = 1, softWrap = false)
+                                        }
+                                        Spacer(Modifier.width(6.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .heightIn(min = 44.dp)
+                                                .widthIn(min = 64.dp)
+                                                .liquidRowPress(Capsule(), role = Role.Button) {
+                                                    resumePromptHidden = true
+                                                    vm.jumpToPage(savedPage)
+                                                }
+                                                .padding(horizontal = 4.dp, vertical = 7.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.height(30.dp).clip(Capsule()).background(colors.accentFill).padding(horizontal = 12.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                BasicText("继续", style = tStyle(Color.White, 13, 18, FontWeight.Medium), maxLines = 1, softWrap = false)
+                                            }
+                                        }
+                                    }
+                                }
+                                ReplyControlBar(
+                                    onlyStarter = ui.onlyStarter,
+                                    displayPage = ui.displayPage,
+                                    totalPages = ui.totalPages,
+                                    onToggleStarter = { vm.setOnlyStarter(it) },
+                                    onOpenJump = { showJumpDialog = true },
+                                    hotSort = ui.hotSort,
+                                    loadedCount = ui.replies.size,
+                                    onToggleHotSort = { vm.setHotSort(it) },
+                                )
+                            }
                         }
                         item(key = "sp_2") { Spacer(Modifier.height(12.dp)) }
 
@@ -503,114 +562,45 @@ private fun ReplyControlBar(
     onToggleHotSort: (Boolean) -> Unit = {},
 ) {
     val colors = LiquidTheme.colors
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LargeSegmentedControl(
+            options = listOf("全部回复", "只看楼主"),
+            selectedIndex = if (onlyStarter) 1 else 0,
+            onSelected = { idx -> onToggleStarter(idx == 1) },
+            modifier = Modifier.fillMaxWidth(),
+        )
         Row(
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier
-                    .height(36.dp)
-                    .scheme1TrackCapsule(colors.isDark)
-                    .padding(horizontal = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ControlSegSlot(
-                    label = "全部回复",
-                    selected = !onlyStarter,
-                    onClick = { onToggleStarter(false) },
-                )
-                ControlSegSlot(
-                    label = "只看楼主",
-                    selected = onlyStarter,
-                    onClick = { onToggleStarter(true) },
-                )
-            }
+            LargeSegmentedControl(
+                options = listOf("正序", "亮评"),
+                selectedIndex = if (hotSort) 1 else 0,
+                onSelected = { idx -> onToggleHotSort(idx == 1) },
+                modifier = Modifier.width(176.dp),
+            )
             Spacer(Modifier.weight(1f))
             if (!hotSort) {
                 Box(
                     modifier = Modifier
                         .heightIn(min = 44.dp)
-                        .liquidRowPress(Capsule(), role = Role.Button, onClick = onOpenJump)
-                        .padding(horizontal = 10.dp),
+                        .widthIn(min = 112.dp)
+                        .liquidButtonPress { onOpenJump() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    BasicText(
-                        text = "第 ${displayPage} / ${totalPages.coerceAtLeast(1)} 页 · 跳页",
-                        style = tStyle(colors.text2, 13, 18),
-                        maxLines = 1,
-                        softWrap = false,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .height(40.dp)
+                            .solidGlassButton(Capsule())
+                            .padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText("第 $displayPage/${totalPages.coerceAtLeast(1)} 页 · 跳页", style = tStyle(colors.text1, 13, 18, FontWeight.Medium), maxLines = 1, softWrap = false)
+                    }
                 }
+            } else {
+                BasicText("已加载 $loadedCount 条", style = tStyle(colors.text3, 12, 16), maxLines = 1, softWrap = false)
             }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().height(48.dp).padding(end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                modifier = Modifier
-                    .height(36.dp)
-                    .scheme1TrackCapsule(colors.isDark)
-                    .padding(horizontal = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(modifier = Modifier.widthIn(min = 64.dp), contentAlignment = Alignment.Center) {
-                    ControlSegSlot(
-                        label = "正序",
-                        selected = !hotSort,
-                        onClick = { onToggleHotSort(false) },
-                    )
-                }
-                Box(modifier = Modifier.widthIn(min = 64.dp), contentAlignment = Alignment.Center) {
-                    ControlSegSlot(
-                        label = "亮评",
-                        selected = hotSort,
-                        onClick = { onToggleHotSort(true) },
-                    )
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            if (hotSort) {
-                BasicText(
-                    text = "已加载 $loadedCount 条",
-                    style = tStyle(colors.text3, 12, 16),
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ControlSegSlot(label: String, selected: Boolean, onClick: () -> Unit) {
-    val colors = LiquidTheme.colors
-    Box(
-        modifier = Modifier
-            .height(48.dp)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Tab,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .padding(horizontal = 2.dp)
-                .height(32.dp)
-                .then(if (selected) Modifier.scheme1Thumb(Capsule(), colors.isDark, shadowDp = 2.dp) else Modifier)
-                .padding(horizontal = 10.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(
-                text = label,
-                style = tStyle(if (selected) colors.accentText else colors.text2, 13, 18, if (selected) FontWeight.SemiBold else FontWeight.Normal),
-                maxLines = 1,
-                softWrap = false,
-            )
         }
     }
 }

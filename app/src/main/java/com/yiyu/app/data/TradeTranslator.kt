@@ -1,5 +1,6 @@
 package com.yiyu.app.data
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -26,6 +27,8 @@ class TradeTranslator(
             val chunk = chunks[i]
             val raw = try {
                 fetch(chunk)
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 null
             }

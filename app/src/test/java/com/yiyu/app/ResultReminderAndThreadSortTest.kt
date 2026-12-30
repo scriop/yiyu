@@ -48,17 +48,17 @@ class ResultReminderAndThreadSortTest {
         val start = 1_700_000_000_000L
         val win = MatchResultReminderLogic.RESULT_EXPIRE_WINDOW_MS
         assertEquals(8 * 3_600_000L, win)
-        assertEquals(9_000_000L, MatchResultReminderLogic.durationMsOf(true))
+        assertEquals(7_200_000L, MatchResultReminderLogic.durationMsOf(true))
         assertEquals(7_200_000L, MatchResultReminderLogic.durationMsOf(false))
 
         assertNull(MatchResultReminderLogic.initialTriggerAtMs(0L, start, true))
         assertNull(MatchResultReminderLogic.initialTriggerAtMs(start, start + win, true))
 
         val futureNow = start - 60_000L
-        assertEquals(start + 9_000_000L, MatchResultReminderLogic.initialTriggerAtMs(start, futureNow, true))
+        assertEquals(start + 7_200_000L, MatchResultReminderLogic.initialTriggerAtMs(start, futureNow, true))
         assertEquals(start + 7_200_000L, MatchResultReminderLogic.initialTriggerAtMs(start, futureNow, false))
 
-        val afterExpectedEnd = start + 9_500_000L
+        val afterExpectedEnd = start + 7_500_000L
         assertEquals(afterExpectedEnd + 10_000L, MatchResultReminderLogic.initialTriggerAtMs(start, afterExpectedEnd, true))
 
         val nearExpire = start + win - 5_000L
@@ -69,7 +69,7 @@ class ResultReminderAndThreadSortTest {
     fun nextCheckRetryAndBoundary() {
         val now = 5_000_000L
         val exp = now + 3_600_000L
-        assertEquals(now + 30 * 60_000L, MatchResultReminderLogic.nextCheckAtMs(now, exp))
+        assertEquals(now + 5 * 60_000L, MatchResultReminderLogic.nextCheckAtMs(now, exp))
         val nearExp = now + 5 * 60_000L
         assertEquals(nearExp, MatchResultReminderLogic.nextCheckAtMs(now, nearExp))
         assertNull(MatchResultReminderLogic.nextCheckAtMs(exp, exp))

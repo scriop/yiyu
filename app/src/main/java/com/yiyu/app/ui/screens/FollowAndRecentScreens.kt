@@ -46,6 +46,8 @@ import com.yiyu.app.data.RecentEntry
 import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.data.decodeRecentEntries
 import com.yiyu.app.data.decodeRecentThreads
+import com.yiyu.app.data.decodeThreadReadProgress
+import com.yiyu.app.data.pageForThread
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.LiquidToastBus
@@ -408,7 +410,20 @@ fun RecentHistoryScreen(
                                         BasicText(e.title, style = fsText(colors.text1, 15, 20, FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
                                         Spacer(Modifier.height(4.dp))
                                         val sub = if (e.boardName.isNotBlank()) "${e.boardName} · ${formatFullDateTime(e.viewedAtMs)}" else formatFullDateTime(e.viewedAtMs)
-                                        BasicText(sub, style = fsText(colors.text3, 12, 16), maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
+                                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            BasicText(sub, modifier = Modifier.weight(1f), style = fsText(colors.text3, 12, 16), maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
+                                            val progressMap = remember(settings.threadReadProgressJson) { decodeThreadReadProgress(settings.threadReadProgressJson) }
+                                            val readPg = pageForThread(progressMap, e.tid)
+                                            if (settings.recordThreadReadPosition && readPg >= 2) {
+                                                Spacer(Modifier.width(6.dp))
+                                                Box(
+                                                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(colors.innerFill).padding(horizontal = 6.dp, vertical = 1.dp),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    BasicText("读至 P$readPg", style = fsText(colors.accentText, 10, 14, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+                                                }
+                                            }
+                                        }
                                     }
                                     if (!e.coverUrl.isNullOrBlank()) {
                                         Spacer(Modifier.width(10.dp))

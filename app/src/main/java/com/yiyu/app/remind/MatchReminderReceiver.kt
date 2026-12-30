@@ -17,13 +17,20 @@ import androidx.core.content.ContextCompat
 import com.yiyu.app.AppForegroundTracker
 import com.yiyu.app.MainActivity
 import com.yiyu.app.R
+import com.yiyu.app.data.AppRepository
+import com.yiyu.app.data.MatchStatus
 import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.liquidglass.AccentPresets
+import com.yiyu.app.ui.navigation.MatchDetailRoute
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class MatchReminderReceiver : BroadcastReceiver() {
 
@@ -171,147 +178,174 @@ class MatchReminderReceiver : BroadcastReceiver() {
 
     private fun handleResultAlarm(context: Context, intent: Intent) {
         val pendingResult = goAsync()
+        var storeRef: SettingsStore? = null
+        var idRef: String = ""
+        var terminalHandled = false
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val appContext = context.applicationContext
                 val repo = (appContext as com.yiyu.app.HuJrsApp).repository
                 val store = repo.settingsStore
+                storeRef = store
                 val id = intent.getStringExtra(MatchReminderManager.EXTRA_REMINDER_ID).orEmpty()
                     .ifBlank { intent.data?.lastPathSegment.orEmpty() }
-                if (id.isBlank()) return@launch
-                val stored = MatchResultReminderManager.storedItems(store).firstOrNull { it.id == id } ?: return@launch
+                idRef = id
+                if (id.isBlank()) {
+                    terminalHandled = true
+                    return@launch
+                }
+                val stored = MatchResultReminderManager.storedItems(store).firstOrNull { it.id == id }
+                if (stored == null) {
+                    terminalHandled = true
+                    return@launch
+                }
                 val nowMs = System.currentTimeMillis()
-                if (nowMs >= stored.expireAtMs) {
-                    MatchResultReminderManager.removeStored(store, stored.id)
-                    return@launch
-                }
                 val route = MatchReminderManager.decodeRoute(stored.routeJson)
-                if (route == null) {
+                if (nowMs >= stored.expireAtMs || route == null) {
                     MatchResultReminderManager.removeStored(store, stored.id)
+                    terminalHandled = true
                     return@launch
                 }
 
-                var summaryHomeLines: List<Int>? = null
-                var summaryAwayLines: List<Int>? = null
-                var foundHome: Int? = null
-                var foundAway: Int? = null
-                var hLines: List<Int> = emptyList()
-                var aLines: List<Int> = emptyList()
+                val snap = try {
+                    withTimeoutOrNull(14_000L) {
+                        queryResultReminderScore(repo, route)
+                    }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (e: Exception) {
+                    null
+                }
 
-                val eid = route.eventId
-                val lp = route.leaguePath
-                if (eid != null && eid.isNotBlank() && eid.all { it.isDigit() } && lp != null && lp.isNotBlank()) {
-                    val summary = runCatching {
-                        repo.loadMatchSummary(eid, lp, matchCompleted = false, forceRefresh = true)
-                    }.getOrNull()
-                    if (summary != null) {
-                        summaryHomeLines = summary.homeLinescores
-                        summaryAwayLines = summary.awayLinescores
-                        if (summary.isCompleted && summary.finalHomeScore != null && summary.finalAwayScore != null) {
-                            foundHome = summary.finalHomeScore
-                            foundAway = summary.finalAwayScore
-                            hLines = summary.homeLinescores
-                            aLines = summary.awayLinescores
+                if (snap != null) {
+                    if (MatchResultReminderManager.storedItems(store).none { it.id == stored.id }) {
+                        terminalHandled = true
+                        return@launch
+                    }
+                    MatchResultReminderManager.removeStored(store, stored.id)
+                    val content = MatchResultReminderLogic.buildContent(
+                        homeName = stored.homeName.ifBlank { route.homeName },
+                        awayName = stored.awayName.ifBlank { route.awayName },
+                        leagueLabel = route.leagueName.ifBlank { route.leagueIntro },
+                        homeScore = snap.home,
+                        awayScore = snap.away,
+                        homeLines = snap.homeLines,
+                        awayLines = snap.awayLines,
+                    )
+                    val enabled = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+                    val granted = Build.VERSION.SDK_INT < 33 ||
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                    if (enabled && granted) {
+                        MatchResultReminderManager.ensureChannel(context)
+                        val updatedRoute = route.copy(
+                            status = MatchStatus.FINISHED.name,
+                            statusDesc = "已结束",
+                            homeScore = snap.home,
+                            awayScore = snap.away,
+                            liveStageText = null,
+                            homeLinescores = snap.homeLines,
+                            awayLinescores = snap.awayLines,
+                        )
+                        val notifyId = stored.id.hashCode()
+                        val tapIntent = PendingIntent.getActivity(
+                            context,
+                            notifyId,
+                            Intent(context, MainActivity::class.java).apply {
+                                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                putExtra(MatchReminderManager.EXTRA_ROUTE_JSON, MatchReminderManager.encodeRoute(updatedRoute))
+                            },
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                        )
+                        val largeIcon = runCatching {
+                            NotificationBadgeBitmap.loadCompositeBadge(appContext, route.homeLogo, route.awayLogo)
+                        }.getOrNull()
+                        val accentColorInt = AccentPresets.getOrNull(store.settings.value.accentIndex)?.hexLong?.toInt()
+                            ?: 0xFFF04444.toInt()
+
+                        val builder = NotificationCompat.Builder(context, MatchResultReminderManager.CHANNEL_ID)
+                            .setSmallIcon(R.drawable.ic_notification_small)
+                            .setColor(accentColorInt)
+                            .setContentTitle(content.title)
+                            .setContentText(content.contentText)
+                            .setSubText(content.subText)
+                            .setShowWhen(false)
+                            .setAutoCancel(true)
+                            .setOnlyAlertOnce(true)
+                            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                            .setPriority(NotificationCompat.PRIORITY_HIGH)
+                            .setStyle(NotificationCompat.BigTextStyle().bigText(content.bigText).setSummaryText(content.summaryText))
+                            .setContentIntent(tapIntent)
+                        if (largeIcon != null) builder.setLargeIcon(largeIcon)
+                        runCatching {
+                            (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(notifyId, builder.build())
                         }
                     }
+                    terminalHandled = true
                 }
-
-                if (foundHome == null || foundAway == null) {
-                    val fallback = runCatching {
-                        repo.findScheduledMatchForReminder(route.matchId, route.leaguePath)
-                    }.getOrNull()
-                    if (fallback != null && fallback.status == com.yiyu.app.data.MatchStatus.FINISHED) {
-                        val fh = fallback.home.score
-                        val fa = fallback.away.score
-                        if (fh != null && fa != null) {
-                            foundHome = fh
-                            foundAway = fa
-                            hLines = if (!summaryHomeLines.isNullOrEmpty()) summaryHomeLines else emptyList()
-                            aLines = if (!summaryAwayLines.isNullOrEmpty()) summaryAwayLines else emptyList()
-                        }
-                    }
-                }
-
-                val h = foundHome
-                val a = foundAway
-                if (h == null || a == null) {
-                    val next = MatchResultReminderLogic.nextCheckAtMs(System.currentTimeMillis(), stored.expireAtMs)
-                    if (next != null) {
-                        MatchResultReminderManager.schedule(context, store, stored.copy(triggerAtMs = next))
-                    } else {
-                        MatchResultReminderManager.removeStored(store, stored.id)
-                    }
-                    return@launch
-                }
-
-                MatchResultReminderManager.removeStored(store, stored.id)
-                val content = MatchResultReminderLogic.buildContent(
-                    homeName = stored.homeName.ifBlank { route.homeName },
-                    awayName = stored.awayName.ifBlank { route.awayName },
-                    leagueLabel = route.leagueName.ifBlank { route.leagueIntro },
-                    homeScore = h,
-                    awayScore = a,
-                    homeLines = hLines,
-                    awayLines = aLines,
-                )
-
-                if (AppForegroundTracker.isForeground) {
-                    LiquidToastBus.show("${content.title} · 已完赛")
-                    return@launch
-                }
-
-                val enabled = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
-                val granted = Build.VERSION.SDK_INT < 33 ||
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-                if (!enabled || !granted) return@launch
-
-                MatchResultReminderManager.ensureChannel(context)
-                val updatedRoute = route.copy(
-                    status = com.yiyu.app.data.MatchStatus.FINISHED.name,
-                    statusDesc = "已结束",
-                    homeScore = h,
-                    awayScore = a,
-                    liveStageText = null,
-                    homeLinescores = hLines,
-                    awayLinescores = aLines,
-                )
-                val notifyId = stored.id.hashCode()
-                val tapIntent = PendingIntent.getActivity(
-                    context,
-                    notifyId,
-                    Intent(context, MainActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                        putExtra(MatchReminderManager.EXTRA_ROUTE_JSON, MatchReminderManager.encodeRoute(updatedRoute))
-                    },
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                )
-                val largeIcon = runCatching {
-                    NotificationBadgeBitmap.loadCompositeBadge(appContext, route.homeLogo, route.awayLogo)
-                }.getOrNull()
-                val accentColorInt = AccentPresets.getOrNull(store.settings.value.accentIndex)?.hexLong?.toInt()
-                    ?: 0xFFF04444.toInt()
-
-                val builder = NotificationCompat.Builder(context, MatchResultReminderManager.CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_notification_small)
-                    .setColor(accentColorInt)
-                    .setContentTitle(content.title)
-                    .setContentText(content.contentText)
-                    .setSubText(content.subText)
-                    .setShowWhen(false)
-                    .setAutoCancel(true)
-                    .setOnlyAlertOnce(true)
-                    .setCategory(NotificationCompat.CATEGORY_REMINDER)
-                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                    .setPriority(NotificationCompat.PRIORITY_HIGH)
-                    .setStyle(NotificationCompat.BigTextStyle().bigText(content.bigText).setSummaryText(content.summaryText))
-                    .setContentIntent(tapIntent)
-                if (largeIcon != null) builder.setLargeIcon(largeIcon)
-                runCatching {
-                    (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(notifyId, builder.build())
-                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                // fall through to finally fallback reschedule
             } finally {
+                if (!terminalHandled) {
+                    val s = storeRef
+                    if (s != null && idRef.isNotBlank()) {
+                        runCatching { rescheduleResultNextIfStillStored(context.applicationContext, s, idRef) }
+                    }
+                }
                 runCatching { pendingResult.finish() }
             }
+        }
+    }
+
+    private suspend fun queryResultReminderScore(repo: AppRepository, route: MatchDetailRoute): MatchResultReminderLogic.ResultScoreSnapshot? {
+        if (route.isNba || route.leaguePath == "basketball/nba") {
+            val merged = coroutineScope {
+                val deferred = listOf(0, -1, 1).map { off ->
+                    async {
+                        try {
+                            repo.loadNbaScoreboardEventsForResultCheck(MatchResultReminderLogic.etDateKeyOf(route.startTimeMs, off))
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (e: Exception) {
+                            emptyList()
+                        }
+                    }
+                }
+                deferred.map { it.await() }.flatten().distinctBy { it.eventId }
+            }
+            return MatchResultReminderLogic.findFinishedNbaScore(
+                merged,
+                route.eventId,
+                route.startTimeMs,
+                route.homeName,
+                route.awayName,
+            )
+        }
+        val m = try {
+            repo.findScheduledMatchForReminder(route.matchId, route.leaguePath)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            null
+        }
+        if (m == null || m.status != MatchStatus.FINISHED) return null
+        val hs = m.home.score
+        val ascore = m.away.score
+        if (hs != null && ascore != null) {
+            return MatchResultReminderLogic.ResultScoreSnapshot(hs, ascore, m.homeLinescores, m.awayLinescores)
+        }
+        return null
+    }
+
+    private fun rescheduleResultNextIfStillStored(context: Context, store: SettingsStore, id: String) {
+        val cur = MatchResultReminderManager.storedItems(store).firstOrNull { it.id == id } ?: return
+        val next = MatchResultReminderLogic.nextCheckAtMs(System.currentTimeMillis(), cur.expireAtMs)
+        if (next != null) {
+            MatchResultReminderManager.schedule(context, store, cur.copy(triggerAtMs = next))
+        } else {
+            MatchResultReminderManager.removeStored(store, id)
         }
     }
 

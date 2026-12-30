@@ -35,7 +35,7 @@ import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 
 @Composable
-private fun ShareSheetShell(
+internal fun ShareSheetShell(
     title: String,
     subtitle: String,
     onDismiss: () -> Unit,

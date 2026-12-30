@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yiyu.app.data.BoardTopic
 import com.yiyu.app.data.TeamDirectory
+import com.yiyu.app.data.sortZoneCategoriesNbaFirst
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.liquidRowPress
 import com.yiyu.app.ui.components.AppIcons
@@ -69,6 +70,7 @@ fun ZoneContent(
     listState: LazyListState = rememberLazyListState(),
     onOpenTradeHub: () -> Unit = {},
     tradePreviewText: String? = null,
+    onOpenInjuriesHub: () -> Unit = {},
 ) {
     val state by vm.ui.collectAsStateWithLifecycle()
     val colors = LiquidTheme.colors
@@ -76,10 +78,11 @@ fun ZoneContent(
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val filteredGroups = remember(state.categories, state.query) {
         val q = state.query.trim()
-        if (q.isEmpty()) state.categories
+        val base = if (q.isEmpty()) state.categories
         else state.categories.map { cat ->
             cat.copy(topics = cat.topics.filter { it.name.contains(q, ignoreCase = true) })
         }.filter { it.topics.isNotEmpty() }
+        sortZoneCategoriesNbaFirst(base)
     }
 
     LazyColumn(
@@ -174,25 +177,25 @@ fun ZoneContent(
                                 .glassCard(26.dp),
                         ) {
                             if (cat.name == "NBA" && state.query.isBlank()) {
-                                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(colors.innerFill)
-                                            .liquidRowPress(RoundedCornerShape(16.dp), role = Role.Button, onClick = onOpenTradeHub)
-                                            .padding(horizontal = 12.dp, vertical = 11.dp),
+                                            .heightIn(min = 64.dp)
+                                            .liquidRowPress(shape = RoundedCornerShape(0.dp), role = Role.Button, onClick = onOpenTradeHub)
+                                            .padding(horizontal = 16.dp, vertical = 9.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(38.dp)
-                                                .solidGlassButton(RoundedCornerShape(11.dp)),
+                                                .size(36.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(Color.White),
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            AppIcon(pathData = AppIcons.Swap, tint = colors.accentText, size = 20.dp, strokeWidth = 1.8f)
+                                            AppIcon(pathData = AppIcons.Swap, tint = Color(0xFFC11010), size = 20.dp, strokeWidth = 1.8f)
                                         }
-                                        Spacer(Modifier.width(10.dp))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 BasicText(
@@ -200,6 +203,7 @@ fun ZoneContent(
                                                     style = TextStyle(color = colors.text1, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                                                     maxLines = 1,
                                                     softWrap = false,
+                                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                                 )
                                                 Spacer(Modifier.width(8.dp))
                                                 BasicText(
@@ -209,7 +213,7 @@ fun ZoneContent(
                                                     softWrap = false,
                                                 )
                                             }
-                                            Spacer(Modifier.height(3.dp))
+                                            Spacer(Modifier.height(2.dp))
                                             BasicText(
                                                 text = tradePreviewText?.takeIf { it.isNotBlank() } ?: "官方交易达成 · Shams 一手爆料聚合",
                                                 style = TextStyle(color = colors.text3, fontSize = 12.sp, fontWeight = FontWeight.Normal, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
@@ -218,7 +222,56 @@ fun ZoneContent(
                                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                             )
                                         }
-                                        Spacer(Modifier.width(8.dp))
+                                        AppIcon(pathData = AppIcons.Chevron, tint = colors.text3, size = 16.dp, strokeWidth = 2f)
+                                    }
+                                    HairlineSeparator(startInset = 68.dp)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 64.dp)
+                                            .liquidRowPress(shape = RoundedCornerShape(0.dp), role = Role.Button, onClick = onOpenInjuriesHub)
+                                            .padding(horizontal = 16.dp, vertical = 9.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(Color.White),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                                                Box(Modifier.width(6.dp).height(20.dp).background(Color(0xFFD93025), RoundedCornerShape(2.dp)))
+                                                Box(Modifier.width(20.dp).height(6.dp).background(Color(0xFFD93025), RoundedCornerShape(2.dp)))
+                                            }
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                BasicText(
+                                                    text = "伤病速览",
+                                                    style = TextStyle(color = colors.text1, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                                )
+                                                Spacer(Modifier.width(8.dp))
+                                                BasicText(
+                                                    text = "全联盟 · 缺阵与观察",
+                                                    style = TextStyle(color = colors.accentText, fontSize = 11.sp, fontWeight = FontWeight.Normal, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                )
+                                            }
+                                            Spacer(Modifier.height(2.dp))
+                                            BasicText(
+                                                text = "全联盟伤病名单 · 缺阵与观察速查",
+                                                style = TextStyle(color = colors.text3, fontSize = 12.sp, fontWeight = FontWeight.Normal, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                            )
+                                        }
                                         AppIcon(pathData = AppIcons.Chevron, tint = colors.text3, size = 16.dp, strokeWidth = 2f)
                                     }
                                 }

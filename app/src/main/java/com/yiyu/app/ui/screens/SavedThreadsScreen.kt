@@ -47,6 +47,9 @@ import coil3.compose.AsyncImage
 import com.kyant.shapes.Capsule
 import com.yiyu.app.data.SavedThreadItem
 import com.yiyu.app.data.SavedThreadsStore
+import com.yiyu.app.data.SettingsStore
+import com.yiyu.app.data.decodeThreadReadProgress
+import com.yiyu.app.data.pageForThread
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.LiquidDialogButton
@@ -78,8 +81,11 @@ fun SavedThreadsScreen(
     savedStore: SavedThreadsStore,
     onBack: () -> Unit,
     onOpenThread: (ThreadRoute) -> Unit,
+    settingsStore: SettingsStore? = null,
 ) {
     val colors = LiquidTheme.colors
+    val savedSettings = if (settingsStore != null) settingsStore.settings.collectAsStateWithLifecycle().value else null
+    val progressMap = remember(savedSettings?.threadReadProgressJson) { decodeThreadReadProgress(savedSettings?.threadReadProgressJson) }
     LaunchedEffect(Unit) { savedStore.ensureLoaded() }
     val items = savedStore.items.collectAsStateWithLifecycle().value
     var editing by remember { mutableStateOf(false) }
@@ -319,13 +325,29 @@ fun SavedThreadsScreen(
                                 append("点亮 ${e.lights} · 回复 ${e.replyCount}")
                                 if (e.createdAtText.isNotBlank()) append(" · ${e.createdAtText}")
                             }
-                            BasicText(
-                                text = line2,
-                                style = savedText(colors.text3, 12, 16),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                BasicText(
+                                    text = line2,
+                                    style = savedText(colors.text3, 12, 16),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    softWrap = false,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                val readPg = pageForThread(progressMap, e.tid)
+                                if (savedSettings != null && savedSettings.recordThreadReadPosition && readPg >= 2) {
+                                    Spacer(Modifier.width(6.dp))
+                                    Box(
+                                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(colors.innerFill).padding(horizontal = 6.dp, vertical = 1.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        BasicText("读至 P$readPg", style = savedText(colors.accentText, 10, 14, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+                                    }
+                                }
+                            }
                         }
                         val cover = e.coverUrl?.takeIf { it.isNotBlank() }
                         if (cover != null) {

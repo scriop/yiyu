@@ -63,7 +63,7 @@ object MatchResultReminderManager {
         ensureChannel(context)
         val ok = runCatching {
             val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            am.setWindow(AlarmManager.RTC_WAKEUP, item.triggerAtMs, 60_000L, buildPendingIntent(context, item))
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.triggerAtMs, buildPendingIntent(context, item))
             true
         }.getOrDefault(false)
         if (ok) {
@@ -107,8 +107,8 @@ object MatchResultReminderManager {
         val now = System.currentTimeMillis()
         val active = MatchResultReminderLogic.activeResultReminders(storedItems(store), now)
         store.setMatchResultRemindersJson(if (active.isEmpty()) "" else MatchResultReminderLogic.encodeItems(active))
-        for (item in active) {
-            val trig = if (item.triggerAtMs <= now) MatchResultReminderLogic.nextCheckAtMs(now, item.expireAtMs) else item.triggerAtMs
+        active.forEachIndexed { index, item ->
+            val trig = MatchResultReminderLogic.startupTriggerAtMs(item, now, index)
             if (trig != null) {
                 schedule(context, store, item.copy(triggerAtMs = trig))
             } else {

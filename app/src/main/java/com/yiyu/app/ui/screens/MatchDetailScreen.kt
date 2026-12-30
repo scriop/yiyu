@@ -583,18 +583,9 @@ fun MatchDetailScreen(
             item(key = "scoreboard", contentType = "scoreboard") {
                 val homeEspnId = if (isNbaGame) teamEspnIdOf(true) else ""
                 val awayEspnId = if (isNbaGame) teamEspnIdOf(false) else ""
-                val curIdx = vm.selectedIndex.coerceIn(0, points.lastIndex.coerceAtLeast(0))
-                val curPoint = if (hasCurve) points.getOrNull(curIdx) else null
                 ScoreboardCard(
                     match = match,
                     summary = summary,
-                    point = curPoint,
-                    isLastPoint = curIdx >= points.lastIndex,
-                    isPointGameEnd = if (curPoint != null) WinProbMath.isGameEndPoint(
-                        curPoint,
-                        isLastPoint = curIdx >= points.lastIndex,
-                        matchFinished = summary?.isCompleted ?: (match.status == MatchStatus.FINISHED),
-                    ) else false,
                     onClickHomeTeam = if (homeEspnId.isNotBlank()) {
                         { onOpenTeamDetail(TeamDetailRoute(homeEspnId, match.home.name, match.home.logoUrl)) }
                     } else null,
@@ -1187,28 +1178,27 @@ private fun periodTitle(period: Int): String = when {
 private fun ScoreboardCard(
     match: MatchItem,
     summary: WinProbSummary?,
-    point: WinProbPoint?,
-    isPointGameEnd: Boolean = false,
-    isLastPoint: Boolean = true,
     onClickHomeTeam: (() -> Unit)? = null,
     onClickAwayTeam: (() -> Unit)? = null,
 ) {
     val colors = LiquidTheme.colors
-    val effectivePoint = if (match.status == MatchStatus.NOT_STARTED) null else point
-    val scoreText = when {
-        effectivePoint != null -> "${effectivePoint.homeScore} : ${effectivePoint.awayScore}"
-        match.status == MatchStatus.NOT_STARTED -> "VS"
-        match.home.score != null && match.away.score != null -> "${match.home.score} : ${match.away.score}"
-        match.status == MatchStatus.LIVE && summary?.finalHomeScore != null && summary.finalAwayScore != null -> "${summary.finalHomeScore} : ${summary.finalAwayScore}"
-        summary?.isCompleted == true && summary.finalHomeScore != null && summary.finalAwayScore != null -> "${summary.finalHomeScore} : ${summary.finalAwayScore}"
-        else -> "VS"
+    val liveHomeScore: Int? = when {
+        match.status == MatchStatus.NOT_STARTED -> null
+        summary?.isCompleted == true && summary.finalHomeScore != null -> summary.finalHomeScore
+        match.home.score != null -> match.home.score
+        else -> summary?.finalHomeScore
     }
+    val liveAwayScore: Int? = when {
+        match.status == MatchStatus.NOT_STARTED -> null
+        summary?.isCompleted == true && summary.finalAwayScore != null -> summary.finalAwayScore
+        match.away.score != null -> match.away.score
+        else -> summary?.finalAwayScore
+    }
+    val scoreText = if (liveHomeScore != null && liveAwayScore != null) "$liveHomeScore : $liveAwayScore" else "VS"
     val badgeText = when {
         match.status == MatchStatus.NOT_STARTED -> "${formatFullDateTime(match.startTimeMs)} 开赛"
-        effectivePoint != null && isPointGameEnd -> "比赛结束 · 全场"
-        match.status == MatchStatus.LIVE && isLastPoint -> match.liveStageText ?: effectivePoint?.let { WinProbMath.periodLabel(it) } ?: match.statusDesc.ifBlank { "直播中" }
-        effectivePoint != null -> WinProbMath.periodLabel(effectivePoint)
-        match.status == MatchStatus.LIVE -> match.liveStageText ?: match.statusDesc.ifBlank { "直播中" }
+        match.status == MatchStatus.FINISHED || summary?.isCompleted == true -> "比赛结束 · 全场"
+        match.status == MatchStatus.LIVE -> match.liveStageText?.takeIf { it.isNotBlank() } ?: match.statusDesc.ifBlank { "直播中" }
         match.status == MatchStatus.CANCELED -> match.statusDesc.ifBlank { "已取消" }
         else -> match.statusDesc.ifBlank { "已结束" }
     }
@@ -1296,29 +1286,14 @@ private fun ScoreboardCard(
 
         val hLines = summary?.homeLinescores.orEmpty().ifEmpty { match.homeLinescores }
         val aLines = summary?.awayLinescores.orEmpty().ifEmpty { match.awayLinescores }
-        if (effectivePoint != null) {
-            val colCount = maxOf(4, hLines.size, aLines.size, effectivePoint.period.coerceAtLeast(1))
-            val hCells = hLines.take(colCount).map { it.toString() } + List((colCount - hLines.size).coerceAtLeast(0)) { "—" }
-            val aCells = aLines.take(colCount).map { it.toString() } + List((colCount - aLines.size).coerceAtLeast(0)) { "—" }
-            val running = if (isPointGameEnd) hCells.zip(aCells) else WinProbMath.runningQuarterCells(hLines, aLines, effectivePoint, isEnd = false)
-            val rHome = running.map { it.first }
-            val rAway = running.map { it.second }
-            QuarterTable(
-                homeName = match.home.name,
-                awayName = match.away.name,
-                homeCells = rHome.ifEmpty { hCells },
-                awayCells = rAway.ifEmpty { aCells },
-                homeTotal = effectivePoint.homeScore.toString(),
-                awayTotal = effectivePoint.awayScore.toString(),
-            )
-        } else if (match.status != MatchStatus.NOT_STARTED && (hLines.isNotEmpty() || aLines.isNotEmpty())) {
+        if (match.status != MatchStatus.NOT_STARTED && (hLines.isNotEmpty() || aLines.isNotEmpty())) {
             QuarterTable(
                 homeName = match.home.name,
                 awayName = match.away.name,
                 homeCells = hLines.map { it.toString() },
                 awayCells = aLines.map { it.toString() },
-                homeTotal = (match.home.score ?: summary?.finalHomeScore ?: hLines.sum()).toString(),
-                awayTotal = (match.away.score ?: summary?.finalAwayScore ?: aLines.sum()).toString(),
+                homeTotal = (liveHomeScore ?: hLines.sum()).toString(),
+                awayTotal = (liveAwayScore ?: aLines.sum()).toString(),
             )
         }
 

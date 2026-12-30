@@ -155,6 +155,9 @@ data class AppSettings(
     val tradeAlertEnabled: Boolean = false,
     val tradeAlertSeenJson: String = "",
     val tradeAlertLastCheckMs: Long = 0L,
+    val blockedThreadKeywordsJson: String = "",
+    val threadReadProgressJson: String = "",
+    val recordThreadReadPosition: Boolean = true,
 )
 
 class SettingsStore(context: Context) {
@@ -199,6 +202,9 @@ class SettingsStore(context: Context) {
         tradeAlertEnabled = prefs.getBoolean("tradeAlertEnabled", false),
         tradeAlertSeenJson = prefs.getString("tradeAlertSeenJson", "") ?: "",
         tradeAlertLastCheckMs = prefs.getLong("tradeAlertLastCheckMs", 0L),
+        blockedThreadKeywordsJson = prefs.getString("blockedThreadKeywordsJson", "") ?: "",
+        threadReadProgressJson = prefs.getString("threadReadProgressJson", "") ?: "",
+        recordThreadReadPosition = prefs.getBoolean("recordThreadReadPosition", true),
     )
 
     private fun update(block: (AppSettings) -> AppSettings) {
@@ -240,6 +246,9 @@ class SettingsStore(context: Context) {
             .putBoolean("tradeAlertEnabled", next.tradeAlertEnabled)
             .putString("tradeAlertSeenJson", next.tradeAlertSeenJson)
             .putLong("tradeAlertLastCheckMs", next.tradeAlertLastCheckMs)
+            .putString("blockedThreadKeywordsJson", next.blockedThreadKeywordsJson)
+            .putString("threadReadProgressJson", next.threadReadProgressJson)
+            .putBoolean("recordThreadReadPosition", next.recordThreadReadPosition)
             .apply()
     }
 
@@ -270,6 +279,43 @@ class SettingsStore(context: Context) {
     fun setTradeAlertSeenJson(value: String) = update { it.copy(tradeAlertSeenJson = value) }
     fun setTradeAlertLastCheckMs(value: Long) = update { it.copy(tradeAlertLastCheckMs = value) }
     fun setRemindPermGuideShown(shown: Boolean = true) = update { it.copy(remindPermGuideShown = shown) }
+
+    fun addBlockedThreadKeyword(rawWord: String): Boolean {
+        var ok = false
+        update { cur ->
+            val (nextList, added) = addBlockedKeywordToList(decodeBlockedThreadKeywords(cur.blockedThreadKeywordsJson), rawWord)
+            ok = added
+            if (!added) cur else cur.copy(blockedThreadKeywordsJson = encodeBlockedThreadKeywords(nextList))
+        }
+        return ok
+    }
+
+    fun removeBlockedThreadKeyword(word: String) = update { cur ->
+        cur.copy(blockedThreadKeywordsJson = encodeBlockedThreadKeywords(removeBlockedKeywordFromList(decodeBlockedThreadKeywords(cur.blockedThreadKeywordsJson), word)))
+    }
+
+    fun clearBlockedThreadKeywords() = update { it.copy(blockedThreadKeywordsJson = "[]") }
+
+    fun setRecordThreadReadPosition(enabled: Boolean) = update {
+        it.copy(
+            recordThreadReadPosition = enabled,
+            threadReadProgressJson = if (enabled) it.threadReadProgressJson else "",
+        )
+    }
+
+    fun recordThreadReadPage(tid: String, page: Int) {
+        if (!_settings.value.recordThreadReadPosition) return
+        val nowMs = System.currentTimeMillis()
+        update { cur ->
+            val map = decodeThreadReadProgress(cur.threadReadProgressJson)
+            val existing = map[tid]
+            if (!shouldWriteReadProgress(existing?.page, page)) return@update cur
+            if (existing != null && existing.page == page && nowMs - existing.updatedAtMs < 5 * 60_000L) return@update cur
+            val nextMap = putThreadReadProgress(map, tid, page, nowMs)
+            val encoded = encodeThreadReadProgress(nextMap)
+            if (encoded == cur.threadReadProgressJson) cur else cur.copy(threadReadProgressJson = encoded)
+        }
+    }
 
     private fun homeChannelPoolIds(): List<String> = AppRepository.HOME_CHANNELS.map { it.id }
 

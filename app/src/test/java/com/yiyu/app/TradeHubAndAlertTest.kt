@@ -457,7 +457,8 @@ class TradeHubAndAlertTest {
         }
         val repo = readSource("com/yiyu/app/data/AppRepository.kt")
         val txFn = repo.substring(repo.indexOf("suspend fun loadNbaTransactions"), repo.indexOf("suspend fun loadShamsShortstops"))
-        assertTrue(txFn.contains("https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/transactions?limit=50"))
+        assertTrue(txFn.contains("https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/transactions?limit=100"))
+        assertTrue(txFn.contains("readTimeoutSec = 15"))
         assertFalse(txFn.contains("site.api.espn.com"))
         val alertMgr = readSource("com/yiyu/app/remind/TradeAlertManager.kt")
         assertFalse(alertMgr.contains("setRequestPromotedOngoing"))

@@ -92,6 +92,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.yiyu.app.data.AppRepository
+import com.yiyu.app.data.decodeBlockedThreadKeywords
 import com.yiyu.app.ui.MainShell
 import com.yiyu.app.ui.components.UpdateController
 import com.yiyu.app.ui.components.UpdateDialogHost
@@ -110,6 +111,14 @@ import com.yiyu.app.ui.navigation.MainShellRoute
 import com.yiyu.app.ui.navigation.MatchDetailRoute
 import com.yiyu.app.ui.navigation.PlayerDetailRoute
 import com.yiyu.app.ui.navigation.PlayerSeasonGamesRoute
+import com.yiyu.app.ui.navigation.InjuriesHubRoute
+import com.yiyu.app.ui.screens.InjuriesHubScreen
+import com.yiyu.app.ui.state.InjuriesHubViewModel
+import com.yiyu.app.ui.navigation.PlayerCompareRoute
+import com.yiyu.app.ui.screens.PlayerCompareScreen
+import com.yiyu.app.ui.state.PlayerCompareViewModel
+import com.yiyu.app.ui.navigation.BlockedKeywordsRoute
+import com.yiyu.app.ui.screens.BlockedKeywordsScreen
 import com.yiyu.app.ui.navigation.TeamDetailRoute
 import com.yiyu.app.ui.navigation.SearchRoute
 import com.yiyu.app.ui.navigation.TeamFilterRoute
@@ -297,6 +306,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         onOpenHomeChannels = { if (backStack.lastOrNull() !is HomeChannelsRoute) backStack.add(HomeChannelsRoute) },
                                         onOpenResultReminders = { if (backStack.lastOrNull() !is MatchResultRemindersRoute) backStack.add(MatchResultRemindersRoute) },
                                         onOpenTradeHub = { if (backStack.lastOrNull() !is TradeHubRoute) backStack.add(TradeHubRoute()) },
+                                        onOpenInjuriesHub = { if (backStack.lastOrNull() !is InjuriesHubRoute) backStack.add(InjuriesHubRoute) },
                                         onOpenReminderHub = { if (backStack.lastOrNull() !is ReminderHubRoute) backStack.add(ReminderHubRoute) },
                                         onShareReport = { day, csv -> backStack.add(MatchReportRoute(day, csv)) },
                                     )
@@ -321,6 +331,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         initialBoardName = key.boardName,
                                         onBack = pop,
                                         onOpenBoard = { url, name -> backStack.add(BoardFeedRoute(url, name)) },
+                                        settingsStore = repo.settingsStore,
                                     )
                                 }
 
@@ -362,6 +373,22 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         onOpenMatch = { r -> backStack.add(r) },
                                         settingsStore = repo.settingsStore,
                                         onOpenPlayerSeasonGames = { year, type -> if (backStack.lastOrNull() !is PlayerSeasonGamesRoute) backStack.add(PlayerSeasonGamesRoute(vm.athleteId, year, type == 2)) },
+                                        onOpenPlayerCompare = { pid -> if (pid.isNotBlank() && backStack.lastOrNull() !is PlayerCompareRoute) backStack.add(PlayerCompareRoute(leftId = pid, rightId = "")) },
+                                    )
+                                }
+
+                                entry<PlayerCompareRoute> { key ->
+                                    val vm: PlayerCompareViewModel = viewModel(
+                                        key = "player_compare_${key.leftId}",
+                                        factory = SimpleVmFactory { PlayerCompareViewModel(repo, key.leftId, key.rightId) },
+                                    )
+                                    PlayerCompareScreen(
+                                        routeLeftId = key.leftId,
+                                        routeRightId = key.rightId,
+                                        vm = vm,
+                                        onBack = pop,
+                                        onOpenPlayer = { pid -> if (pid.isNotBlank()) backStack.add(PlayerDetailRoute(pid)) },
+                                        settingsStore = repo.settingsStore,
                                     )
                                 }
 
@@ -408,6 +435,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         vm = vm,
                                         onOpenThread = { tid, b -> backStack.add(ThreadRoute(tid, b)) },
                                         onBack = pop,
+                                        blockedKeywords = decodeBlockedThreadKeywords(settings.blockedThreadKeywordsJson),
                                     )
                                 }
 
@@ -422,6 +450,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         onBack = pop,
                                         onOpenTeam = { r -> backStack.add(TeamDetailRoute(r.espnTeamId, r.nameCn, r.logoUrl)) },
                                         onOpenPlayer = { pid -> backStack.add(PlayerDetailRoute(pid)) },
+                                        blockedKeywords = decodeBlockedThreadKeywords(settings.blockedThreadKeywordsJson),
                                     )
                                 }
 
@@ -432,7 +461,12 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         onOpenStartupPicker = { backStack.add(UsageOptionRoute("startupTab")) },
                                         onOpenSportPicker = { backStack.add(UsageOptionRoute("matchSport")) },
                                         motionReduced = reduceMotion,
+                                        onOpenBlockedKeywords = { if (backStack.lastOrNull() !is BlockedKeywordsRoute) backStack.add(BlockedKeywordsRoute) },
                                     )
+                                }
+
+                                entry<BlockedKeywordsRoute> {
+                                    BlockedKeywordsScreen(settingsStore = repo.settingsStore, onBack = pop)
                                 }
 
                                 entry<UsageOptionRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion) { key ->
@@ -470,6 +504,19 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         settingsStore = repo.settingsStore,
                                         onBack = pop,
                                         onOpenMatch = { r -> backStack.add(r) },
+                                    )
+                                }
+
+                                entry<InjuriesHubRoute> {
+                                    val vm: InjuriesHubViewModel = viewModel(
+                                        key = "injuries_hub_main",
+                                        factory = SimpleVmFactory { InjuriesHubViewModel(repo) },
+                                    )
+                                    InjuriesHubScreen(
+                                        vm = vm,
+                                        onBack = pop,
+                                        onOpenPlayer = { id -> backStack.add(PlayerDetailRoute(id)) },
+                                        settingsStore = repo.settingsStore,
                                     )
                                 }
 
@@ -516,6 +563,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         savedStore = repo.savedThreadsStore,
                                         onBack = pop,
                                         onOpenThread = { r -> backStack.add(r) },
+                                        settingsStore = repo.settingsStore,
                                     )
                                 }
 

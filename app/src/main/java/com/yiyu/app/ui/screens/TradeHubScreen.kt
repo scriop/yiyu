@@ -49,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -104,6 +105,7 @@ import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.liquidglass.solidGlassButton
 import com.yiyu.app.ui.navigation.TeamDetailRoute
 import com.yiyu.app.ui.state.TradeHubViewModel
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -186,7 +188,7 @@ fun TradeHubScreen(
                     shBmp = renderTradeReportPoster(
                         context = context,
                         d = TradeReportPosterData(
-                            kindLabel = e.kindLabel.ifBlank { "交易达成" },
+                            kindLabel = if (e.origin.startsWith("shams")) "交易达成 · Shams" else e.kindLabel.ifBlank { "交易达成" },
                             timeText = timeText,
                             teamAName = e.teamACn,
                             teamALogoUrl = e.teamALogo,
@@ -316,6 +318,14 @@ fun TradeHubScreen(
     ) { pad ->
         val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val listState = rememberLazyListState()
+        LaunchedEffect(listState, displayList) {
+            snapshotFlow { listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String } }
+                .distinctUntilChanged()
+                .collect { keys ->
+                    val visibleEntryIds = keys.filter { k -> displayList.any { it.id == k } }
+                    vm.ensureVisibleTranslations(visibleEntryIds)
+                }
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -445,6 +455,7 @@ fun TradeHubScreen(
                             onToggleExpand = { vm.toggleExpand(entry.id) },
                             onOpenTeam = onOpenTeam,
                             onSharePoster = onShareTrade,
+                            translation = ui.translations[entry.id],
                         )
                         entry.entryType == "official_other" -> OfficialOtherCard(
                             entry = entry,
@@ -453,6 +464,8 @@ fun TradeHubScreen(
                             translateFailed = entry.id in ui.translationFailedIds,
                             onToggleOriginal = { vm.toggleOriginal(entry.id) },
                             onOpenTeam = onOpenTeam,
+                            inTranslationBatch = entry.id in ui.activeTranslationIds,
+                            onRequestTranslation = { vm.requestTranslation(entry.id) },
                         )
                         else -> ShamsCard(
                             entry = entry,
@@ -461,6 +474,8 @@ fun TradeHubScreen(
                             translateFailed = entry.id in ui.translationFailedIds,
                             onToggleOriginal = { vm.toggleOriginal(entry.id) },
                             onSharePoster = onShareTrade,
+                            inTranslationBatch = entry.id in ui.activeTranslationIds,
+                            onRequestTranslation = { vm.requestTranslation(entry.id) },
                         )
                     }
                 }
@@ -521,6 +536,7 @@ private fun TradeEntryCard(
     onToggleExpand: () -> Unit,
     onOpenTeam: (TeamDetailRoute) -> Unit,
     onSharePoster: (TradeHubEntry) -> Unit = {},
+    translation: String? = null,
 ) {
     val colors = LiquidTheme.colors
     val nowMs = remember(entry.id, entry.timeMs) { System.currentTimeMillis() }
@@ -537,7 +553,18 @@ private fun TradeEntryCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BasicText(entry.kindLabel, style = thText(colors.accentText, 13, 18, FontWeight.SemiBold), maxLines = 1)
+            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                BasicText(entry.kindLabel, style = thText(colors.accentText, 13, 18, FontWeight.SemiBold), maxLines = 1)
+                if (entry.origin.startsWith("shams")) {
+                    Spacer(Modifier.width(6.dp))
+                    BasicText(
+                        text = if (entry.origin == "shams_official") "官方已核对" else "Shams 确认",
+                        style = thText(colors.text3, 11, 16),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
             BasicText(TradeHubLogic.timeLabel(entry.timeMs, nowMs), style = thText(colors.text3, 12, 16), maxLines = 1)
         }
 
@@ -576,6 +603,79 @@ private fun TradeEntryCard(
                     modifier = Modifier.weight(1f),
                     alignEnd = true,
                     actionLabel = entry.teamBActionLabel,
+                )
+            }
+        } else if (entry.origin.startsWith("shams")) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .then(
+                            if (entry.teamAId.isNotBlank()) {
+                                Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(role = Role.Button) {
+                                        onOpenTeam(TeamDetailRoute(entry.teamAId, entry.teamACn, entry.teamALogo))
+                                    }
+                            } else Modifier,
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MatchTeamBadge(entry.teamALogo, entry.teamACn, size = 24.dp)
+                    Spacer(Modifier.width(7.dp))
+                    BasicText(
+                        entry.teamACn,
+                        style = thText(colors.text1, 15, 20, FontWeight.SemiBold),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
+                Box(modifier = Modifier.width(24.dp).height(24.dp), contentAlignment = Alignment.Center) {
+                    AppIcon(pathData = AppIcons.Swap, tint = colors.accentText, size = 16.dp, strokeWidth = 1.8f)
+                }
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .then(
+                            if (entry.teamBId.isNotBlank()) {
+                                Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(role = Role.Button) {
+                                        onOpenTeam(TeamDetailRoute(entry.teamBId, entry.teamBCn, entry.teamBLogo))
+                                    }
+                            } else Modifier,
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    BasicText(
+                        entry.teamBCn,
+                        style = thText(colors.text1, 15, 20, FontWeight.SemiBold),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    MatchTeamBadge(entry.teamBLogo, entry.teamBCn, size = 24.dp)
+                }
+            }
+            val summaryText = (if (!translation.isNullOrBlank()) translation else entry.rawText).take(120)
+            if (summaryText.isNotBlank()) {
+                BasicText(
+                    text = summaryText,
+                    style = thText(colors.text1, 13, 18),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    maxLines = 3,
+                    softWrap = true,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         } else {
@@ -742,6 +842,8 @@ private fun OfficialOtherCard(
     translateFailed: Boolean,
     onToggleOriginal: () -> Unit,
     onOpenTeam: (TeamDetailRoute) -> Unit,
+    inTranslationBatch: Boolean = true,
+    onRequestTranslation: () -> Unit = {},
 ) {
     val colors = LiquidTheme.colors
     val nowMs = remember(entry.id, entry.timeMs) { System.currentTimeMillis() }
@@ -751,7 +853,7 @@ private fun OfficialOtherCard(
     val statusText = when {
         !hasZh && translateFailed -> "翻译暂不可用"
         !hasZh && manualOriginal -> "英文原文"
-        !hasZh -> "翻译中…"
+        !hasZh -> if (inTranslationBatch) "翻译中…" else "英文原文"
         isOriginal -> "英文原文"
         else -> "机器翻译"
     }
@@ -821,6 +923,20 @@ private fun OfficialOtherCard(
                         softWrap = false,
                     )
                 }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .widthIn(min = 44.dp)
+                        .liquidRowPress(RoundedCornerShape(8.dp), role = Role.Button, onClick = onRequestTranslation),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        text = "翻译",
+                        style = thText(colors.accentText, 14, 20, FontWeight.Medium),
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
@@ -834,6 +950,8 @@ private fun ShamsCard(
     translateFailed: Boolean,
     onToggleOriginal: () -> Unit,
     onSharePoster: (TradeHubEntry) -> Unit = {},
+    inTranslationBatch: Boolean = true,
+    onRequestTranslation: () -> Unit = {},
 ) {
     val colors = LiquidTheme.colors
     val context = LocalContext.current
@@ -845,7 +963,7 @@ private fun ShamsCard(
     val statusText = when {
         !hasZh && translateFailed -> "翻译暂不可用"
         !hasZh && manualOriginal -> "英文原文"
-        !hasZh -> "翻译中…"
+        !hasZh -> if (inTranslationBatch) "翻译中…" else "英文原文"
         isOriginal -> "英文原文"
         else -> "机器翻译"
     }
@@ -906,6 +1024,20 @@ private fun ShamsCard(
                         style = thText(colors.accentText, 14, 20, FontWeight.Medium),
                         maxLines = 1,
                         softWrap = false,
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .widthIn(min = 44.dp)
+                        .liquidRowPress(RoundedCornerShape(8.dp), role = Role.Button, onClick = onRequestTranslation),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        text = "翻译",
+                        style = thText(colors.accentText, 14, 20, FontWeight.Medium),
+                        maxLines = 1,
                     )
                 }
             }

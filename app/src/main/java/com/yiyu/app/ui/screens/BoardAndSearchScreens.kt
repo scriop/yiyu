@@ -11,6 +11,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import com.yiyu.app.data.SearchDirectLogic
+import com.yiyu.app.data.filterBlockedFeedItems
 import com.yiyu.app.ui.components.MatchTeamBadge
 import com.yiyu.app.ui.components.liquidRowPress
 import com.yiyu.app.ui.liquidglass.LargeSegmentedControl
@@ -43,7 +44,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -79,9 +82,16 @@ fun BoardFeedScreen(
     vm: BoardFeedViewModel,
     onOpenThread: (tid: String, boardName: String) -> Unit,
     onBack: () -> Unit,
+    blockedKeywords: List<String> = emptyList(),
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val colors = LiquidTheme.colors
+    var showBlockedTemp by remember { mutableStateOf(false) }
+    val boardPair = remember(ui.items, blockedKeywords, showBlockedTemp) {
+        if (showBlockedTemp) ui.items to 0 else filterBlockedFeedItems(ui.items, blockedKeywords)
+    }
+    val visibleBoardItems = boardPair.first
+    val hiddenBoardCount = boardPair.second
 
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     SubPageScaffold(title = boardName, onBack = onBack) { pad ->
@@ -108,12 +118,48 @@ fun BoardFeedScreen(
                             BasicText(ui.notice!!, style = TextStyle(color = colors.accentText, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle), modifier = Modifier.padding(start = 4.dp))
                         }
                     }
-                    items(items = ui.items, key = { it.tid }, contentType = { "feed" }) { item ->
+                    items(items = visibleBoardItems, key = { it.tid }, contentType = { "feed" }) { item ->
                         CompactFeedCard(item = item, onClick = { onOpenThread(item.tid, boardName) }, expansionRoute = ThreadRoute(item.tid, boardName))
+                    }
+                    if (hiddenBoardCount > 0) {
+                        item(key = "blocked_hint_row", contentType = "blocked_hint") {
+                            BlockedFeedHintRow(hiddenCount = hiddenBoardCount, onShowTemp = { showBlockedTemp = true })
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+fun BlockedFeedHintRow(hiddenCount: Int, onShowTemp: () -> Unit) {
+    if (hiddenCount <= 0) return
+    val colors = LiquidTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.innerFill)
+            .liquidRowPress(RoundedCornerShape(12.dp), role = Role.Button, onClick = onShowTemp)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(
+            text = "已按屏蔽词隐藏 ${hiddenCount} 条帖子",
+            style = TextStyle(color = colors.text3, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            softWrap = false,
+        )
+        Spacer(Modifier.width(8.dp))
+        BasicText(
+            text = "临时显示",
+            style = TextStyle(color = colors.accentText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 
@@ -125,8 +171,10 @@ fun SearchScreen(
     onBack: () -> Unit,
     onOpenTeam: (TeamDetailRoute) -> Unit = {},
     onOpenPlayer: (String) -> Unit = {},
+    blockedKeywords: List<String> = emptyList(),
 ) {
     val colors = LiquidTheme.colors
+    var showBlockedTemp by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
     val mode = vm.searchMode
@@ -494,9 +542,17 @@ fun SearchScreen(
                             }
                         }
                         results != null && results.isNotEmpty() -> {
-                            val shown = if (mode == 0) results.take(5) else results
+                            val rawShown = if (mode == 0) results.take(5) else results
+                            val searchPair = if (showBlockedTemp) rawShown to 0 else filterBlockedFeedItems(rawShown, blockedKeywords)
+                            val shown = searchPair.first
+                            val hiddenSearchCount = searchPair.second
                             items(items = shown, key = { "sfeed_${it.tid}" }, contentType = { "feed" }) { item ->
                                 CompactFeedCard(item = item, onClick = { onOpenThread(item.tid) })
+                            }
+                            if (hiddenSearchCount > 0) {
+                                item(key = "blocked_hint_row", contentType = "blocked_hint") {
+                                    BlockedFeedHintRow(hiddenCount = hiddenSearchCount, onShowTemp = { showBlockedTemp = true })
+                                }
                             }
                         }
                         localEmpty && results != null && results.isEmpty() && !vm.loading && vm.error == null -> {

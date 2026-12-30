@@ -28,6 +28,7 @@ data class TradeHubEntry(
     val webUrl: String = "",
     val teamAActionLabel: String = "得到",
     val teamBActionLabel: String = "得到",
+    val origin: String = "",
 )
 
 object TradeHubLogic {
@@ -252,6 +253,10 @@ object TradeHubLogic {
     private fun hasCjkLetter(s: String): Boolean = s.any { it.code in 0x4E00..0x9FFF }
 
     fun remapTradeEntryAssets(entry: TradeHubEntry, playerCn: (String) -> String?): TradeHubEntry {
+        if (entry.origin == "shams") {
+            val parsed = parseShamsTradeAssets(entry.rawText, playerCn) ?: return entry
+            return entry.copy(teamAGets = parsed.first, teamBGets = parsed.second)
+        }
         if (entry.entryType != "trade") return entry
         val desc = entry.rawText
         TRADE_RE.find(desc)?.let { m ->
@@ -564,6 +569,244 @@ object TradeHubLogic {
             )
         }
         return out.distinctBy { it.id }
+    }
+
+    private val SHAMS_LEAD_PREFIX_RE = Regex("""^\s*(?:BREAKING|BLOCKBUSTER|JUST IN|REPORT)\s*:\s*""", RegexOption.IGNORE_CASE)
+    private val SHAMS_TAIL = """(?:,\s*sources?\s+(?:tell|said|confirm).*|\.?\s*)$"""
+    private val SHAMS_S1_RE = Regex("""^(?:The\s+)?(.+?)\s+(?:are|is)\s+trading\s+(.+?)\s+to\s+(?:the\s+)?(.+?)(?:\s+for\s+(.+?))?${SHAMS_TAIL}""", RegexOption.IGNORE_CASE)
+    private val SHAMS_S2_RE = Regex("""^(?:The\s+)?(.+?)\s+(?:have\s+traded|has\s+traded|traded)\s+(.+?)\s+to\s+(?:the\s+)?(.+?)(?:\s+for\s+(.+?))?${SHAMS_TAIL}""", RegexOption.IGNORE_CASE)
+    private val SHAMS_S3_RE = Regex("""^(?:The\s+)?(.+?)\s+(?:have\s+acquired|has\s+acquired|acquired)\s+(.+?)\s+from\s+(?:the\s+)?(.+?)(?:\s+(?:in\s+exchange\s+for|for)\s+(.+?))?${SHAMS_TAIL}""", RegexOption.IGNORE_CASE)
+    private val SHAMS_RUMOR_RE = Regex("""\b(could|might|may|would|interested in|exploring|explore|in talks|monitoring|open to|trade request|requested a trade|request a trade|shopping)\b""", RegexOption.IGNORE_CASE)
+    private val SHAMS_HONOR_PREFIX_RE = Regex("""^(?:(?:\d+|one|two|three)-time\s+(?:NBA\s+)?All-Star|NBA\s+All-Star|All-Star)\s+""", RegexOption.IGNORE_CASE)
+    private val SHAMS_THE_PREFIX_RE = Regex("""^the\s+""", RegexOption.IGNORE_CASE)
+
+    private val nbaKeyToEspnId: Map<String, String> by lazy {
+        (1..30).mapNotNull { id ->
+            val key = TeamDirectory.keyForNbaEspnTeamId(id.toString())
+            if (!key.isNullOrBlank()) key to id.toString() else null
+        }.toMap()
+    }
+
+    private class ShamsSentence(
+        val firstTeamRaw: String,
+        val secondTeamRaw: String,
+        val firstGetsRaw: String?,
+        val secondGetsRaw: String?,
+    )
+
+    private fun matchShamsSentence(rawText: String): ShamsSentence? {
+        val body = rawText.replace(SHAMS_LEAD_PREFIX_RE, "")
+        SHAMS_S1_RE.matchEntire(body)?.let { m ->
+            return ShamsSentence(m.groupValues[1], m.groupValues[3], m.groupValues[4].ifBlank { null }, m.groupValues[2])
+        }
+        SHAMS_S2_RE.matchEntire(body)?.let { m ->
+            return ShamsSentence(m.groupValues[1], m.groupValues[3], m.groupValues[4].ifBlank { null }, m.groupValues[2])
+        }
+        SHAMS_S3_RE.matchEntire(body)?.let { m ->
+            return ShamsSentence(m.groupValues[1], m.groupValues[3], m.groupValues[2], m.groupValues[4].ifBlank { null })
+        }
+        return null
+    }
+
+    fun isShamsConfirmedTrade(rawText: String): Boolean {
+        if (rawText.isBlank() || SHAMS_RUMOR_RE.containsMatchIn(rawText)) return false
+        return matchShamsSentence(rawText) != null
+    }
+
+    private fun resolveShamsTeamKey(rawTeam: String, relatedKeys: List<String>): String? {
+        val cleaned = rawTeam.trim()
+            .trim { ch -> !ch.isLetterOrDigit() }
+            .replace(SHAMS_THE_PREFIX_RE, "")
+            .trim()
+        if (cleaned.isBlank()) return null
+        nbaTeamKeyForName(cleaned)?.let { return it }
+        val words = cleaned.split(Regex("""\s+""")).filter { it.isNotBlank() }
+        if (words.size >= 2) {
+            nbaTeamKeyForName(words.takeLast(2).joinToString(" "))?.let { return it }
+        }
+        if (words.isNotEmpty()) {
+            nbaTeamKeyForName(words.last())?.let { return it }
+        }
+        val tokens = words.map { w -> w.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() } }.filter { it.isNotEmpty() }
+        if (tokens.isNotEmpty()) {
+            val candidates = relatedKeys.distinct().filter { k ->
+                if (!k.startsWith("nba:")) return@filter false
+                val cn = TeamDirectory.cnNameForKey(k).orEmpty()
+                val abbr = if (cn.isNotEmpty()) TeamDirectory.abbrFor(cn) else k.removePrefix("nba:")
+                val abbrLow = abbr.lowercase(Locale.ROOT)
+                val suffixLow = k.removePrefix("nba:").lowercase(Locale.ROOT)
+                tokens.any { t -> t == abbrLow || t == suffixLow }
+            }
+            if (candidates.size == 1) return candidates.first()
+        }
+        return null
+    }
+
+    fun parseShamsTradeAssets(rawText: String, playerCn: (String) -> String?): Pair<List<String>, List<String>>? {
+        val m = matchShamsSentence(rawText) ?: return null
+        fun cleanSide(seg: String?): List<String> {
+            if (seg.isNullOrBlank()) return emptyList()
+            val parts = splitAssets(seg).map { part ->
+                var s = part.trim()
+                while (true) {
+                    val next = s.replace(SHAMS_HONOR_PREFIX_RE, "").trim()
+                    if (next == s) break
+                    s = next
+                }
+                s
+            }.filter { it.isNotBlank() }
+            return cleanAssetList(parts, playerCn)
+        }
+        return cleanSide(m.firstGetsRaw) to cleanSide(m.secondGetsRaw)
+    }
+
+    fun buildShamsTradeEntry(e: TradeHubEntry, playerCn: (String) -> String? = { null }): TradeHubEntry? {
+        if (!isShamsConfirmedTrade(e.rawText)) return null
+        val m = matchShamsSentence(e.rawText) ?: return null
+        val related = e.relatedTeamKeys.filter { it.isNotBlank() }.distinct()
+        var aKey: String? = resolveShamsTeamKey(m.firstTeamRaw, related)
+        var bKey: String? = resolveShamsTeamKey(m.secondTeamRaw, related)
+        if (related.size == 2) {
+            if (aKey == null && bKey != null) aKey = related.firstOrNull { it != bKey }
+            if (bKey == null && aKey != null) bKey = related.firstOrNull { it != aKey }
+        }
+        val keyA = aKey?.takeIf { it.isNotBlank() } ?: return null
+        val keyB = bKey?.takeIf { it.isNotBlank() } ?: return null
+        if (keyA == keyB) return null
+        val dayStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("Asia/Shanghai")
+        }.format(Date(e.timeMs))
+        val pairSorted = listOf(keyA, keyB).sorted().joinToString("|")
+        val id = "trd_" + sha256Hex("$pairSorted|$dayStr").take(16)
+        val assets = parseShamsTradeAssets(e.rawText, playerCn)
+        return TradeHubEntry(
+            id = id,
+            entryType = "trade",
+            timeMs = e.timeMs,
+            kindLabel = "交易达成",
+            teamAKey = keyA,
+            teamAId = nbaKeyToEspnId[keyA].orEmpty(),
+            teamACn = TeamDirectory.cnNameForKey(keyA).orEmpty(),
+            teamALogo = nbaLogoUrlForKey(keyA),
+            teamBKey = keyB,
+            teamBId = nbaKeyToEspnId[keyB].orEmpty(),
+            teamBCn = TeamDirectory.cnNameForKey(keyB).orEmpty(),
+            teamBLogo = nbaLogoUrlForKey(keyB),
+            teamAGets = assets?.first.orEmpty(),
+            teamBGets = assets?.second.orEmpty(),
+            rawText = e.rawText,
+            webUrl = e.webUrl,
+            origin = "shams",
+        )
+    }
+
+    fun mergeTradeSources(
+        official: List<TradeHubEntry>,
+        shams: List<TradeHubEntry>,
+        playerCn: (String) -> String? = { null },
+    ): Pair<List<TradeHubEntry>, List<TradeHubEntry>> {
+        val cleanOfficial = official.filter { it.origin != "shams" && it.origin != "shams_official" }
+        val priorMerged = official.filter { it.origin == "shams_official" }.distinctBy { it.id }
+        val priorMergedById = priorMerged.associateBy { it.id }
+        val claimedPriorIds = HashSet<String>()
+        val candidates = ArrayList<TradeHubEntry>()
+        val remainingShams = ArrayList<TradeHubEntry>()
+        for (s in shams) {
+            if (s.entryType == "shams") {
+                val built = buildShamsTradeEntry(s, playerCn)
+                if (built != null) {
+                    candidates.add(built)
+                    continue
+                }
+            }
+            remainingShams.add(s)
+        }
+        val shamsCandidates = candidates.sortedByDescending { it.timeMs }.distinctBy { it.id }
+        val usedOfficialIndices = HashSet<Int>()
+        val mergedShamsItems = ArrayList<TradeHubEntry>()
+        val windowMs = 3 * 24 * 3600_000L
+        for (c in shamsCandidates) {
+            val existing = priorMergedById[c.id]
+            if (existing != null) {
+                claimedPriorIds.add(c.id)
+                mergedShamsItems.add(existing)
+                continue
+            }
+            val cKeys = setOf(c.teamAKey, c.teamBKey)
+            var bestIdx = -1
+            var bestDiff = Long.MAX_VALUE
+            for (i in cleanOfficial.indices) {
+                if (i in usedOfficialIndices) continue
+                val o = cleanOfficial[i]
+                if (o.entryType != "trade") continue
+                if (o.teamAKey.isBlank() || o.teamBKey.isBlank()) continue
+                if (setOf(o.teamAKey, o.teamBKey) != cKeys) continue
+                val diff = kotlin.math.abs(o.timeMs - c.timeMs)
+                if (diff <= windowMs && diff < bestDiff) {
+                    bestDiff = diff
+                    bestIdx = i
+                }
+            }
+            if (bestIdx < 0) {
+                mergedShamsItems.add(c)
+                continue
+            }
+            usedOfficialIndices.add(bestIdx)
+            val o = cleanOfficial[bestIdx]
+            val useOfficialRaw = o.rawText.isNotBlank()
+            val base = if (useOfficialRaw) o else c
+            val other = if (useOfficialRaw) c else o
+            fun otherGets(key: String): List<String> = when (key) {
+                other.teamAKey -> other.teamAGets
+                other.teamBKey -> other.teamBGets
+                else -> emptyList()
+            }
+            fun otherId(key: String): String = when (key) {
+                other.teamAKey -> other.teamAId
+                other.teamBKey -> other.teamBId
+                else -> ""
+            }
+            fun otherCn(key: String): String = when (key) {
+                other.teamAKey -> other.teamACn
+                other.teamBKey -> other.teamBCn
+                else -> ""
+            }
+            fun otherLogo(key: String): String? = when (key) {
+                other.teamAKey -> other.teamALogo
+                other.teamBKey -> other.teamBLogo
+                else -> null
+            }
+            val mergedAId = (if (base.teamAId.isNotBlank()) base.teamAId else otherId(base.teamAKey))
+                .let { if (it.isNotBlank()) it else nbaKeyToEspnId[base.teamAKey].orEmpty() }
+            val mergedBId = (if (base.teamBId.isNotBlank()) base.teamBId else otherId(base.teamBKey))
+                .let { if (it.isNotBlank()) it else nbaKeyToEspnId[base.teamBKey].orEmpty() }
+            mergedShamsItems.add(
+                base.copy(
+                    id = c.id,
+                    entryType = "trade",
+                    timeMs = c.timeMs,
+                    kindLabel = "交易达成",
+                    teamAId = mergedAId,
+                    teamACn = if (base.teamACn.isNotBlank()) base.teamACn else otherCn(base.teamAKey),
+                    teamALogo = base.teamALogo ?: otherLogo(base.teamAKey) ?: nbaLogoUrlForKey(base.teamAKey),
+                    teamBId = mergedBId,
+                    teamBCn = if (base.teamBCn.isNotBlank()) base.teamBCn else otherCn(base.teamBKey),
+                    teamBLogo = base.teamBLogo ?: otherLogo(base.teamBKey) ?: nbaLogoUrlForKey(base.teamBKey),
+                    teamAGets = base.teamAGets.ifEmpty { otherGets(base.teamAKey) },
+                    teamBGets = base.teamBGets.ifEmpty { otherGets(base.teamBKey) },
+                    rawText = if (useOfficialRaw) o.rawText else c.rawText,
+                    webUrl = if (c.webUrl.isNotBlank()) c.webUrl else o.webUrl,
+                    teamAActionLabel = "得到",
+                    teamBActionLabel = "得到",
+                    relatedTeamKeys = emptyList(),
+                    relatedLogoUrls = emptyList(),
+                    origin = "shams_official",
+                ),
+            )
+        }
+        val remainingOfficial = cleanOfficial.filterIndexed { i, _ -> i !in usedOfficialIndices }
+        val carriedMerged = priorMerged.filter { it.id !in claimedPriorIds }
+        return Pair(remainingOfficial + carriedMerged + mergedShamsItems, remainingShams)
     }
 
     fun mergeSorted(all: List<TradeHubEntry>): List<TradeHubEntry> =

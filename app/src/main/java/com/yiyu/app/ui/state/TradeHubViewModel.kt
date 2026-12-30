@@ -3,8 +3,12 @@ package com.yiyu.app.ui.state
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yiyu.app.data.AppRepository
+import com.yiyu.app.data.TeamDirectory
 import com.yiyu.app.data.TradeHubEntry
 import com.yiyu.app.data.TradeHubLogic
+import com.yiyu.app.data.decodeRecentEntries
+import com.yiyu.app.data.runTradeTranslationBatch
+import com.yiyu.app.data.selectTradeTranslationCandidates
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,6 +37,7 @@ data class TradeHubUiState(
     val txFailed: Boolean = false,
     val shamsFailed: Boolean = false,
     val translationFailedIds: Set<String> = emptySet(),
+    val activeTranslationIds: Set<String> = emptySet(),
 )
 
 class TradeHubViewModel(
@@ -47,6 +52,7 @@ class TradeHubViewModel(
 
     private var loadJob: Job? = null
     private var translateJob: Job? = null
+    private var translateSeq: Long = 0L
     private var enrichJob: Job? = null
     private val assetFallbackZh = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val assetFallbackTried = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
@@ -97,8 +103,13 @@ class TradeHubViewModel(
                 val cur = _ui.value
                 val txList = if (txRes.isSuccess) txRes.getOrNull() else null
                 val shList = if (shRes.isSuccess) shRes.getOrNull() else null
-                val nextTrades = if (txList != null && (txList.isNotEmpty() || cur.trades.isEmpty())) txList else cur.trades
-                val nextShams = if (shList != null && (shList.isNotEmpty() || cur.shams.isEmpty())) shList else cur.shams
+                val mergedPair = if (txList != null || shList != null) {
+                    TradeHubLogic.mergeTradeSources(txList ?: cur.trades, shList ?: cur.shams) { en ->
+                        runCatching { repo.playerCnFor(en) }.getOrNull()
+                    }
+                } else null
+                val nextTrades = mergedPair?.first ?: cur.trades
+                val nextShams = mergedPair?.second ?: cur.shams
 
                 _ui.value = cur.copy(
                     trades = nextTrades,
@@ -109,7 +120,7 @@ class TradeHubViewModel(
                     txFailed = txList == null,
                     shamsFailed = shList == null,
                 )
-                startTranslations(nextTrades, nextShams)
+                startTranslations()
                 startTradeNameEnrichment()
             }
         }
@@ -148,46 +159,103 @@ class TradeHubViewModel(
         }
     }
 
-    private fun startTranslations(trades: List<TradeHubEntry>, shamsList: List<TradeHubEntry>) {
+    private fun followedTeamKeysNow(): Set<String> =
+        decodeRecentEntries(repo.settingsStore.settings.value.followedTeamsJson)
+            .mapNotNull { TeamDirectory.keyForInLeague("basketball/nba", it.name) }
+            .toSet()
+
+    private fun currentDisplayList(): List<TradeHubEntry> {
+        val s = _ui.value
+        return TradeHubLogic.filterEntries(
+            trades = s.trades,
+            shams = s.shams,
+            tab = s.tab,
+            followOnly = s.followOnly,
+            followedTeamKeys = followedTeamKeysNow(),
+            selectedTeamKeys = s.teamKeys,
+            includeOfficialOther = s.includeOfficialOther,
+        )
+    }
+
+    fun startTranslations(priorityIds: List<String> = emptyList()) {
         translateJob?.cancel()
-        val officialTargets = trades.filter { it.entryType == "official_other" && it.rawText.isNotBlank() }
-        val shamsTargets = shamsList.filter { it.entryType == "shams" && it.rawText.isNotBlank() }
-        val targets = officialTargets + shamsTargets
-        if (targets.isEmpty()) return
-        translateJob = viewModelScope.launch {
-            for (item in targets) {
-                if (!isActive) return@launch
-                val zh = try {
-                    repo.translateTradeText(item.rawText)
-                } catch (ce: CancellationException) {
-                    throw ce
-                } catch (e: Exception) {
-                    null
+        val seq = ++translateSeq
+        val cur = _ui.value
+        val base = selectTradeTranslationCandidates(currentDisplayList(), cur.translations, priorityIds).toMutableList()
+        if (priorityIds.isNotEmpty()) {
+            val allKnown = cur.trades + cur.shams
+            val manual = priorityIds.mapNotNull { pid -> allKnown.firstOrNull { it.id == pid } }
+                .filter {
+                    it.rawText.isNotBlank() && cur.translations[it.id].isNullOrBlank() &&
+                        (it.entryType == "shams" || it.entryType == "official_other" || it.origin.startsWith("shams"))
                 }
-                if (!isActive) return@launch
-                val cur = _ui.value
-                if (!zh.isNullOrBlank()) {
-                    _ui.value = cur.copy(
-                        translations = cur.translations + (item.id to zh),
-                        translationFailedIds = cur.translationFailedIds - item.id,
-                    )
-                } else {
-                    _ui.value = cur.copy(
-                        translationFailedIds = cur.translationFailedIds + item.id,
-                    )
-                }
+            for (e in manual.asReversed()) {
+                base.removeAll { it.id == e.id }
+                base.add(0, e)
             }
         }
+        if (base.isEmpty()) {
+            _ui.update { if (it.activeTranslationIds.isEmpty()) it else it.copy(activeTranslationIds = emptySet()) }
+            return
+        }
+        translateJob = viewModelScope.launch {
+            runTradeTranslationBatch(
+                candidates = base,
+                translate = { item ->
+                    try {
+                        repo.translateTradeText(item.rawText)
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (e: Exception) {
+                        null
+                    }
+                },
+                onBatchStart = { ids ->
+                    if (seq == translateSeq) _ui.update { it.copy(activeTranslationIds = ids) }
+                },
+                onItemResult = { entryId, zh ->
+                    if (!zh.isNullOrBlank()) {
+                        _ui.update {
+                            it.copy(
+                                translations = it.translations + (entryId to zh),
+                                translationFailedIds = it.translationFailedIds - entryId,
+                            )
+                        }
+                    } else {
+                        _ui.update { it.copy(translationFailedIds = it.translationFailedIds + entryId) }
+                    }
+                },
+                onBatchEnd = {
+                    if (seq == translateSeq) _ui.update { it.copy(activeTranslationIds = emptySet()) }
+                },
+            )
+        }
+    }
+
+    fun requestTranslation(id: String) {
+        _ui.update { it.copy(translationFailedIds = it.translationFailedIds - id) }
+        startTranslations(priorityIds = listOf(id))
+    }
+
+    fun ensureVisibleTranslations(visibleIds: List<String>) {
+        if (translateJob?.isActive == true) return
+        val s = _ui.value
+        val candIds = selectTradeTranslationCandidates(currentDisplayList(), s.translations).map { it.id }.toSet()
+        val priority = visibleIds.filter { it in candIds && s.translations[it].isNullOrBlank() }.distinct().take(4)
+        if (priority.isEmpty()) return
+        startTranslations(priorityIds = priority)
     }
 
     fun selectTab(i: Int) {
         _ui.value = _ui.value.copy(tab = i.coerceIn(0, 2))
+        startTranslations()
     }
 
     fun toggleOriginal(id: String) {
         val cur = _ui.value
         val next = if (id in cur.originalIds) cur.originalIds - id else cur.originalIds + id
-        _ui.value = cur.copy(originalIds = next)
+        _ui.update { it.copy(originalIds = next) }
+        if (_ui.value.translations[id].isNullOrBlank()) requestTranslation(id)
     }
 
     fun toggleExpand(id: String) {
@@ -198,19 +266,23 @@ class TradeHubViewModel(
 
     fun setFollowOnly(b: Boolean) {
         _ui.value = _ui.value.copy(followOnly = b)
+        startTranslations()
     }
 
     fun toggleTeamKey(k: String) {
         val cur = _ui.value
         val nextKeys = if (k in cur.teamKeys) cur.teamKeys - k else cur.teamKeys + k
         _ui.value = cur.copy(followOnly = false, teamKeys = nextKeys)
+        startTranslations()
     }
 
     fun setIncludeOfficialOther(b: Boolean) {
         _ui.value = _ui.value.copy(includeOfficialOther = b)
+        startTranslations()
     }
 
     fun resetFilters() {
         _ui.value = _ui.value.copy(followOnly = false, teamKeys = emptySet(), includeOfficialOther = false)
+        startTranslations()
     }
 }

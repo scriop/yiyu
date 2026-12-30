@@ -64,6 +64,7 @@ import com.yiyu.app.data.MatchFilterLogic
 import com.yiyu.app.data.MatchStatus
 import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.data.decodeRecentEntries
+import com.yiyu.app.data.decodeBlockedThreadKeywords
 import com.yiyu.app.data.resolveStartupPageIndex
 import com.yiyu.app.data.selectFavStripMatchesByNames
 import com.yiyu.app.ui.components.MatchTeamBadge
@@ -134,6 +135,7 @@ fun MainShell(
     onOpenHomeChannels: () -> Unit = {},
     onOpenResultReminders: () -> Unit = {},
     onOpenTradeHub: () -> Unit = {},
+    onOpenInjuriesHub: () -> Unit = {},
     onOpenReminderHub: () -> Unit = {},
 ) {
     val settings by settingsStore.settings.collectAsStateWithLifecycle()
@@ -287,6 +289,7 @@ fun MainShell(
                                     )
                                 }
                             } else null,
+                            blockedKeywords = decodeBlockedThreadKeywords(settings.blockedThreadKeywordsJson),
                         )
                     }
                     1 -> MatchContent(
@@ -322,6 +325,7 @@ fun MainShell(
                         listState = zoneListState,
                         onOpenTradeHub = onOpenTradeHub,
                         tradePreviewText = tradePreviewText,
+                        onOpenInjuriesHub = onOpenInjuriesHub,
                     )
                     4 -> MeContent(
                         onOpenAppearance = onOpenAppearance,

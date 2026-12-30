@@ -19,13 +19,17 @@ import com.yiyu.app.MainActivity
 import com.yiyu.app.R
 import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.data.TradeHubEntry
+import com.yiyu.app.data.TradeHubLogic
 import com.yiyu.app.ui.liquidglass.AccentPresets
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withTimeoutOrNull
 
 object TradeAlertManager {
     const val ACTION_POLL = "com.yiyu.app.action.TRADE_ALERT_POLL"
@@ -108,9 +112,35 @@ object TradeAlertManager {
             val store = repo.settingsStore
             if (!forceEnableCheck && !store.settings.value.tradeAlertEnabled) return false
 
-            val result = repo.loadNbaTransactions(forceRefresh = true)
-            if (result.isFailure) return false
-            val list = result.getOrNull() ?: return false
+            val pair = withTimeoutOrNull(22_000L) {
+                coroutineScope {
+                    val txDeferred = async {
+                        try {
+                            repo.loadNbaTransactions(forceRefresh = true).getOrNull()
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (e: Exception) {
+                            null
+                        }
+                    }
+                    val shDeferred = async {
+                        try {
+                            repo.loadShamsShortstops(forceRefresh = true).getOrNull()
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (e: Exception) {
+                            null
+                        }
+                    }
+                    txDeferred.await() to shDeferred.await()
+                }
+            } ?: return false
+            val (txList, shList) = pair
+            if (txList == null && shList == null) return false
+            val list = TradeHubLogic.mergeTradeSources(txList ?: emptyList(), shList ?: emptyList()) { en ->
+                runCatching { repo.playerCnFor(en) }.getOrNull()
+            }.first
+            // shortcut: 极端反序（官方已先推、1~3 天后 Shams 才发同交易）Shams 卡 trd_ id 与官方 tx_ id 不同可能重推一次，统一指纹后升级
             val now = System.currentTimeMillis()
             val seenBefore = TradeAlertLogic.decodeSeen(store.settings.value.tradeAlertSeenJson)
             val isBaseline = isBaselineIfEmpty && seenBefore.isEmpty()

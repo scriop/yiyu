@@ -15,6 +15,7 @@ import com.yiyu.app.data.FeedItem
 import com.yiyu.app.data.HomeChannel
 import com.yiyu.app.data.parseVisibleHomeChannelIds
 import com.yiyu.app.data.resolveHomeDefaultChannelId
+import com.yiyu.app.data.sortZoneCategoriesNbaFirst
 import com.yiyu.app.data.MatchEspnOverlay
 import com.yiyu.app.data.MatchFilterLogic
 import com.yiyu.app.data.MatchItem
@@ -228,7 +229,7 @@ class ZoneViewModel(private val repo: AppRepository) : ViewModel() {
             val cats = repo.loadCategories(force)
             if (!isActive) return@launch
             _ui.value = _ui.value.copy(
-                categories = cats,
+                categories = sortZoneCategoriesNbaFirst(cats),
                 loading = false,
                 error = if (cats.isEmpty()) "专区列表加载失败，请重试" else null,
             )
@@ -662,6 +663,13 @@ class ThreadDetailViewModel(private val repo: AppRepository, private val tid: St
         )
     }
 
+    private fun recordNormalPageIfNeeded(page: Int) {
+        if (page < 1) return
+        val s = _ui.value
+        if (s.onlyStarter || s.hotSort) return
+        runCatching { repo.settingsStore.recordThreadReadPage(tid, page) }
+    }
+
     fun load() {
         pageJob?.cancel()
         val token = ++modeToken
@@ -769,6 +777,7 @@ class ThreadDetailViewModel(private val repo: AppRepository, private val tid: St
                     hasMore = more,
                     loadingMore = more && added == 0 && zeroYieldRounds < 3,
                 )
+                recordNormalPageIfNeeded(newPage)
                 if (!more || added > 0 || zeroYieldRounds >= 3) break
             }
             if (isActive && token == modeToken) {
@@ -971,6 +980,7 @@ class ThreadDetailViewModel(private val repo: AppRepository, private val tid: St
                 loadingMore = false,
             )
             _scrollToControlEvents.emit(Unit)
+            recordNormalPageIfNeeded(dp)
         }
     }
 
