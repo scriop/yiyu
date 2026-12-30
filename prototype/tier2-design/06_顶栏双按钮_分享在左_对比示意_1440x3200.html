@@ -1,0 +1,75 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+
+.sub-top { position:absolute; left:0; right:0; top:24px; height:56px; padding:0 16px; display:flex; align-items:center; z-index:30; background:rgba(242,242,247,0.95); }
+.sub-title { position:absolute; left:64px; right:64px; text-align:center; font-size:17px; line-height:22px; font-weight:600; color:#10141F; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.page { position:absolute; left:16px; right:16px; top:100px; }
+.cap { height:32px; padding:0 11px; border-radius:16px; display:inline-flex; align-items:center; justify-content:center; font-size:12px; line-height:16px; font-weight:500; color:#10141F; background:rgba(255,255,255,0.62); border:1px solid rgba(196,208,226,0.75); white-space:nowrap; flex:none; }
+.cap.on { background:#F9FAFD; color:#C11010; font-weight:600; border-color:#C4D0E2; box-shadow:0 1px 3px rgba(16,24,32,0.08); }
+.seg { height:48px; background:rgba(118,118,128,0.13); border-radius:24px; padding:4px; display:flex; }
+.seg-c { flex:1; border-radius:20px; display:flex; align-items:center; justify-content:center; font-size:13.5px; font-weight:500; color:#5A6069; }
+.seg-c.on { background:#F9FAFD; color:#C11010; font-weight:600; border:1px solid #C4D0E2; box-shadow:0 1px 3px rgba(16,24,32,0.08); }
+.g20 { background:rgba(255,255,255,0.97); border:0.5px solid #CFD8E4; border-radius:20px; }
+.g26 { background:rgba(255,255,255,0.97); border:0.5px solid #CFD8E4; border-radius:26px; }
+.ell { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hl { height:0.5px; background:rgba(196,208,226,0.72); }
+.cap-h { font-size:12px; line-height:16px; color:#8A9099; margin:10px 4px 6px; font-weight:500; }
+.foot { font-size:11.5px; line-height:17px; color:#8A9099; margin:8px 6px 0; }
+.rbtn2 { width:44px; height:44px; border-radius:22px; background:#F9FAFD; border:1px solid #C4D0E2; display:inline-flex; align-items:center; justify-content:center; flex:none; }
+.sw { width:44px; height:26px; border-radius:13px; background:#C11010; position:relative; flex:none; }
+.sw i { position:absolute; top:2px; left:20px; width:22px; height:22px; border-radius:11px; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,0.18); }
+
+.bottom-scrim{display:none;}</style></head>
+<body><div class="screen"><div class="sb"><span>22:45</span><span style="font-size:10px;letter-spacing:0.5px">5G ▂▄▆ 100%</span></div>
+    <div style="margin-top:30px;padding:0 18px;">
+      <div style="font-size:20px;font-weight:800;">右上角双按钮统一：分享在左</div>
+      <div style="font-size:12px;color:#8A9099;margin-top:4px;line-height:18px;">全工程核对结果：需换顺序的只有下面这两处（其余带分享的界面已经是分享在左）。</div>
+
+      <div style="font-size:12.5px;font-weight:700;color:#C11010;margin:14px 2px 8px;">① 比赛主 Tab 顶栏（原为 筛选→分享，改为 分享→筛选）</div>
+      <div class="g20" style="overflow:hidden;margin-bottom:12px;">
+          <div style="height:24px;background:rgba(118,118,128,0.12);font-size:10.5px;color:#5A6069;display:flex;align-items:center;padding:0 12px;">比赛页右上角</div>
+          <div style="height:56px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;background:#F2F2F7;">
+            <span style="font-size:23px;font-weight:700;">比赛</span>
+            <div style="display:flex;gap:10px;align-items:center;"><div class="rbtn2"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 15V3.5m0 0L7.8 7.7M12 3.5l4.2 4.2"/><path d="M6 11H5.2A1.7 1.7 0 0 0 3.5 12.7v6.1a1.7 1.7 0 0 0 1.7 1.7h13.6a1.7 1.7 0 0 0 1.7-1.7v-6.1a1.7 1.7 0 0 0-1.7-1.7H18"/></svg></div><div style="position:relative;"><div class="rbtn2"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M4 6h16M7 12h10m-7 6h4"/></svg></div><div style="position:absolute;top:7px;right:7px;width:8px;height:8px;border-radius:4px;background:#C11010;border:1.5px solid #F9FAFD;"></div></div></div>
+          </div>
+          <div style="background:#F2F2F7;padding:8px 16px 14px;display:flex;gap:8px;"><div class="cap" style="flex:1;padding:0 4px;font-size:11px;">周一 24</div><div class="cap" style="flex:1;padding:0 4px;font-size:11px;">周二 25</div><div class="cap on" style="flex:1;padding:0 4px;font-size:11px;">周三 26</div><div class="cap" style="flex:1;padding:0 4px;font-size:11px;">周四 27</div><div class="cap" style="flex:1;padding:0 4px;font-size:11px;">周五 28</div></div>
+        </div>
+
+      <div style="font-size:12.5px;font-weight:700;color:#C11010;margin:12px 2px 8px;">② 帖子详情右上角（原为 收藏→分享，改为 分享→收藏）</div>
+      <div class="g20" style="overflow:hidden;margin-bottom:12px;">
+          <div style="height:24px;background:rgba(118,118,128,0.12);font-size:10.5px;color:#5A6069;display:flex;align-items:center;padding:0 12px;">帖子详情右上角（保留原 onClick 回调）</div>
+          <div style="height:56px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;background:#F2F2F7;">
+            <span style="font-size:16px;font-weight:600;">湖人专区</span>
+            <div style="display:flex;gap:10px;align-items:center;"><div class="rbtn2"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 15V3.5m0 0L7.8 7.7M12 3.5l4.2 4.2"/><path d="M6 11H5.2A1.7 1.7 0 0 0 3.5 12.7v6.1a1.7 1.7 0 0 0 1.7 1.7h13.6a1.7 1.7 0 0 0 1.7-1.7v-6.1a1.7 1.7 0 0 0-1.7-1.7H18"/></svg></div><div class="rbtn2"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M7 4.5h10a1 1 0 0 1 1 1V20l-6-3.5L6 20V5.5a1 1 0 0 1 1-1Z"/></svg></div></div>
+          </div>
+          <div style="background:#F2F2F7;padding:10px 16px 14px;">
+      <div class="g20" style="padding:12px;"><div style="font-size:14px;font-weight:600;">【战术复盘】从第四节换防细节看湖人赢球原因</div><div style="font-size:11px;color:#8A9099;margin-top:4px;">楼主 · 湖人专区</div></div>
+    </div>
+        </div>
+
+      <div style="margin-top:6px;padding:12px 14px;" class="g20">
+        <div style="font-size:13.5px;font-weight:600;margin-bottom:6px;">已符合「分享在左」、保持不动的界面</div>
+        <div style="font-size:12px;color:#5A6069;line-height:22px;">· 比赛详情：[分享] → [铃铛提醒]<br/>· 球员详情：[分享] → [刷新]<br/>· 球队详情：[分享] → [刷新]<br/>· 无分享的按钮组（铃铛/筛选等）不动</div>
+      </div>
+    </div>
+    <div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>

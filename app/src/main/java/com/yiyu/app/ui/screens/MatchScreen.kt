@@ -475,6 +475,12 @@ fun MatchTopChrome(
             title = "比赛",
             action = {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TopBarIconButton(
+                        iconPath = AppIcons.Share,
+                        contentDescription = "分享战报",
+                        onClick = onShareReport,
+                        backdrop = chromeBackdrop,
+                    )
                     Box {
                         TopBarIconButton(
                             iconPath = AppIcons.Filter,
@@ -494,12 +500,6 @@ fun MatchTopChrome(
                             )
                         }
                     }
-                    TopBarIconButton(
-                        iconPath = AppIcons.Share,
-                        contentDescription = "分享战报",
-                        onClick = onShareReport,
-                        backdrop = chromeBackdrop,
-                    )
                 }
             },
         )

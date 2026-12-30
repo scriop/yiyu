@@ -1,0 +1,62 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+.bottom-scrim{display:none;}</style></head>
+<body><div class="screen"><div class="sb"><span>22:45</span><span style="font-size:10px;letter-spacing:0.5px">5G ▂▄▆ 100%</span></div>
+<div style="margin-top:24px;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;">
+  <span style="font-size:24px;font-weight:700;">自绘入口图标统一预览</span>
+</div>
+<div style="margin:0 20px 14px;font-size:13px;line-height:19px;color:#5A6069;">统一基准：以现在最和谐的「实心红十字」为重量标准。左起依次放在白底 36dp 圆角方块内对比（灰底仅用于预览衬托白盒）：</div>
+<div style="background:rgba(120,120,128,0.10);margin:0 16px 12px;border-radius:16px;padding:10px 0 2px;">
+  <div style="display:flex;align-items:center;justify-content:space-around;padding:4px 0 8px;">
+    <div style="text-align:center;"><div style="width:36px;height:36px;background:#fff;border-radius:10px;display:flex;align-items:center;justify-content:center;margin:0 auto 4px;"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="7" y="0" width="6" height="20" rx="1.5" fill="#D93025"/><rect x="0" y="7" width="20" height="6" rx="1.5" fill="#D93025"/></svg></div><span style="font-size:11px;color:#5A6069;">十字</span></div>
+    <div style="text-align:center;"><div style="width:36px;height:36px;background:#fff;border-radius:10px;display:flex;align-items:center;justify-content:center;margin:0 auto 4px;"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M2.5 5.8 H14 V2 L21.5 7.5 L14 13 V9.2 H2.5 Z" fill="#D93025"/><path d="M21.5 14.8 H10 V11.2 L2.5 16.5 L10 21.8 V18.2 H21.5 Z" fill="#D93025"/></svg></div><span style="font-size:11px;color:#5A6069;">交换</span></div>
+    <div style="text-align:center;"><div style="width:36px;height:36px;background:#fff;border-radius:10px;display:flex;align-items:center;justify-content:center;margin:0 auto 4px;"><svg width="20" height="20" viewBox="0 0 20 20">
+  <path d="M4 1 L16 1 L14.8 10 L5.2 10 Z" fill="#D93025"/>
+  <path d="M2.5 2.5 L4 2.5 L4.4 8 L2.5 6.5 Z" fill="#D93025"/>
+  <path d="M17.5 2.5 L16 2.5 L15.6 8 L17.5 6.5 Z" fill="#D93025"/>
+  <rect x="9" y="10" width="2" height="5" fill="#D93025"/>
+  <path d="M7 15 L13 15 L15.5 18.5 L4.5 18.5 Z" fill="#D93025"/>
+</svg></div><span style="font-size:11px;color:#5A6069;">奖杯</span></div>
+    <div style="text-align:center;"><div style="width:36px;height:36px;background:#fff;border-radius:10px;display:flex;align-items:center;justify-content:center;margin:0 auto 4px;"><span style="font-size:16px;line-height:20px;font-weight:900;font-style:italic;color:#D93025;letter-spacing:-0.4px;font-family:Arial,sans-serif;">VS</span></div><span style="font-size:11px;color:#5A6069;">对比</span></div>
+  </div>
+</div>
+<div class="glass-card" style="margin:0 16px 12px;padding:14px 16px;display:flex;align-items:center;">
+      <div style="width:36px;height:36px;background:#FFFFFF;border-radius:10px;display:flex;align-items:center;justify-content:center;margin-right:14px;flex:none;"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="7" y="0" width="6" height="20" rx="1.5" fill="#D93025"/><rect x="0" y="7" width="20" height="6" rx="1.5" fill="#D93025"/></svg></div>
+      <div style="flex:1;"><div style="font-size:15px;font-weight:600;">伤病速览（保持现状）</div><div style="font-size:12px;color:#8A9099;margin-top:3px;">36dp 白底盒 · 内部 20×20 画布 · 实心固定色</div></div>
+    </div><div class="glass-card" style="margin:0 16px 12px;padding:14px 16px;display:flex;align-items:center;">
+      <div style="width:36px;height:36px;background:#FFFFFF;border-radius:10px;display:flex;align-items:center;justify-content:center;margin-right:14px;flex:none;"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M2.5 5.8 H14 V2 L21.5 7.5 L14 13 V9.2 H2.5 Z" fill="#D93025"/><path d="M21.5 14.8 H10 V11.2 L2.5 16.5 L10 21.8 V18.2 H21.5 Z" fill="#D93025"/></svg></div>
+      <div style="flex:1;"><div style="font-size:15px;font-weight:600;">交易与流言（改实心双箭头）</div><div style="font-size:12px;color:#8A9099;margin-top:3px;">36dp 白底盒 · 内部 20×20 画布 · 实心固定色</div></div>
+    </div><div class="glass-card" style="margin:0 16px 12px;padding:14px 16px;display:flex;align-items:center;">
+      <div style="width:36px;height:36px;background:#FFFFFF;border-radius:10px;display:flex;align-items:center;justify-content:center;margin-right:14px;flex:none;"><svg width="20" height="20" viewBox="0 0 20 20">
+  <path d="M4 1 L16 1 L14.8 10 L5.2 10 Z" fill="#D93025"/>
+  <path d="M2.5 2.5 L4 2.5 L4.4 8 L2.5 6.5 Z" fill="#D93025"/>
+  <path d="M17.5 2.5 L16 2.5 L15.6 8 L17.5 6.5 Z" fill="#D93025"/>
+  <rect x="9" y="10" width="2" height="5" fill="#D93025"/>
+  <path d="M7 15 L13 15 L15.5 18.5 L4.5 18.5 Z" fill="#D93025"/>
+</svg></div>
+      <div style="flex:1;"><div style="font-size:15px;font-weight:600;">季后赛入口（改实心奖杯）</div><div style="font-size:12px;color:#8A9099;margin-top:3px;">36dp 白底盒 · 内部 20×20 画布 · 实心固定色</div></div>
+    </div><div class="glass-card" style="margin:0 16px 14px;padding:14px 16px;display:flex;align-items:center;">
+  <div style="width:36px;height:36px;background:#FFFFFF;border-radius:10px;display:flex;align-items:center;justify-content:center;margin-right:12px;flex:none;"><span style="font-size:16px;line-height:20px;font-weight:900;font-style:italic;color:#D93025;letter-spacing:-0.4px;font-family:Arial,sans-serif;">VS</span></div>
+  <div style="flex:1;"><div style="font-size:15px;font-weight:600;">数据页对比入口（加大加粗斜体 VS）</div><div style="font-size:12px;color:#8A9099;margin-top:3px;">字号由 13 提至 16sp · 视觉分量与实心图形对齐</div></div>
+</div>
+<div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>

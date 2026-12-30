@@ -93,7 +93,7 @@ import com.yiyu.app.data.pageForThread
 import com.yiyu.app.data.ThreadReplySortLogic
 import com.yiyu.app.poster.ThreadPosterDrawSpec
 import com.yiyu.app.poster.posterImageUrls
-import com.yiyu.app.poster.posterPlainBody
+import com.yiyu.app.poster.posterPlainBodyFull
 import com.yiyu.app.poster.renderThreadPoster
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ErrorRetryCard
@@ -234,7 +234,7 @@ fun ThreadDetailScreen(
                     title = cur.title,
                     authorLine = "楼主 · " + cur.authorName,
                     timeText = cur.createdAtText,
-                    bodyText = posterPlainBody(cur.content),
+                    bodyText = posterPlainBodyFull(cur.content),
                     lights = cur.lights,
                     replies = cur.replyCount,
                     tid = cur.tid,
@@ -280,6 +280,12 @@ fun ThreadDetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        TopBarIconButton(
+                            iconPath = AppIcons.Share,
+                            contentDescription = "分享",
+                            onClick = { showThreadShareSheet = true },
+                            backdrop = bd,
+                        )
                         LiquidIconButton(
                             onClick = {
                                 val r = vm.toggleCurrentSaved()
@@ -301,12 +307,6 @@ fun ThreadDetailScreen(
                                     outlineColor = colors.text1,
                                 )
                             },
-                        )
-                        TopBarIconButton(
-                            iconPath = AppIcons.Share,
-                            contentDescription = "分享",
-                            onClick = { showThreadShareSheet = true },
-                            backdrop = bd,
                         )
                     }
                 }

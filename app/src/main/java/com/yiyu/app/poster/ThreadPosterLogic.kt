@@ -120,3 +120,27 @@ fun computeThreadPosterLayout(titleLines: Int, bodyLines: Int, imageBoxH: Int?):
         canvasHeight = canvasHeight,
     )
 }
+
+// shortcut: 防极端超长文图导致离屏Bitmap OOM的高度上限，常规帖子文本全量不截
+const val THREAD_POSTER_MAX_CANVAS_H: Int = 8000
+
+fun wrapPosterTextFull(text: String, maxW: Float, measure: (String) -> Float): List<String> =
+    wrapAllPosterLines(text, maxW, measure).filter { it.isNotEmpty() }.ifEmpty {
+        listOf(text.trim().ifBlank { "（无文字正文）" })
+    }
+
+fun posterPlainBodyFull(blocks: List<ContentBlock>): String {
+    val tagRe = Regex("<[^>]+>")
+    val hSpaceRe = Regex("[ \\t\\u3000]+")
+    return blocks.filterIsInstance<ContentBlock.Text>()
+        .map { it.text.replace(tagRe, "").replace(hSpaceRe, " ").trim() }
+        .filter { it.isNotEmpty() }
+        .joinToString("\n")
+}
+
+fun maxBodyLinesWithinBudget(titleLines: Int, imageBoxH: Int?, maxCanvasHeight: Int = THREAD_POSTER_MAX_CANVAS_H): Int {
+    val h1 = computeThreadPosterLayout(titleLines, 1, imageBoxH).canvasHeight
+    val h2 = computeThreadPosterLayout(titleLines, 2, imageBoxH).canvasHeight
+    val step = (h2 - h1).coerceAtLeast(1)
+    return ((maxCanvasHeight - (h1 - step)) / step).coerceAtLeast(1)
+}

@@ -138,6 +138,11 @@ class AppRepository(
             "offensive.avgAssists",
             "defensive.avgSteals",
             "defensive.avgBlocks",
+            "offensive.avgThreePointFieldGoalsMade",
+            "offensive.fieldGoalPct",
+            "offensive.threePointFieldGoalPct",
+            "offensive.freeThrowPct",
+            "general.avgMinutes",
         )
     }
 

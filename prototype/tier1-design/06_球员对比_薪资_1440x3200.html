@@ -1,0 +1,115 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+
+.sub-top { position:absolute; left:0; right:0; top:24px; height:56px; padding:0 16px; display:flex; align-items:center; z-index:30; background:rgba(242,242,247,0.94); }
+.sub-title { position:absolute; left:56px; right:56px; text-align:center; font-size:17px; line-height:22px; font-weight:600; color:#10141F; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.page { position:absolute; left:16px; right:16px; top:100px; }
+.cap-row { display:flex; align-items:center; gap:8px; }
+.cap { height:32px; padding:0 12px; border-radius:16px; display:inline-flex; align-items:center; justify-content:center; font-size:12.5px; line-height:16px; font-weight:500; color:#10141F; background:rgba(255,255,255,0.6); border:1px solid rgba(196,208,226,0.75); white-space:nowrap; flex:none; }
+.cap.on { background:#F9FAFD; color:#C11010; font-weight:600; border-color:#C4D0E2; box-shadow:0 1px 3px rgba(16,24,32,0.08); }
+.seg { height:38px; background:rgba(118,118,128,0.14); border:1px solid rgba(196,208,226,0.45); border-radius:20px; padding:3px; display:flex; margin:0 0 10px; }
+.seg-c { flex:1; border-radius:17px; display:flex; align-items:center; justify-content:center; font-size:13.5px; font-weight:500; color:#10141F; }
+.seg-c.on { background:#F9FAFD; color:#C11010; font-weight:600; box-shadow:0 1px 3px rgba(16,24,32,0.1); }
+.g20 { background:rgba(255,255,255,0.97); border:0.5px solid #CFD8E4; border-radius:20px; }
+.g26 { background:rgba(255,255,255,0.97); border:0.5px solid #CFD8E4; border-radius:26px; }
+.cap-h { font-size:12px; line-height:16px; color:#8A9099; margin:12px 4px 6px; font-weight:500; }
+.foot { font-size:11.5px; line-height:17px; color:#8A9099; margin:8px 6px 0; }
+.hl { height:0.5px; background:rgba(196,208,226,0.75); }
+.ell { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sw { width:44px; height:26px; border-radius:13px; background:#D5DAE3; position:relative; flex:none; }
+.sw.on { background:#C11010; }
+.sw i { position:absolute; top:2px; left:2px; width:22px; height:22px; border-radius:11px; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,0.18); }
+.sw.on i { left:20px; }
+.av { border-radius:50%; object-fit:cover; background:#E9EDF4; flex:none; }
+.pill-status { height:24px; padding:0 8px; border-radius:12px; display:inline-flex; align-items:center; gap:4px; font-size:11px; line-height:14px; font-weight:600; white-space:nowrap; flex:none; }
+
+</style></head>
+<body><div class="screen"><div class="sb"><span>22:45</span><span style="font-size:10px;letter-spacing:0.5px">5G ▂▄▆ 100%</span></div><div class="sub-top"><div class="rbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></div><div class="sub-title">球员对比</div><div style="margin-left:auto; display:flex; gap:10px;"><div class="rbtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 15V3.5m0 0L7.8 7.7M12 3.5l4.2 4.2"/><path d="M6 11H5.2A1.7 1.7 0 0 0 3.5 12.7v6.1a1.7 1.7 0 0 0 1.7 1.7h13.6a1.7 1.7 0 0 0 1.7-1.7v-6.1a1.7 1.7 0 0 0-1.7-1.7H18"/></svg></div></div></div>
+    <div class="page">
+      <div class="seg"><div class="seg-c">数据</div><div class="seg-c">热图</div><div class="seg-c on">薪资</div></div>
+      
+      <div style="position:relative;height:138px;margin-bottom:10px;"><div class="g20" style="position:absolute;top:0;left:0;width:148px;height:138px;padding:10px 8px 9px;text-align:center;">
+      <img class="av" src="assets/av_3945274.png" style="width:48px;height:48px;margin:0 auto 5px;display:block;"/>
+      <div class="ell" style="font-size:15px;line-height:20px;font-weight:600;color:#10141F;">东契奇</div>
+      <div style="display:flex;align-items:center;justify-content:center;gap:3px;margin-top:1px;">
+        <img src="assets/logo_lal.png" style="width:12px;height:12px;object-fit:contain;"/><span style="font-size:11px;color:#8A9099;">湖人 · G</span>
+      </div>
+      <div style="margin:6px auto 0;width:64px;height:24px;border-radius:12px;background:rgba(120,120,128,0.09);color:#C11010;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;">换人</div>
+    </div><div style="position:absolute;left:156px;top:49px;width:40px;height:40px;border-radius:20px;background:#F9FAFD;border:1px solid #C4D0E2;box-shadow:0 2px 6px rgba(16,24,32,0.06);display:flex;align-items:center;justify-content:center;z-index:2;font-size:13px;font-weight:800;letter-spacing:0.3px;color:#C11010;">VS</div><div class="g20" style="position:absolute;top:0;right:0;width:148px;height:138px;padding:10px 8px 9px;text-align:center;">
+      <img class="av" src="assets/av_3975.png" style="width:48px;height:48px;margin:0 auto 5px;display:block;"/>
+      <div class="ell" style="font-size:15px;line-height:20px;font-weight:600;color:#10141F;">库里</div>
+      <div style="display:flex;align-items:center;justify-content:center;gap:3px;margin-top:1px;">
+        <img src="assets/logo_gs.png" style="width:12px;height:12px;object-fit:contain;"/><span style="font-size:11px;color:#8A9099;">勇士 · G</span>
+      </div>
+      <div style="margin:6px auto 0;width:64px;height:24px;border-radius:12px;background:rgba(120,120,128,0.09);color:#C11010;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;">换人</div>
+    </div></div>
+    
+      <div class="g20" style="padding:14px 14px 12px;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <span style="font-size:14.5px;font-weight:600;">本赛季薪水</span>
+          <span style="font-size:11px;color:#8A9099;">ESPN 合同页</span>
+        </div>
+        <div style="display:flex;align-items:stretch;">
+          <div style="flex:1;text-align:left;">
+            <div style="font-size:28px;line-height:34px;font-weight:700;color:#10141F;font-variant-numeric:tabular-nums;">$46.0M</div>
+            <div style="font-size:12px;color:#8A9099;margin-top:4px;">2026-27 赛季薪水</div>
+            <div style="font-size:12px;color:#5A6069;margin-top:8px;">剩余合同 3 年</div>
+          </div>
+          <div style="width:0.5px;background:rgba(196,208,226,0.8);margin:0 14px;"></div>
+          <div style="flex:1;text-align:right;">
+            <div style="font-size:28px;line-height:34px;font-weight:700;color:#10141F;font-variant-numeric:tabular-nums;">$59.6M</div>
+            <div style="font-size:12px;color:#8A9099;margin-top:4px;">2026-27 赛季薪水</div>
+            <div style="font-size:12px;color:#5A6069;margin-top:8px;">剩余合同 2 年</div>
+          </div>
+        </div>
+      </div>
+      <div class="g20" style="padding:12px 10px 8px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:0 10px 8px;">
+          <span style="font-size:14.5px;font-weight:600;">逐年薪资对照</span>
+          <span style="font-size:11px;color:#8A9099;">单位：百万美元</span>
+        </div>
+        <div style="display:flex;align-items:center;padding:6px 10px 8px;color:#8A9099;font-size:11.5px;">
+          <span style="flex:1;display:flex;align-items:center;gap:4px;"><img src="assets/logo_lal.png" style="width:15px;height:15px;object-fit:contain;"/>湖人</span>
+          <span style="width:76px;text-align:center;">赛季</span>
+          <span style="flex:1;display:flex;align-items:center;justify-content:flex-end;gap:4px;">勇士<img src="assets/logo_gs.png" style="width:15px;height:15px;object-fit:contain;"/></span>
+        </div>
+        <div style="height:46px;display:flex;align-items:center;background:rgba(120,120,128,0.08);border-radius:12px;padding:0 10px;margin-bottom:2px;">
+          <span style="flex:1;text-align:left;font-size:14px;font-weight:600;color:#10141F;font-variant-numeric:tabular-nums;">$46.0M</span>
+          <span style="width:76px;text-align:center;font-size:12px;color:#8A9099;">2026-27</span>
+          <span style="flex:1;text-align:right;font-size:14px;font-weight:600;color:#10141F;font-variant-numeric:tabular-nums;">$59.6M</span>
+        </div><div style="height:46px;display:flex;align-items:center;padding:0 10px;border-bottom:0.5px solid rgba(196,208,226,0.7);">
+          <span style="flex:1;text-align:left;font-size:14px;font-weight:500;color:#10141F;font-variant-numeric:tabular-nums;">$48.6M</span>
+          <span style="width:76px;text-align:center;font-size:12px;color:#8A9099;">2027-28</span>
+          <span style="flex:1;text-align:right;font-size:14px;font-weight:500;color:#10141F;font-variant-numeric:tabular-nums;">$62.2M</span>
+        </div><div style="height:46px;display:flex;align-items:center;padding:0 10px;border-bottom:0.5px solid rgba(196,208,226,0.7);">
+          <span style="flex:1;text-align:left;font-size:14px;font-weight:500;color:#10141F;font-variant-numeric:tabular-nums;">$51.4M</span>
+          <span style="width:76px;text-align:center;font-size:12px;color:#8A9099;">2028-29</span>
+          <span style="flex:1;text-align:right;font-size:14px;font-weight:500;color:#10141F;font-variant-numeric:tabular-nums;">—</span>
+        </div><div style="height:46px;display:flex;align-items:center;padding:0 10px;border-bottom:none;">
+          <span style="flex:1;text-align:left;font-size:14px;font-weight:500;color:#10141F;font-variant-numeric:tabular-nums;">$54.0M</span>
+          <span style="width:76px;text-align:center;font-size:12px;color:#8A9099;">2029-30</span>
+          <span style="flex:1;text-align:right;font-size:14px;font-weight:500;color:#10141F;font-variant-numeric:tabular-nums;">—</span>
+        </div>
+      </div>
+      <div class="foot">沿用 App 薪资规范以 M 显示（1M = 100 万美元）；「—」表示该赛季合同未披露或尚未签约。</div>
+    </div><div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>

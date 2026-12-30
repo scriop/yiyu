@@ -117,6 +117,9 @@ import com.yiyu.app.ui.state.InjuriesHubViewModel
 import com.yiyu.app.ui.navigation.PlayerCompareRoute
 import com.yiyu.app.ui.screens.PlayerCompareScreen
 import com.yiyu.app.ui.state.PlayerCompareViewModel
+import com.yiyu.app.ui.navigation.PlayoffSimRoute
+import com.yiyu.app.ui.screens.PlayoffSimScreen
+import com.yiyu.app.ui.state.PlayoffSimViewModel
 import com.yiyu.app.ui.navigation.BlockedKeywordsRoute
 import com.yiyu.app.ui.screens.BlockedKeywordsScreen
 import com.yiyu.app.ui.navigation.TeamDetailRoute
@@ -307,6 +310,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         onOpenResultReminders = { if (backStack.lastOrNull() !is MatchResultRemindersRoute) backStack.add(MatchResultRemindersRoute) },
                                         onOpenTradeHub = { if (backStack.lastOrNull() !is TradeHubRoute) backStack.add(TradeHubRoute()) },
                                         onOpenInjuriesHub = { if (backStack.lastOrNull() !is InjuriesHubRoute) backStack.add(InjuriesHubRoute) },
+                                        onOpenPlayoffSim = { if (backStack.lastOrNull() !is PlayoffSimRoute) backStack.add(PlayoffSimRoute) },
                                         onOpenReminderHub = { if (backStack.lastOrNull() !is ReminderHubRoute) backStack.add(ReminderHubRoute) },
                                         onShareReport = { day, csv -> backStack.add(MatchReportRoute(day, csv)) },
                                     )
@@ -389,6 +393,19 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         onBack = pop,
                                         onOpenPlayer = { pid -> if (pid.isNotBlank()) backStack.add(PlayerDetailRoute(pid)) },
                                         settingsStore = repo.settingsStore,
+                                    )
+                                }
+
+                                entry<PlayoffSimRoute> {
+                                    val vm: PlayoffSimViewModel = viewModel(
+                                        key = "playoff_sim_main",
+                                        factory = SimpleVmFactory { PlayoffSimViewModel(repo) },
+                                    )
+                                    PlayoffSimScreen(
+                                        vm = vm,
+                                        settingsStore = repo.settingsStore,
+                                        onBack = pop,
+                                        onOpenTeam = { r -> if (r.espnTeamId.isNotBlank()) backStack.add(r) },
                                     )
                                 }
 

@@ -1,0 +1,74 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+
+.sub-top { position:absolute; left:0; right:0; top:24px; height:56px; padding:0 16px; display:flex; align-items:center; z-index:30; background:rgba(242,242,247,0.94); }
+.sub-title { position:absolute; left:56px; right:56px; text-align:center; font-size:17px; line-height:22px; font-weight:600; color:#10141F; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.page { position:absolute; left:16px; right:16px; top:100px; }
+.cap-row { display:flex; align-items:center; gap:8px; }
+.cap { height:32px; padding:0 12px; border-radius:16px; display:inline-flex; align-items:center; justify-content:center; font-size:12.5px; line-height:16px; font-weight:500; color:#10141F; background:rgba(255,255,255,0.6); border:1px solid rgba(196,208,226,0.75); white-space:nowrap; flex:none; }
+.cap.on { background:#F9FAFD; color:#C11010; font-weight:600; border-color:#C4D0E2; box-shadow:0 1px 3px rgba(16,24,32,0.08); }
+.seg { height:38px; background:rgba(118,118,128,0.14); border:1px solid rgba(196,208,226,0.45); border-radius:20px; padding:3px; display:flex; margin:0 0 10px; }
+.seg-c { flex:1; border-radius:17px; display:flex; align-items:center; justify-content:center; font-size:13.5px; font-weight:500; color:#10141F; }
+.seg-c.on { background:#F9FAFD; color:#C11010; font-weight:600; box-shadow:0 1px 3px rgba(16,24,32,0.1); }
+.g20 { background:rgba(255,255,255,0.97); border:0.5px solid #CFD8E4; border-radius:20px; }
+.g26 { background:rgba(255,255,255,0.97); border:0.5px solid #CFD8E4; border-radius:26px; }
+.cap-h { font-size:12px; line-height:16px; color:#8A9099; margin:12px 4px 6px; font-weight:500; }
+.foot { font-size:11.5px; line-height:17px; color:#8A9099; margin:8px 6px 0; }
+.hl { height:0.5px; background:rgba(196,208,226,0.75); }
+.ell { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sw { width:44px; height:26px; border-radius:13px; background:#D5DAE3; position:relative; flex:none; }
+.sw.on { background:#C11010; }
+.sw i { position:absolute; top:2px; left:2px; width:22px; height:22px; border-radius:11px; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,0.18); }
+.sw.on i { left:20px; }
+.av { border-radius:50%; object-fit:cover; background:#E9EDF4; flex:none; }
+.pill-status { height:24px; padding:0 8px; border-radius:12px; display:inline-flex; align-items:center; gap:4px; font-size:11px; line-height:14px; font-weight:600; white-space:nowrap; flex:none; }
+
+</style></head>
+<body><div class="screen"><div class="sb"><span>22:45</span><span style="font-size:10px;letter-spacing:0.5px">5G ▂▄▆ 100%</span></div><div class="sub-top"><div class="rbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></div><div class="sub-title">最近浏览</div><div style="margin-left:auto; display:flex; gap:10px;"><div style="height:44px;display:flex;align-items:center;padding:0 4px;font-size:13px;color:#C11010;">清空</div></div></div>
+    <div class="page">
+      <div class="seg" style="height:38px;"><div class="seg-c">全部</div><div class="seg-c on">帖子</div><div class="seg-c">球队</div><div class="seg-c">球员</div></div>
+      <div class="cap-h" style="margin-top:10px;">帖子浏览记录</div>
+      <div class="g26"><div style="display:flex;align-items:center;padding:11px 16px;">
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:14.5px;line-height:19px;font-weight:500;color:#10141F;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">理性分析：湖人这套阵容在季后赛能走多远，从攻防两端拆开聊</div>
+            <div style="display:flex;align-items:center;margin-top:4px;">
+              <span class="ell" style="font-size:11.5px;color:#8A9099;min-width:0;flex:1;">湖人 · 12月30日 08:12</span><span style="flex:none;margin-left:6px;font-size:10.5px;line-height:14px;color:#C11010;background:rgba(193,16,16,0.08);padding:1px 6px;border-radius:6px;font-weight:600;">读至 P3</span>
+            </div>
+          </div><div style="width:56px;height:40px;border-radius:8px;background:linear-gradient(135deg,#D9E2F0,#B8C7DE);margin-left:10px;flex:none;display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;font-weight:700;">配图</div>
+        </div><div class="hl" style="margin-left:16px;"></div><div style="display:flex;align-items:center;padding:11px 16px;">
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:14.5px;line-height:19px;font-weight:500;color:#10141F;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">库里第三节连得 11 分，这手感太不讲理了</div>
+            <div style="display:flex;align-items:center;margin-top:4px;">
+              <span class="ell" style="font-size:11.5px;color:#8A9099;min-width:0;flex:1;">勇士 · 12月29日 23:40</span>
+            </div>
+          </div>
+        </div><div class="hl" style="margin-left:16px;"></div><div style="display:flex;align-items:center;padding:11px 16px;">
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:14.5px;line-height:19px;font-weight:500;color:#10141F;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">【战术板】挡拆后弱侧底角三分机会的成因与防守选择</div>
+            <div style="display:flex;align-items:center;margin-top:4px;">
+              <span class="ell" style="font-size:11.5px;color:#8A9099;min-width:0;flex:1;">战术区 · 12月29日 21:05</span><span style="flex:none;margin-left:6px;font-size:10.5px;line-height:14px;color:#C11010;background:rgba(193,16,16,0.08);padding:1px 6px;border-radius:6px;font-weight:600;">读至 P6</span>
+            </div>
+          </div><div style="width:56px;height:40px;border-radius:8px;background:linear-gradient(135deg,#D9E2F0,#B8C7DE);margin-left:10px;flex:none;display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;font-weight:700;">配图</div>
+        </div></div>
+      <div class="foot">阅读到第 2 页及以后显示「读至 P页码」，最多记忆最近阅读的 25 个帖子（超出淘汰最久未读）；封面与标题不受影响。</div>
+    </div><div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>

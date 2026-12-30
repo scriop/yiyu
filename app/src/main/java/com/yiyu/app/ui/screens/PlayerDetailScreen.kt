@@ -66,7 +66,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -627,10 +626,10 @@ fun PlayerDetailScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Box(
-                                        modifier = Modifier.size(38.dp).background(Color.White, RoundedCornerShape(10.dp)),
+                                        modifier = Modifier.size(36.dp).background(Color.White, RoundedCornerShape(10.dp)),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        BasicText("VS", style = pStyle(Color(0xFFC11010), 13, 16, FontWeight.ExtraBold).copy(fontStyle = FontStyle.Italic, letterSpacing = (-0.4).sp), maxLines = 1, softWrap = false)
+                                        BasicText("VS", style = pStyle(Color(0xFFD93025), 15, 18, FontWeight.ExtraBold), maxLines = 1, softWrap = false)
                                     }
                                     Spacer(Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {

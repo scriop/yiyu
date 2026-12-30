@@ -1,0 +1,186 @@
+{
+ "Eastern Conference": [
+  {
+   "name": "Boston Celtics",
+   "abbr": "BOS",
+   "id": "2",
+   "seed": 1.0,
+   "w": 24.0,
+   "l": 8.0,
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/bos.png"
+  },
+  {
+   "name": "Philadelphia 76ers",
+   "abbr": "PHI",
+   "id": "20",
+   "seed": 2.0,
+   "w": 21.0,
+   "l": 11.0,
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/phi.png"
+  },
+  {
+   "name": "Miami Heat",
+   "abbr": "MIA",
+   "id": "14",
+   "seed": 3.0,
+   "w": 20.0,
+   "l": 13.0,
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/mia.png"
+  },
+  {
+   "name": "Atlanta Hawks",
+   "abbr": "ATL",
+   "id": "1",
+   "seed": 4.0,
+   "w": 19.0,
+   "l": 13.0,
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/atl.png"
+  },
+  {
+   "name": "Detroit Pistons",
+   "abbr": "DET",
+   "id": "8",
+   "seed": 5.0,
+   "w": 19.0,
+   "l": 13.0,
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/det.png"
+  },
+  {
+   "name": "Orlando Magic",
+   "abbr": "ORL",
+   "id": "19",
+   "seed": 6.0,
+   "w": 17.0,
+   "l": 15.0,
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/orl.png"
+  },
+  {
+   "name": "New York Knicks",
+   "abbr": "NY",
+   "id": "18",
+   "seed": 7.0,
+   "w": 16.0,
+   "l": 16.0,
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/ny.png"
+  },
+  {
+   "name": "Cleveland Cavaliers",
+   "abbr": "CLE",
+   "id": "5",
+   "seed": 8.0,
+   "w": 15.0,
+   "l": 18.0,
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/cle.png"
+  },
+  {
+   "name": "Indiana Pacers",
+   "abbr": "IND",
+   "id": "11",
+   "seed": 9.0,
+   "w": 15.0,
+   "l": 18.0,
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/ind.png"
+  },
+  {
+   "name": "Charlotte Hornets",
+   "abbr": "CHA",
+   "id": "30",
+   "seed": 10.0,
+   "w": 14.0,
+   "l": 18.0,
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/cha.png"
+  }
+ ],
+ "Western Conference": [
+  {
+   "name": "San Antonio Spurs",
+   "abbr": "SA",
+   "id": "24",
+   "seed": 1.0,
+   "w": 29.0,
+   "l": 6.0,
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/sa.png"
+  },
+  {
+   "name": "Los Angeles Lakers",
+   "abbr": "LAL",
+   "id": "13",
+   "seed": 2.0,
+   "w": 24.0,
+   "l": 8.0,
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/lal.png"
+  },
+  {
+   "name": "Houston Rockets",
+   "abbr": "HOU",
+   "id": "10",
+   "seed": 3.0,
+   "w": 22.0,
+   "l": 9.0,
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/hou.png"
+  },
+  {
+   "name": "Minnesota Timberwolves",
+   "abbr": "MIN",
+   "id": "16",
+   "seed": 4.0,
+   "w": 22.0,
+   "l": 12.0,
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/min.png"
+  },
+  {
+   "name": "Dallas Mavericks",
+   "abbr": "DAL",
+   "id": "6",
+   "seed": 5.0,
+   "w": 20.0,
+   "l": 11.0,
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/dal.png"
+  },
+  {
+   "name": "Memphis Grizzlies",
+   "abbr": "MEM",
+   "id": "29",
+   "seed": 6.0,
+   "w": 22.0,
+   "l": 13.0,
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/mem.png"
+  },
+  {
+   "name": "Denver Nuggets",
+   "abbr": "DEN",
+   "id": "7",
+   "seed": 7.0,
+   "w": 18.0,
+   "l": 13.0,
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/den.png"
+  },
+  {
+   "name": "Oklahoma City Thunder",
+   "abbr": "OKC",
+   "id": "25",
+   "seed": 8.0,
+   "w": 19.0,
+   "l": 14.0,
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/okc.png"
+  },
+  {
+   "name": "Portland Trail Blazers",
+   "abbr": "POR",
+   "id": "22",
+   "seed": 9.0,
+   "w": 17.0,
+   "l": 15.0,
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/por.png"
+  },
+  {
+   "name": "Phoenix Suns",
+   "abbr": "PHX",
+   "id": "21",
+   "seed": 10.0,
+   "w": 16.0,
+   "l": 16.0,
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/phx.png"
+  }
+ ]
+}

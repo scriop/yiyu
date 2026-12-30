@@ -1,0 +1,69 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+
+.sub-top { position:absolute; left:0; right:0; top:24px; height:56px; padding:0 16px; display:flex; align-items:center; z-index:30; background:rgba(242,242,247,0.94); }
+.sub-title { position:absolute; left:56px; right:56px; text-align:center; font-size:17px; line-height:22px; font-weight:600; color:#10141F; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.page { position:absolute; left:16px; right:16px; top:100px; }
+.cap-row { display:flex; align-items:center; gap:8px; }
+.cap { height:32px; padding:0 12px; border-radius:16px; display:inline-flex; align-items:center; justify-content:center; font-size:12.5px; line-height:16px; font-weight:500; color:#10141F; background:rgba(255,255,255,0.6); border:1px solid rgba(196,208,226,0.75); white-space:nowrap; flex:none; }
+.cap.on { background:#F9FAFD; color:#C11010; font-weight:600; border-color:#C4D0E2; box-shadow:0 1px 3px rgba(16,24,32,0.08); }
+.seg { height:38px; background:rgba(118,118,128,0.14); border:1px solid rgba(196,208,226,0.45); border-radius:20px; padding:3px; display:flex; margin:0 0 10px; }
+.seg-c { flex:1; border-radius:17px; display:flex; align-items:center; justify-content:center; font-size:13.5px; font-weight:500; color:#10141F; }
+.seg-c.on { background:#F9FAFD; color:#C11010; font-weight:600; box-shadow:0 1px 3px rgba(16,24,32,0.1); }
+.g20 { background:rgba(255,255,255,0.97); border:0.5px solid #CFD8E4; border-radius:20px; }
+.g26 { background:rgba(255,255,255,0.97); border:0.5px solid #CFD8E4; border-radius:26px; }
+.cap-h { font-size:12px; line-height:16px; color:#8A9099; margin:12px 4px 6px; font-weight:500; }
+.foot { font-size:11.5px; line-height:17px; color:#8A9099; margin:8px 6px 0; }
+.hl { height:0.5px; background:rgba(196,208,226,0.75); }
+.ell { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sw { width:44px; height:26px; border-radius:13px; background:#D5DAE3; position:relative; flex:none; }
+.sw.on { background:#C11010; }
+.sw i { position:absolute; top:2px; left:2px; width:22px; height:22px; border-radius:11px; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,0.18); }
+.sw.on i { left:20px; }
+.av { border-radius:50%; object-fit:cover; background:#E9EDF4; flex:none; }
+.pill-status { height:24px; padding:0 8px; border-radius:12px; display:inline-flex; align-items:center; gap:4px; font-size:11px; line-height:14px; font-weight:600; white-space:nowrap; flex:none; }
+
+.bottom-scrim{display:none;}</style></head>
+<body><div class="screen"><div class="sb"><span>22:45</span><span style="font-size:10px;letter-spacing:0.5px">5G ▂▄▆ 100%</span></div>
+    <div style="margin-top:24px;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;">
+      <span style="font-size:24px;font-weight:700;">首页</span>
+      <div style="display:flex;gap:10px;"><div class="rbtn"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M4 8h15m0 0-3.5-3.5M19 8l-3.5 3.5M20 16H5m0 0 3.5-3.5M5 16l3.5 3.5"/></svg></div><div class="rbtn"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></div></div>
+    </div>
+    <div class="ch-bar"><div class="ch-cell on">推荐</div><div class="ch-cell">热帖</div><div class="ch-cell">步行街</div><div class="ch-cell">篮球</div><div class="ch-cell">电竞</div><div class="ch-cell">数码</div></div>
+    <div style="padding:12px 16px 0;">
+      <div class="glass-card" style="padding:12px 14px;margin-bottom:10px;">
+          <div style="font-size:15px;line-height:20px;font-weight:600;color:#10141F;">湖人这场的末节防守轮转，到底问题出在哪</div>
+          <div style="font-size:12px;color:#8A9099;margin-top:8px;">湖人 · 328 回复 · 46 亮</div>
+        </div><div class="glass-card" style="padding:12px 14px;margin-bottom:10px;">
+          <div style="font-size:15px;line-height:20px;font-weight:600;color:#10141F;">库里第三节连得 11 分，这手感太不讲理了</div>
+          <div style="font-size:12px;color:#8A9099;margin-top:8px;">勇士 · 214 回复 · 89 亮</div>
+        </div><div class="glass-card" style="padding:12px 14px;margin-bottom:10px;">
+          <div style="font-size:15px;line-height:20px;font-weight:600;color:#10141F;">理性讨论：今年季后赛西部的上限在哪</div>
+          <div style="font-size:12px;color:#8A9099;margin-top:8px;">NBA综合 · 96 回复 · 18 亮</div>
+        </div>
+      <div style="height:42px;border-radius:21px;background:rgba(255,255,255,0.55);border:0.5px dashed #C4D0E2;display:flex;align-items:center;justify-content:center;font-size:12px;color:#8A9099;">
+        <span>已按屏蔽词隐藏 2 条帖子</span><span style="color:#C11010;font-weight:600;margin-left:8px;">临时显示</span>
+      </div>
+    </div>
+    <div class="tabbar"><div class="tab on"><svg viewBox="0 0 24 24"><path d="M3.5 10.2 12 3.4l8.5 6.8v9.1a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>首页</span></div><div class="tab"><svg viewBox="0 0 24 24"><path d="M7 4h10v5.5a5 5 0 0 1-10 0Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 14.5V19m-4 1.5h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>比赛</span></div><div class="tab"><svg viewBox="0 0 24 24"><path d="M4 20h16 M7.5 16.5v-5m4.5 5V7m4.5 9.5V4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>数据</span></div><div class="tab"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="4" width="6" height="6" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="14" width="6" height="6" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="14" width="6" height="6" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>专区</span></div><div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.8 20c.8-3.5 3.6-5.4 7.2-5.4s6.4 1.9 7.2 5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>我的</span></div></div>
+    <div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>

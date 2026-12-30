@@ -47,6 +47,7 @@ object AppIcons {
     val Chat = "M20.5 11.5a8 8 0 0 1-8.5 8 9 9 0 0 1-3.8-.8L3.5 20l1.4-4.3A8 8 0 1 1 20.5 11.5Z"
     val Light = "M9 18h6m-5 2.5h4 M8.2 14.5a6 6 0 1 1 7.6 0c-.6.5-.8 1.5-.8 2h-6c0-.5-.2-1.5-.8-2Z"
     val Star = "M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.2-4.1 5.8-.8Z"
+    val Trophy = "M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 13v4m-4 3h8m-6-3h4v3"
     val Refresh = "M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9m0-4.5V9H15"
     val Sliders = "M4 7h9m4 0h3M4 17h3m4 0h10 ${circlePath(15f, 7f, 2.2f)} ${circlePath(9f, 17f, 2.2f)}"
     val Info = "${circlePath(12f, 12f, 8.5f)} M12 11v5m0-8.5v.2"

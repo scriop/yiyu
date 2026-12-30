@@ -1,5 +1,7 @@
 package com.yiyu.app.ui.screens
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -12,22 +14,36 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -38,25 +54,37 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.kyant.backdrop.Backdrop
+import com.kyant.shapes.Capsule
 import com.yiyu.app.data.EspnMatchMapping
 import com.yiyu.app.data.LeagueStandingRow
+import com.yiyu.app.data.PlayoffBracketLogic
 import com.yiyu.app.data.SkeletonMetrics
+import com.yiyu.app.data.formatAthleteStatValue
+import com.yiyu.app.poster.AthleteLeaderPosterRow
+import com.yiyu.app.poster.buildAthleteLeaderPosterData
+import com.yiyu.app.poster.renderAthleteLeaderPoster
+import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ErrorRetryCard
+import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.components.MatchTeamBadge
+import com.yiyu.app.ui.components.PosterPreviewDialog
+import com.yiyu.app.ui.components.liquidRowPress
 import com.yiyu.app.ui.liquidglass.GlassChannelBar
-import com.yiyu.app.ui.liquidglass.LargeSegmentedControl
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
-import com.yiyu.app.ui.liquidglass.LocalContentBackdrop
 import com.yiyu.app.ui.liquidglass.LocalMotionReduced
 import com.yiyu.app.ui.liquidglass.MainTabHeaderBar
 import com.yiyu.app.ui.liquidglass.TopBarIconButton
 import com.yiyu.app.ui.liquidglass.glassCard
-import com.yiyu.app.ui.state.AthleteStatCategories
+import com.yiyu.app.ui.liquidglass.solidGlassButton
+import com.yiyu.app.ui.state.AllAthleteStatCategories
 import com.yiyu.app.ui.state.LeagueDataViewModel
 import com.yiyu.app.ui.state.LeagueTabs
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun DataTopChrome(
@@ -102,20 +130,78 @@ fun LeagueDataContent(
     listState: LazyListState = rememberLazyListState(),
     onOpenPlayer: (String) -> Unit = {},
     onOpenTeam: (LeagueStandingRow) -> Unit = {},
+    onOpenPlayoffSim: () -> Unit = {},
 ) {
     val colors = LiquidTheme.colors
-    LazyColumn(
-        state = listState,
-        modifier = modifier.fillMaxSize(),
-        contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    val context = LocalContext.current
+    var showLeaderPoster by remember { mutableStateOf(false) }
+    var leaderPosterTick by remember { mutableIntStateOf(0) }
+    var leaderBmp by remember { mutableStateOf<Bitmap?>(null) }
+    var leaderLoading by remember { mutableStateOf(false) }
+    var leaderErr by remember { mutableStateOf(false) }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = modifier.fillMaxSize(),
+            contentPadding = contentPadding,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
         if (vm.selectedLeague == 0) {
             item(key = "ld_nba_stand_cap", contentType = "cap") {
                 SectionLabel(
                     left = "球队排名",
                     right = if (vm.nbaStandings.isEmpty() && vm.nbaStandingsLoading) "加载中…" else "胜场 · 负场 · 胜率 · 胜差",
                 )
+            }
+
+            item(key = "ld_nba_playoff_sim_entry", contentType = "playoff_sim_entry") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 64.dp)
+                        .glassCard(20.dp)
+                        .liquidRowPress(RoundedCornerShape(20.dp), role = Role.Button, onClick = onOpenPlayoffSim)
+                        .padding(horizontal = 16.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Color.White),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SolidTrophyGlyph()
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            BasicText(
+                                text = "季后赛模拟对阵",
+                                modifier = Modifier.weight(1f, fill = false),
+                                style = TextStyle(color = colors.text1, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            BasicText(
+                                text = "附加赛 · 首轮推演",
+                                style = TextStyle(color = colors.accentText, fontSize = 11.sp, fontWeight = FontWeight.Medium, lineHeight = 15.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        BasicText(
+                            text = PlayoffBracketLogic.topOneSummary(vm.nbaStandings),
+                            style = TextStyle(color = colors.text3, fontSize = 11.5.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    AppIcon(pathData = AppIcons.Chevron, tint = colors.text3, size = 16.dp, strokeWidth = 2f)
+                }
             }
 
             val east = vm.nbaStandings.filter { it.groupLabel == "东部" }.ifEmpty { vm.nbaStandings.take(15) }
@@ -150,17 +236,99 @@ fun LeagueDataContent(
             }
 
             item(key = "ld_nba_ath_cap", contentType = "cap") {
-                SectionLabel(left = "球员单赛季场均数据", right = "前 20 名")
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BasicText(
+                        "球员单赛季场均数据",
+                        modifier = Modifier.weight(1f),
+                        style = TextStyle(color = colors.text1, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    BasicText(
+                        "前 20 名",
+                        style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier.size(44.dp).liquidRowPress(CircleShape, role = Role.Button) {
+                            if (vm.athleteStats.isNotEmpty()) {
+                                showLeaderPoster = true
+                                leaderPosterTick++
+                            } else {
+                                LiquidToastBus.show("榜单数据加载中，请稍后再试")
+                            }
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier.size(34.dp).solidGlassButton(CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AppIcon(pathData = AppIcons.Share, tint = colors.text2, size = 17.dp, strokeWidth = 1.8f)
+                        }
+                    }
+                }
             }
 
             item(key = "ld_ath_seg", contentType = "seg") {
-                LargeSegmentedControl(
-                    options = AthleteStatCategories.map { it.label },
-                    selectedIndex = vm.statCategoryIndex,
-                    onSelected = { vm.selectStatCategory(it) },
-                    backdrop = LocalContentBackdrop.current,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                val chipListState = rememberLazyListState()
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    LazyRow(
+                        state = chipListState,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                    ) {
+                        itemsIndexed(
+                            AllAthleteStatCategories,
+                            key = { _, c -> c.sortKey },
+                            contentType = { _, _ -> "ath_stat_cap" },
+                        ) { _, c ->
+                            val selected = vm.activeStatSortKey == c.sortKey
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .widthIn(min = 56.dp)
+                                    .liquidRowPress(Capsule(), role = Role.Button, onClick = { vm.selectAthleteStatBySortKey(c.sortKey) }),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .height(32.dp)
+                                        .then(if (selected) Modifier.solidGlassButton(Capsule()) else Modifier.background(colors.innerFill, Capsule()))
+                                        .padding(horizontal = 12.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    BasicText(
+                                        text = c.label,
+                                        style = TextStyle(
+                                            color = if (selected) colors.accentText else colors.text1,
+                                            fontSize = 12.5.sp,
+                                            lineHeight = 16.sp,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                            letterSpacing = 0.sp,
+                                            lineHeightStyle = LiquidLineHeightStyle,
+                                        ),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .width(24.dp)
+                            .height(44.dp)
+                            .background(Brush.horizontalGradient(listOf(colors.bgBase.copy(alpha = 0f), colors.bgBase))),
+                    )
+                }
             }
 
             item(key = "ld_ath_table", contentType = "ath_table") {
@@ -203,6 +371,52 @@ fun LeagueDataContent(
                     }
                 }
             }
+        }
+        }
+
+        if (showLeaderPoster) {
+            LaunchedEffect(showLeaderPoster, leaderPosterTick, vm.activeStatSortKey, vm.athleteStats) {
+                if (vm.athleteStats.isEmpty()) {
+                    leaderErr = true
+                    leaderLoading = false
+                    return@LaunchedEffect
+                }
+                leaderLoading = true
+                leaderErr = false
+                try {
+                    val cat = vm.activeAthleteCategory
+                    val rows = vm.athleteStats.take(10).mapIndexed { i, p ->
+                        AthleteLeaderPosterRow(
+                            rank = i + 1,
+                            nameText = EspnMatchMapping.playerDisplayName(p.nameCn ?: p.name),
+                            teamText = p.teamNameCn,
+                            valueText = formatAthleteStatValue(cat.statKey, p.stats[cat.statKey]),
+                            headshotUrl = p.headshotUrl,
+                        )
+                    }
+                    val data = buildAthleteLeaderPosterData(rows = rows, label = cat.label, unitLabel = cat.unitLabel, isPercent = cat.statKey.endsWith("Pct"))
+                    val rendered = withContext(Dispatchers.IO) {
+                        renderAthleteLeaderPoster(context, data, dark = colors.isDark)
+                    }
+                    leaderBmp = rendered
+                    leaderLoading = false
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (e: Exception) {
+                    leaderErr = true
+                    leaderLoading = false
+                }
+            }
+            val posterCat = vm.activeAthleteCategory
+            PosterPreviewDialog(
+                title = "榜单分享海报",
+                bitmap = leaderBmp,
+                loading = leaderLoading,
+                error = leaderErr,
+                fileNameHint = "${posterCat.label}榜Top10",
+                onRetry = { leaderPosterTick++ },
+                onDismiss = { showLeaderPoster = false },
+            )
         }
     }
 }
@@ -357,7 +571,7 @@ private fun NbaStandingDataRow(row: LeagueStandingRow, onOpenTeam: (LeagueStandi
 @Composable
 private fun AthleteSeasonTable(vm: LeagueDataViewModel, onOpenPlayer: (String) -> Unit = {}) {
     val colors = LiquidTheme.colors
-    val cat = AthleteStatCategories.getOrElse(vm.statCategoryIndex) { AthleteStatCategories[0] }
+    val cat = vm.activeAthleteCategory
     val list = vm.athleteStats.take(20)
 
     Column(
@@ -448,7 +662,7 @@ private fun AthleteSeasonTable(vm: LeagueDataViewModel, onOpenPlayer: (String) -
                         }
                         Row(modifier = Modifier.weight(1f)) {
                             TextCell(p.stats["gamesPlayed"] ?: "—", 0.dp, colors.text2, modifier = Modifier.weight(1f))
-                            TextCell(p.stats[cat.statKey] ?: "—", 0.dp, colors.accentText, bold = true, sizeSp = 15, modifier = Modifier.weight(1f))
+                            TextCell(formatAthleteStatValue(cat.statKey, p.stats[cat.statKey]), 0.dp, colors.accentText, bold = true, sizeSp = 15, modifier = Modifier.weight(1f))
                         }
                     }
                 }
@@ -635,4 +849,27 @@ private fun TextCell(
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
+}
+
+@Composable
+private fun SolidTrophyGlyph() {
+    Canvas(modifier = Modifier.size(20.dp)) {
+        val u = size.width / 20f
+        val red = Color(0xFFD93025)
+        fun poly(vararg pts: Float) {
+            val p = Path()
+            var i = 0
+            while (i < pts.size) {
+                if (i == 0) p.moveTo(pts[i] * u, pts[i + 1] * u) else p.lineTo(pts[i] * u, pts[i + 1] * u)
+                i += 2
+            }
+            p.close()
+            drawPath(path = p, color = red)
+        }
+        poly(4f, 1f, 16f, 1f, 14.8f, 10f, 5.2f, 10f)
+        poly(2.5f, 2.5f, 4f, 2.5f, 4.4f, 8f, 2.5f, 6.5f)
+        poly(17.5f, 2.5f, 16f, 2.5f, 15.6f, 8f, 17.5f, 6.5f)
+        poly(7f, 15f, 13f, 15f, 15.5f, 18.5f, 4.5f, 18.5f)
+        drawRect(color = red, topLeft = Offset(9f * u, 10f * u), size = Size(2f * u, 5f * u))
+    }
 }

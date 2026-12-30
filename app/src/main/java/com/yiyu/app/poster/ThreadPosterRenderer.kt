@@ -85,13 +85,17 @@ suspend fun renderThreadPoster(context: Context, spec: ThreadPosterDrawSpec, dar
 
     val titlePaint = paint(pc.INK, 48f, TF_BOLD)
     val bodyPaint = paint(pc.INK, 34f, TF_NORMAL)
-    val maxBodyLines = if (hasImg) 3 else 5
-    val tLines = wrapPosterText(spec.title, 920f, 2) { t -> titlePaint.measureText(t) }
+    val tLines = wrapPosterTextFull(spec.title, 920f) { t -> titlePaint.measureText(t) }
     val bodySource = spec.bodyText.ifBlank { "（无文字正文）" }
-    val bLines = wrapPosterText(bodySource, (920 - 64).toFloat(), maxBodyLines) { t -> bodyPaint.measureText(t) }
-
+    val allBodyLines = wrapPosterTextFull(bodySource, (920 - 64).toFloat()) { t -> bodyPaint.measureText(t) }
     val boxSpec = if (hasImg) posterImageBoxSpec(loadedImg.width, loadedImg.height) else null
-    val L = computeThreadPosterLayout(tLines.size.coerceAtLeast(1), bLines.size, boxSpec?.boxH)
+    val budgetLines = maxBodyLinesWithinBudget(tLines.size.coerceAtLeast(1), boxSpec?.boxH)
+    val bLines = if (allBodyLines.size <= budgetLines) {
+        allBodyLines
+    } else {
+        wrapPosterText(bodySource, (920 - 64).toFloat(), budgetLines) { t -> bodyPaint.measureText(t) }
+    }
+    val L = computeThreadPosterLayout(tLines.size.coerceAtLeast(1), bLines.size.coerceAtLeast(1), boxSpec?.boxH)
     val brandLogo = loadPosterBrandLogo(context)
 
     val bitmap = Bitmap.createBitmap(1080, L.canvasHeight, Bitmap.Config.ARGB_8888)

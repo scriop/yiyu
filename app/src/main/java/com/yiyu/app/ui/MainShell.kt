@@ -136,6 +136,7 @@ fun MainShell(
     onOpenResultReminders: () -> Unit = {},
     onOpenTradeHub: () -> Unit = {},
     onOpenInjuriesHub: () -> Unit = {},
+    onOpenPlayoffSim: () -> Unit = {},
     onOpenReminderHub: () -> Unit = {},
 ) {
     val settings by settingsStore.settings.collectAsStateWithLifecycle()
@@ -310,6 +311,7 @@ fun MainShell(
                                 listState = dataListState,
                                 onOpenPlayer = onOpenPlayer,
                                 onOpenTeam = onOpenTeam,
+                                onOpenPlayoffSim = onOpenPlayoffSim,
                                 contentPadding = PaddingValues(
                                     start = 16.dp,
                                     end = 16.dp,

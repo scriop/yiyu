@@ -1,0 +1,113 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+
+.sub-top { position:absolute; left:0; right:0; top:24px; height:56px; padding:0 16px; display:flex; align-items:center; z-index:30; background:rgba(242,242,247,0.94); }
+.sub-title { position:absolute; left:56px; right:56px; text-align:center; font-size:17px; line-height:22px; font-weight:600; color:#10141F; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.page { position:absolute; left:16px; right:16px; top:100px; }
+.cap-row { display:flex; align-items:center; gap:8px; }
+.cap { height:32px; padding:0 12px; border-radius:16px; display:inline-flex; align-items:center; justify-content:center; font-size:12.5px; line-height:16px; font-weight:500; color:#10141F; background:rgba(255,255,255,0.6); border:1px solid rgba(196,208,226,0.75); white-space:nowrap; flex:none; }
+.cap.on { background:#F9FAFD; color:#C11010; font-weight:600; border-color:#C4D0E2; box-shadow:0 1px 3px rgba(16,24,32,0.08); }
+.seg { height:38px; background:rgba(118,118,128,0.14); border:1px solid rgba(196,208,226,0.45); border-radius:20px; padding:3px; display:flex; margin:0 0 10px; }
+.seg-c { flex:1; border-radius:17px; display:flex; align-items:center; justify-content:center; font-size:13.5px; font-weight:500; color:#10141F; }
+.seg-c.on { background:#F9FAFD; color:#C11010; font-weight:600; box-shadow:0 1px 3px rgba(16,24,32,0.1); }
+.g20 { background:rgba(255,255,255,0.97); border:0.5px solid #CFD8E4; border-radius:20px; }
+.g26 { background:rgba(255,255,255,0.97); border:0.5px solid #CFD8E4; border-radius:26px; }
+.cap-h { font-size:12px; line-height:16px; color:#8A9099; margin:12px 4px 6px; font-weight:500; }
+.foot { font-size:11.5px; line-height:17px; color:#8A9099; margin:8px 6px 0; }
+.hl { height:0.5px; background:rgba(196,208,226,0.75); }
+.ell { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sw { width:44px; height:26px; border-radius:13px; background:#D5DAE3; position:relative; flex:none; }
+.sw.on { background:#C11010; }
+.sw i { position:absolute; top:2px; left:2px; width:22px; height:22px; border-radius:11px; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,0.18); }
+.sw.on i { left:20px; }
+.av { border-radius:50%; object-fit:cover; background:#E9EDF4; flex:none; }
+.pill-status { height:24px; padding:0 8px; border-radius:12px; display:inline-flex; align-items:center; gap:4px; font-size:11px; line-height:14px; font-weight:600; white-space:nowrap; flex:none; }
+</style></head>
+<body><div class="screen"><div class="sb"><span>22:45</span><span style="font-size:10px;letter-spacing:0.5px">5G ▂▄▆ 100%</span></div><div class="sub-top"><div class="rbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></div><div class="sub-title">VS 标志三处同步预览</div><div style="margin-left:auto; display:flex; gap:10px;"></div></div>
+<div style="position:absolute;left:16px;right:16px;top:100px;">
+  <div class="cap-h" style="margin-top:0;">① 球员详情「数据」页入口卡（40dp 徽章嵌入）</div>
+  <div class="g20" style="display:flex;align-items:center;padding:12px 14px;">
+    <div style="width:40px;height:40px;border-radius:11px;background:#F9FAFD;border:1px solid #C4D0E2;box-shadow:0 2px 6px rgba(16,24,32,0.08);display:flex;align-items:center;justify-content:center;flex:none;">
+      <div style="display:flex;align-items:center;justify-content:center;transform:translateX(1px);">
+        <div style="width:3.4px;height:13.6px;background:#C11010;border-radius:1.5px;transform:skewX(-22deg);margin-right:3.6px;"></div>
+        <span style="font-size:13px;font-weight:900;font-style:italic;color:#C11010;letter-spacing:-0.8px;line-height:1;font-family:'Arial','Helvetica Neue',sans-serif;">VS</span>
+      </div>
+    </div>
+    <div style="margin-left:12px;flex:1;">
+      <div style="font-size:15px;font-weight:600;">与其他球员对比</div>
+      <div style="font-size:11px;color:#8A9099;margin-top:2px;">基础数据 · 投篮热图 · 合同薪资</div>
+    </div>
+    <span style="color:#8A9099;font-size:16px;">›</span>
+  </div>
+
+  <div class="cap-h" style="margin-top:18px;">② 球员对比页中央徽章（44dp 组件 + 右侧 2.6 倍细节放大）</div>
+  <div class="g20" style="padding:14px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <div style="display:flex;flex-direction:column;align-items:center;width:112px;">
+        <img class="av" src="assets/av_3945274.png" style="width:50px;height:50px;"/>
+        <div style="font-size:14px;font-weight:600;margin-top:5px;">东契奇</div>
+      </div>
+      <div style="width:46px;height:46px;border-radius:12px;background:#F9FAFD;border:1px solid #C4D0E2;box-shadow:0 2px 6px rgba(16,24,32,0.08);display:flex;align-items:center;justify-content:center;flex:none;">
+      <div style="display:flex;align-items:center;justify-content:center;transform:translateX(1px);">
+        <div style="width:3.9px;height:15.6px;background:#C11010;border-radius:1.5px;transform:skewX(-22deg);margin-right:4.1px;"></div>
+        <span style="font-size:15px;font-weight:900;font-style:italic;color:#C11010;letter-spacing:-0.8px;line-height:1;font-family:'Arial','Helvetica Neue',sans-serif;">VS</span>
+      </div>
+    </div>
+      <div style="display:flex;flex-direction:column;align-items:center;width:112px;">
+        <img class="av" src="assets/av_3975.png" style="width:50px;height:50px;"/>
+        <div style="font-size:14px;font-weight:600;margin-top:5px;">库里</div>
+      </div>
+    </div>
+    <div style="height:1px;background:rgba(196,208,226,0.6);margin:12px 0;"></div>
+    <div style="display:flex;align-items:center;justify-content:center;gap:22px;padding:6px 0 2px;">
+      <div style="width:76px;height:76px;border-radius:21px;background:#F9FAFD;border:1px solid #C4D0E2;box-shadow:0 2px 6px rgba(16,24,32,0.08);display:flex;align-items:center;justify-content:center;flex:none;">
+      <div style="display:flex;align-items:center;justify-content:center;transform:translateX(1px);">
+        <div style="width:6.5px;height:25.8px;background:#C11010;border-radius:1.5px;transform:skewX(-22deg);margin-right:6.8px;"></div>
+        <span style="font-size:25px;font-weight:900;font-style:italic;color:#C11010;letter-spacing:-0.8px;line-height:1;font-family:'Arial','Helvetica Neue',sans-serif;">VS</span>
+      </div>
+    </div>
+      <div style="width:104px;height:104px;border-radius:29px;background:#F9FAFD;border:1px solid #C4D0E2;box-shadow:0 2px 6px rgba(16,24,32,0.08);display:flex;align-items:center;justify-content:center;flex:none;">
+      <div style="display:flex;align-items:center;justify-content:center;transform:translateX(1px);">
+        <div style="width:8.8px;height:35.4px;background:#C11010;border-radius:1.5px;transform:skewX(-22deg);margin-right:9.4px;"></div>
+        <span style="font-size:34px;font-weight:900;font-style:italic;color:#C11010;letter-spacing:-0.8px;line-height:1;font-family:'Arial','Helvetica Neue',sans-serif;">VS</span>
+      </div>
+    </div>
+    </div>
+    <div style="text-align:center;font-size:11px;color:#8A9099;margin-top:4px;">组件等比缩放 · 奶白细环底 + 主题红斜切杠与斜体 VS（主题色只作用于图形/字）</div>
+  </div>
+
+  <div class="cap-h" style="margin-top:16px;">③ 对比海报中央（同款斜杠 + 斜体 VS 圆章）</div>
+  <div class="g20" style="padding:18px;display:flex;justify-content:center;background:#FFFFFF;">
+    <div style="width:200px;background:#FFFFFF;border-radius:14px;border:0.5px solid #D7DEE9;padding:14px 12px;display:flex;align-items:center;justify-content:space-between;">
+      <div style="text-align:center;width:56px;"><img class="av" src="assets/av_3945274.png" style="width:44px;height:44px;"/><div style="font-size:11px;font-weight:700;margin-top:3px;">东契奇</div></div>
+      <div style="width:38px;height:38px;border-radius:19px;background:#F9FAFD;border:1px solid #D7DEE9;display:flex;align-items:center;justify-content:center;">
+        <div style="display:flex;align-items:center;">
+          <div style="width:2.6px;height:12px;background:#C11010;transform:skewX(-22deg);margin-right:3px;"></div>
+          <span style="font-size:12px;font-weight:900;font-style:italic;color:#C11010;font-family:Arial,sans-serif;letter-spacing:-0.4px;">VS</span>
+        </div>
+      </div>
+      <div style="text-align:center;width:56px;"><img class="av" src="assets/av_3975.png" style="width:44px;height:44px;"/><div style="font-size:11px;font-weight:700;margin-top:3px;">库里</div></div>
+    </div>
+  </div>
+</div>
+<div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>

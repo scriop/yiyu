@@ -162,7 +162,7 @@ class ThreadPosterLogicTest {
             }
         }
         val rendererSrc = File(baseDir, "com/yiyu/app/poster/ThreadPosterRenderer.kt").readText(Charsets.UTF_8)
-        assertTrue(rendererSrc.contains("if (hasImg) 3 else 5"))
+        assertTrue(rendererSrc.contains("wrapPosterTextFull"))
         assertTrue(rendererSrc.contains("renderThreadPoster"))
 
         val sheetSrc = File(baseDir, "com/yiyu/app/ui/screens/ThreadShareSheets.kt").readText(Charsets.UTF_8)

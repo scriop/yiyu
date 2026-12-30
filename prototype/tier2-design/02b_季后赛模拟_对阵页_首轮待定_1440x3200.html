@@ -1,0 +1,171 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+
+.sub-top { position:absolute; left:0; right:0; top:24px; height:56px; padding:0 16px; display:flex; align-items:center; z-index:30; background:rgba(242,242,247,0.95); }
+.sub-title { position:absolute; left:64px; right:64px; text-align:center; font-size:17px; line-height:22px; font-weight:600; color:#10141F; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.page { position:absolute; left:16px; right:16px; top:100px; }
+.cap { height:32px; padding:0 11px; border-radius:16px; display:inline-flex; align-items:center; justify-content:center; font-size:12px; line-height:16px; font-weight:500; color:#10141F; background:rgba(255,255,255,0.62); border:1px solid rgba(196,208,226,0.75); white-space:nowrap; flex:none; }
+.cap.on { background:#F9FAFD; color:#C11010; font-weight:600; border-color:#C4D0E2; box-shadow:0 1px 3px rgba(16,24,32,0.08); }
+.seg { height:48px; background:rgba(118,118,128,0.13); border-radius:24px; padding:4px; display:flex; }
+.seg-c { flex:1; border-radius:20px; display:flex; align-items:center; justify-content:center; font-size:13.5px; font-weight:500; color:#5A6069; }
+.seg-c.on { background:#F9FAFD; color:#C11010; font-weight:600; border:1px solid #C4D0E2; box-shadow:0 1px 3px rgba(16,24,32,0.08); }
+.g20 { background:rgba(255,255,255,0.97); border:0.5px solid #CFD8E4; border-radius:20px; }
+.g26 { background:rgba(255,255,255,0.97); border:0.5px solid #CFD8E4; border-radius:26px; }
+.ell { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hl { height:0.5px; background:rgba(196,208,226,0.72); }
+.cap-h { font-size:12px; line-height:16px; color:#8A9099; margin:10px 4px 6px; font-weight:500; }
+.foot { font-size:11.5px; line-height:17px; color:#8A9099; margin:8px 6px 0; }
+.rbtn2 { width:44px; height:44px; border-radius:22px; background:#F9FAFD; border:1px solid #C4D0E2; display:inline-flex; align-items:center; justify-content:center; flex:none; }
+.sw { width:44px; height:26px; border-radius:13px; background:#C11010; position:relative; flex:none; }
+.sw i { position:absolute; top:2px; left:20px; width:22px; height:22px; border-radius:11px; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,0.18); }
+
+.bottom-scrim{display:none;}</style></head>
+<body><div class="screen"><div class="sb"><span>22:45</span><span style="font-size:10px;letter-spacing:0.5px">5G ▂▄▆ 100%</span></div><div class="sub-top"><div class="rbtn2"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></div><div class="sub-title">季后赛模拟对阵</div><div style="margin-left:auto;"><div class="rbtn2"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 15V3.5m0 0L7.8 7.7M12 3.5l4.2 4.2"/><path d="M6 11H5.2A1.7 1.7 0 0 0 3.5 12.7v6.1a1.7 1.7 0 0 0 1.7 1.7h13.6a1.7 1.7 0 0 0 1.7-1.7v-6.1a1.7 1.7 0 0 0-1.7-1.7H18"/></svg></div></div></div>
+    <div class="page">
+      <div class="g20" style="padding:6px 14px 8px;margin-bottom:10px;">
+        <div style="min-height:44px;display:flex;align-items:center;justify-content:space-between;">
+          <span style="font-size:14.5px;font-weight:500;">计入附加赛</span>
+          <div class="sw"><i></i></div>
+        </div>
+        <div style="font-size:11px;color:#8A9099;margin-top:1px;">附加赛未决出前，7、8 号种子席位显示「待定」</div>
+      </div>
+
+      <div class="g20" style="padding:11px 13px;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;height:22px;margin-bottom:8px;">
+          <span style="font-size:15px;font-weight:600;">东部联盟</span>
+          <span style="font-size:11px;color:#8A9099;">1–6 直通 · 7–10 附加赛</span>
+        </div>
+        <div style="background:rgba(120,120,128,0.07);border-radius:14px;padding:8px 10px;margin-bottom:10px;">
+          <div style="font-size:11px;font-weight:600;color:#5A6069;margin-bottom:3px;">附加赛（第 7–10 名）</div>
+          <div style="height:40px;display:flex;align-items:center;justify-content:space-between;">
+      <div style="flex:1;display:flex;align-items:center;min-width:0;">
+        <span style="width:16px;font-size:11px;color:#8A9099;font-weight:600;flex:none;">7</span>
+        <span class="ell" style="font-size:13px;color:#10141F;font-weight:500;">尼克斯</span>
+        <span style="margin-left:5px;display:flex;"><img src="assets/logo_18.png" style="width:22px;height:22px;object-fit:contain;flex:none;"/></span>
+      </div>
+      <div style="width:52px;display:flex;justify-content:center;flex:none;"><span style="font-size:10.5px;color:#C11010;background:rgba(193,16,16,0.07);padding:2px 7px;border-radius:8px;font-weight:600;">7 vs 8</span></div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:flex-end;min-width:0;">
+        <span style="margin-right:5px;display:flex;"><img src="assets/logo_5.png" style="width:22px;height:22px;object-fit:contain;flex:none;"/></span>
+        <span class="ell" style="font-size:13px;color:#10141F;font-weight:500;">骑士</span>
+        <span style="width:16px;text-align:right;font-size:11px;color:#8A9099;font-weight:600;flex:none;">8</span>
+      </div>
+    </div><div style="height:40px;display:flex;align-items:center;justify-content:space-between;">
+      <div style="flex:1;display:flex;align-items:center;min-width:0;">
+        <span style="width:16px;font-size:11px;color:#8A9099;font-weight:600;flex:none;">9</span>
+        <span class="ell" style="font-size:13px;color:#10141F;font-weight:500;">步行者</span>
+        <span style="margin-left:5px;display:flex;"><img src="assets/logo_11.png" style="width:22px;height:22px;object-fit:contain;flex:none;"/></span>
+      </div>
+      <div style="width:52px;display:flex;justify-content:center;flex:none;"><span style="font-size:10.5px;color:#C11010;background:rgba(193,16,16,0.07);padding:2px 7px;border-radius:8px;font-weight:600;">9 vs 10</span></div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:flex-end;min-width:0;">
+        <span style="margin-right:5px;display:flex;"><img src="assets/logo_30.png" style="width:22px;height:22px;object-fit:contain;flex:none;"/></span>
+        <span class="ell" style="font-size:13px;color:#10141F;font-weight:500;">黄蜂</span>
+        <span style="width:16px;text-align:right;font-size:11px;color:#8A9099;font-weight:600;flex:none;">10</span>
+      </div>
+    </div>
+          <div style="font-size:10px;line-height:14px;color:#8A9099;margin-top:5px;">7/8 胜者直通；负者与 9/10 胜者争夺第 8 席位</div>
+        </div>
+        <div style="font-size:11.5px;font-weight:600;color:#5A6069;margin:2px 0 4px;">首轮模拟对阵<span style="font-weight:400;color:#8A9099;margin-left:6px;">席位确认后自动填入球队</span></div>
+        <div style="height:40px;display:flex;align-items:center;justify-content:space-between;">
+      <div style="flex:1;display:flex;align-items:center;min-width:0;">
+        <span style="width:16px;font-size:11px;color:#8A9099;font-weight:600;flex:none;">1</span>
+        <span class="ell" style="font-size:13px;color:#10141F;font-weight:500;">凯尔特人</span>
+        <span style="margin-left:5px;display:flex;"><img src="assets/logo_2.png" style="width:22px;height:22px;object-fit:contain;flex:none;"/></span>
+      </div>
+      <div style="width:56px;display:flex;justify-content:center;flex:none;"><span style="font-size:10.5px;color:#C11010;background:rgba(193,16,16,0.07);padding:2px 7px;border-radius:8px;font-weight:600;">1 vs 8</span></div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:flex-end;min-width:0;">
+        <div style="height:26px;min-width:54px;padding:0 10px;border-radius:13px;background:rgba(120,120,128,0.10);color:#8A9099;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;">待定</div>
+      </div>
+    </div><div style="height:40px;display:flex;align-items:center;justify-content:space-between;">
+      <div style="flex:1;display:flex;align-items:center;min-width:0;">
+        <span style="width:16px;font-size:11px;color:#8A9099;font-weight:600;flex:none;">4</span>
+        <span class="ell" style="font-size:13px;color:#10141F;font-weight:500;">老鹰</span>
+        <span style="margin-left:5px;display:flex;"><img src="assets/logo_1.png" style="width:22px;height:22px;object-fit:contain;flex:none;"/></span>
+      </div>
+      <div style="width:52px;display:flex;justify-content:center;flex:none;"><span style="font-size:10.5px;color:#C11010;background:rgba(193,16,16,0.07);padding:2px 7px;border-radius:8px;font-weight:600;">4 vs 5</span></div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:flex-end;min-width:0;">
+        <span style="margin-right:5px;display:flex;"><img src="assets/logo_8.png" style="width:22px;height:22px;object-fit:contain;flex:none;"/></span>
+        <span class="ell" style="font-size:13px;color:#10141F;font-weight:500;">活塞</span>
+        <span style="width:16px;text-align:right;font-size:11px;color:#8A9099;font-weight:600;flex:none;">5</span>
+      </div>
+    </div><div style="height:4px;"></div><div style="height:40px;display:flex;align-items:center;justify-content:space-between;">
+      <div style="flex:1;display:flex;align-items:center;min-width:0;">
+        <span style="width:16px;font-size:11px;color:#8A9099;font-weight:600;flex:none;">3</span>
+        <span class="ell" style="font-size:13px;color:#10141F;font-weight:500;">热火</span>
+        <span style="margin-left:5px;display:flex;"><img src="assets/logo_14.png" style="width:22px;height:22px;object-fit:contain;flex:none;"/></span>
+      </div>
+      <div style="width:52px;display:flex;justify-content:center;flex:none;"><span style="font-size:10.5px;color:#C11010;background:rgba(193,16,16,0.07);padding:2px 7px;border-radius:8px;font-weight:600;">3 vs 6</span></div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:flex-end;min-width:0;">
+        <span style="margin-right:5px;display:flex;"><img src="assets/logo_19.png" style="width:22px;height:22px;object-fit:contain;flex:none;"/></span>
+        <span class="ell" style="font-size:13px;color:#10141F;font-weight:500;">魔术</span>
+        <span style="width:16px;text-align:right;font-size:11px;color:#8A9099;font-weight:600;flex:none;">6</span>
+      </div>
+    </div><div style="height:40px;display:flex;align-items:center;justify-content:space-between;">
+      <div style="flex:1;display:flex;align-items:center;min-width:0;">
+        <span style="width:16px;font-size:11px;color:#8A9099;font-weight:600;flex:none;">2</span>
+        <span class="ell" style="font-size:13px;color:#10141F;font-weight:500;">76人</span>
+        <span style="margin-left:5px;display:flex;"><img src="assets/logo_20.png" style="width:22px;height:22px;object-fit:contain;flex:none;"/></span>
+      </div>
+      <div style="width:56px;display:flex;justify-content:center;flex:none;"><span style="font-size:10.5px;color:#C11010;background:rgba(193,16,16,0.07);padding:2px 7px;border-radius:8px;font-weight:600;">2 vs 7</span></div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:flex-end;min-width:0;">
+        <div style="height:26px;min-width:54px;padding:0 10px;border-radius:13px;background:rgba(120,120,128,0.10);color:#8A9099;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;">待定</div>
+      </div>
+    </div>
+      </div>
+
+      <div class="g20" style="padding:11px 13px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;height:22px;margin-bottom:8px;">
+          <span style="font-size:15px;font-weight:600;">西部联盟</span>
+          <span style="font-size:11px;color:#8A9099;">1–6 直通 · 7–10 附加赛</span>
+        </div>
+        <div style="background:rgba(120,120,128,0.07);border-radius:14px;padding:8px 10px;">
+          <div style="font-size:11px;font-weight:600;color:#5A6069;margin-bottom:3px;">附加赛（第 7–10 名）</div>
+          <div style="height:40px;display:flex;align-items:center;justify-content:space-between;">
+      <div style="flex:1;display:flex;align-items:center;min-width:0;">
+        <span style="width:16px;font-size:11px;color:#8A9099;font-weight:600;flex:none;">7</span>
+        <span class="ell" style="font-size:13px;color:#10141F;font-weight:500;">掘金</span>
+        <span style="margin-left:5px;display:flex;"><img src="assets/logo_7.png" style="width:22px;height:22px;object-fit:contain;flex:none;"/></span>
+      </div>
+      <div style="width:52px;display:flex;justify-content:center;flex:none;"><span style="font-size:10.5px;color:#C11010;background:rgba(193,16,16,0.07);padding:2px 7px;border-radius:8px;font-weight:600;">7 vs 8</span></div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:flex-end;min-width:0;">
+        <span style="margin-right:5px;display:flex;"><img src="assets/logo_25.png" style="width:22px;height:22px;object-fit:contain;flex:none;"/></span>
+        <span class="ell" style="font-size:13px;color:#10141F;font-weight:500;">雷霆</span>
+        <span style="width:16px;text-align:right;font-size:11px;color:#8A9099;font-weight:600;flex:none;">8</span>
+      </div>
+    </div><div style="height:40px;display:flex;align-items:center;justify-content:space-between;">
+      <div style="flex:1;display:flex;align-items:center;min-width:0;">
+        <span style="width:16px;font-size:11px;color:#8A9099;font-weight:600;flex:none;">9</span>
+        <span class="ell" style="font-size:13px;color:#10141F;font-weight:500;">开拓者</span>
+        <span style="margin-left:5px;display:flex;"><img src="assets/logo_22.png" style="width:22px;height:22px;object-fit:contain;flex:none;"/></span>
+      </div>
+      <div style="width:52px;display:flex;justify-content:center;flex:none;"><span style="font-size:10.5px;color:#C11010;background:rgba(193,16,16,0.07);padding:2px 7px;border-radius:8px;font-weight:600;">9 vs 10</span></div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:flex-end;min-width:0;">
+        <span style="margin-right:5px;display:flex;"><img src="assets/logo_21.png" style="width:22px;height:22px;object-fit:contain;flex:none;"/></span>
+        <span class="ell" style="font-size:13px;color:#10141F;font-weight:500;">太阳</span>
+        <span style="width:16px;text-align:right;font-size:11px;color:#8A9099;font-weight:600;flex:none;">10</span>
+      </div>
+    </div>
+          <div style="font-size:10px;line-height:14px;color:#8A9099;margin-top:5px;">7/8 胜者直通；负者与 9/10 胜者争夺第 8 席位</div>
+        </div>
+      </div>
+      <div class="foot">第 7、8 种子席位在附加赛结束确认前统一显示「待定」（不画具体队徽）；1–6 号直通球队首轮位置照常显示。</div>
+    </div><div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>

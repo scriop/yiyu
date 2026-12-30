@@ -1,0 +1,72 @@
+[
+ {
+  "id": "3975",
+  "name": "Stephen Curry",
+  "team": "Warriors",
+  "val": "4.8",
+  "gp": "19"
+ },
+ {
+  "id": "3945274",
+  "name": "Luka Doncic",
+  "team": "Lakers",
+  "val": "4.8",
+  "gp": "25"
+ },
+ {
+  "id": "4066320",
+  "name": "Desmond Bane",
+  "team": "Magic",
+  "val": "4.2",
+  "gp": "30"
+ },
+ {
+  "id": "4066336",
+  "name": "Lauri Markkanen",
+  "team": "Jazz",
+  "val": "3.6",
+  "gp": "17"
+ },
+ {
+  "id": "6475",
+  "name": "Klay Thompson",
+  "team": "Heat",
+  "val": "3.5",
+  "gp": "31"
+ },
+ {
+  "id": "4432816",
+  "name": "LaMelo Ball",
+  "team": "Timberwolves",
+  "val": "3.4",
+  "gp": "27"
+ },
+ {
+  "id": "3157465",
+  "name": "Duncan Robinson",
+  "team": "Pistons",
+  "val": "3.4",
+  "gp": "25"
+ },
+ {
+  "id": "4702382",
+  "name": "Tristan da Silva",
+  "team": "Magic",
+  "val": "3.3",
+  "gp": "29"
+ },
+ {
+  "id": "3936299",
+  "name": "Jamal Murray",
+  "team": "Nuggets",
+  "val": "3.2",
+  "gp": "30"
+ },
+ {
+  "id": "4065648",
+  "name": "Jayson Tatum",
+  "team": "Celtics",
+  "val": "3.1",
+  "gp": "29"
+ }
+]

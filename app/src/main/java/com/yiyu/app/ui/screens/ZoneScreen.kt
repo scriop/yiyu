@@ -1,5 +1,6 @@
 package com.yiyu.app.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -194,7 +196,7 @@ fun ZoneContent(
                                                 .background(Color.White),
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            AppIcon(pathData = AppIcons.Swap, tint = Color(0xFFC11010), size = 20.dp, strokeWidth = 1.8f)
+                                            SolidSwapGlyph()
                                         }
                                         Column(modifier = Modifier.weight(1f)) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -482,5 +484,30 @@ private fun ZoneSearchPill(query: String, onQueryChange: (String) -> Unit) {
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun SolidSwapGlyph() {
+    Canvas(modifier = Modifier.size(20.dp)) {
+        val s = size.width / 24f
+        val p = Path()
+        p.moveTo(2.5f * s, 5.8f * s)
+        p.lineTo(14f * s, 5.8f * s)
+        p.lineTo(14f * s, 2f * s)
+        p.lineTo(21.5f * s, 7.5f * s)
+        p.lineTo(14f * s, 13f * s)
+        p.lineTo(14f * s, 9.2f * s)
+        p.lineTo(2.5f * s, 9.2f * s)
+        p.close()
+        p.moveTo(21.5f * s, 14.8f * s)
+        p.lineTo(10f * s, 14.8f * s)
+        p.lineTo(10f * s, 11.2f * s)
+        p.lineTo(2.5f * s, 16.5f * s)
+        p.lineTo(10f * s, 21.8f * s)
+        p.lineTo(10f * s, 18.2f * s)
+        p.lineTo(21.5f * s, 18.2f * s)
+        p.close()
+        drawPath(path = p, color = Color(0xFFD93025))
     }
 }

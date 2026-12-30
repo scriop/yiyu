@@ -30,6 +30,16 @@ val AthleteStatCategories = listOf(
     AthleteStatCategory("盖帽", "defensive.avgBlocks", "avgBlocks", "场均盖帽"),
 )
 
+val ExtraAthleteStatCategories = listOf(
+    AthleteStatCategory("场均三分", "offensive.avgThreePointFieldGoalsMade", "avgThreePointFieldGoalsMade", "场均三分命中数"),
+    AthleteStatCategory("投篮命中率", "offensive.fieldGoalPct", "fieldGoalPct", "投篮命中率"),
+    AthleteStatCategory("三分命中率", "offensive.threePointFieldGoalPct", "threePointFieldGoalPct", "三分命中率"),
+    AthleteStatCategory("罚球命中率", "offensive.freeThrowPct", "freeThrowPct", "罚球命中率"),
+    AthleteStatCategory("上场时间", "general.avgMinutes", "avgMinutes", "场均上场时间"),
+)
+
+val AllAthleteStatCategories = AthleteStatCategories + ExtraAthleteStatCategories
+
 val LeagueTabs = listOf(
     "NBA" to "basketball/nba",
     "英超" to "soccer/eng.1",
@@ -53,6 +63,10 @@ class LeagueDataViewModel(private val repo: AppRepository) : ViewModel() {
 
     var statCategoryIndex by mutableIntStateOf(0)
         private set
+    var activeStatSortKey by mutableStateOf(AthleteStatCategories[0].sortKey)
+        private set
+    val activeAthleteCategory: AthleteStatCategory
+        get() = AllAthleteStatCategories.firstOrNull { it.sortKey == activeStatSortKey } ?: AthleteStatCategories[0]
     private val athleteCache = HashMap<String, List<AthleteSeasonStat>>()
     var athleteStats by mutableStateOf<List<AthleteSeasonStat>>(emptyList())
         private set
@@ -133,16 +147,23 @@ class LeagueDataViewModel(private val repo: AppRepository) : ViewModel() {
     }
 
     fun selectStatCategory(index: Int) {
-        val cat = AthleteStatCategories.getOrElse(index) { AthleteStatCategories[0] }
-        if (statCategoryIndex == index && athleteStats.isNotEmpty()) return
-        statCategoryIndex = AthleteStatCategories.indexOfFirst { it.sortKey == cat.sortKey }.coerceAtLeast(0)
+        val cat = AthleteStatCategories.getOrNull(index) ?: return
+        selectAthleteStatBySortKey(cat.sortKey)
+    }
+
+    fun selectAthleteStatBySortKey(sortKey: String) {
+        val cat = AllAthleteStatCategories.firstOrNull { it.sortKey == sortKey } ?: return
+        if (activeStatSortKey == sortKey && athleteStats.isNotEmpty()) return
+        activeStatSortKey = sortKey
+        val idx = AthleteStatCategories.indexOfFirst { it.sortKey == sortKey }
+        if (idx >= 0) statCategoryIndex = idx
         loadAthletes(cat.sortKey, false)
     }
 
     fun refresh() {
         if (selectedLeague == 0) {
             loadNbaStandings(true)
-            loadAthletes(AthleteStatCategories[statCategoryIndex].sortKey, true)
+            loadAthletes(activeStatSortKey, true)
         } else {
             loadSoccerStandings(LeagueTabs.getOrElse(selectedLeague) { LeagueTabs[1] }.second, force = true)
         }
@@ -176,31 +197,40 @@ class LeagueDataViewModel(private val repo: AppRepository) : ViewModel() {
         val cached = athleteCache[sortKey]
         athleteJob = viewModelScope.launch {
             if (cached != null && cached.isNotEmpty() && !force) {
-                athleteStats = withCnNames(cached)
-                athleteLoading = false
-                athleteError = null
+                if (activeStatSortKey == sortKey) {
+                    athleteStats = withCnNames(cached)
+                    athleteLoading = false
+                    athleteError = null
+                }
                 return@launch
             }
-            athleteLoading = athleteStats.isEmpty() || cached != null
-            athleteError = null
+            if (activeStatSortKey == sortKey) {
+                if (cached.isNullOrEmpty()) athleteStats = emptyList()
+                athleteLoading = true
+                athleteError = null
+            }
             try {
                 val rows = repo.loadNbaAthleteStats(sortKey, force)
                 if (!isActive) return@launch
-                athleteLoading = false
                 if (rows.isNotEmpty()) {
                     athleteCache[sortKey] = rows
-                    if (AthleteStatCategories[statCategoryIndex].sortKey == sortKey) athleteStats = withCnNames(rows)
-                    athleteError = null
-                } else if (athleteStats.isEmpty() || cached != null) {
-                    if (athleteStats.isEmpty()) athleteStats = rows
-                    athleteError = if (athleteStats.isEmpty()) "球员赛季数据加载失败，请重试" else null
+                    if (activeStatSortKey == sortKey) athleteStats = withCnNames(rows)
+                    if (activeStatSortKey == sortKey) {
+                        athleteLoading = false
+                        athleteError = null
+                    }
+                } else if (activeStatSortKey == sortKey) {
+                    athleteLoading = false
+                    if (athleteStats.isEmpty()) athleteError = "球员赛季数据加载失败，请重试"
                 }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
                 if (!isActive) return@launch
-                athleteLoading = false
-                if (athleteStats.isEmpty()) athleteError = "球员赛季数据加载失败，请重试"
+                if (activeStatSortKey == sortKey) {
+                    athleteLoading = false
+                    if (athleteStats.isEmpty()) athleteError = "球员赛季数据加载失败，请重试"
+                }
             }
         }
     }

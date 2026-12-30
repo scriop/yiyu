@@ -380,11 +380,21 @@ fun PosterPreviewDialog(
                             if (bmp != null && !busy) {
                                 busy = true
                                 scope.launch {
+                                    var savedMsg: String? = null
                                     try {
-                                        val msg = PosterShareFiles.savePosterToAlbum(context, bmp, fileNameHint)
-                                        LiquidToastBus.show(msg ?: "保存失败，请稍后重试")
+                                        savedMsg = PosterShareFiles.savePosterToAlbum(context, bmp, fileNameHint)
+                                    } catch (ce: kotlinx.coroutines.CancellationException) {
+                                        throw ce
+                                    } catch (e: Exception) {
+                                        savedMsg = null
                                     } finally {
                                         busy = false
+                                    }
+                                    if (savedMsg != null) {
+                                        LiquidToastBus.show(savedMsg!!)
+                                        onDismiss()
+                                    } else {
+                                        LiquidToastBus.show("保存失败，请稍后重试")
                                     }
                                 }
                             }
@@ -399,11 +409,20 @@ fun PosterPreviewDialog(
                             if (bmp != null && !busy) {
                                 busy = true
                                 scope.launch {
+                                    var sharedOk = false
                                     try {
-                                        val ok = PosterShareFiles.sharePosterImage(context, bmp, title, fileNameHint)
-                                        if (!ok) LiquidToastBus.show("未找到可分享的应用")
+                                        sharedOk = PosterShareFiles.sharePosterImage(context, bmp, title, fileNameHint)
+                                    } catch (ce: kotlinx.coroutines.CancellationException) {
+                                        throw ce
+                                    } catch (e: Exception) {
+                                        sharedOk = false
                                     } finally {
                                         busy = false
+                                    }
+                                    if (sharedOk) {
+                                        onDismiss()
+                                    } else {
+                                        LiquidToastBus.show("未找到可分享的应用")
                                     }
                                 }
                             }

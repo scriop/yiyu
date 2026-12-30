@@ -87,6 +87,9 @@ data class PlayerSeasonGamesRoute(val athleteId: String, val seasonYear: Int = 0
 data object InjuriesHubRoute : YiyuNavRoute
 
 @Serializable
+data object PlayoffSimRoute : YiyuNavRoute
+
+@Serializable
 data class PlayerCompareRoute(val leftId: String, val rightId: String = "") : YiyuNavRoute
 
 @Serializable

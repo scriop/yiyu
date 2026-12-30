@@ -1,0 +1,117 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+
+.sub-top { position:absolute; left:0; right:0; top:24px; height:56px; padding:0 16px; display:flex; align-items:center; z-index:30; background:rgba(242,242,247,0.95); }
+.sub-title { position:absolute; left:64px; right:64px; text-align:center; font-size:17px; line-height:22px; font-weight:600; color:#10141F; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.page { position:absolute; left:16px; right:16px; top:100px; }
+.cap { height:32px; padding:0 11px; border-radius:16px; display:inline-flex; align-items:center; justify-content:center; font-size:12px; line-height:16px; font-weight:500; color:#10141F; background:rgba(255,255,255,0.62); border:1px solid rgba(196,208,226,0.75); white-space:nowrap; flex:none; }
+.cap.on { background:#F9FAFD; color:#C11010; font-weight:600; border-color:#C4D0E2; box-shadow:0 1px 3px rgba(16,24,32,0.08); }
+.seg { height:48px; background:rgba(118,118,128,0.13); border-radius:24px; padding:4px; display:flex; }
+.seg-c { flex:1; border-radius:20px; display:flex; align-items:center; justify-content:center; font-size:13.5px; font-weight:500; color:#5A6069; }
+.seg-c.on { background:#F9FAFD; color:#C11010; font-weight:600; border:1px solid #C4D0E2; box-shadow:0 1px 3px rgba(16,24,32,0.08); }
+.g20 { background:rgba(255,255,255,0.97); border:0.5px solid #CFD8E4; border-radius:20px; }
+.g26 { background:rgba(255,255,255,0.97); border:0.5px solid #CFD8E4; border-radius:26px; }
+.ell { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hl { height:0.5px; background:rgba(196,208,226,0.72); }
+.cap-h { font-size:12px; line-height:16px; color:#8A9099; margin:10px 4px 6px; font-weight:500; }
+.foot { font-size:11.5px; line-height:17px; color:#8A9099; margin:8px 6px 0; }
+.rbtn2 { width:44px; height:44px; border-radius:22px; background:#F9FAFD; border:1px solid #C4D0E2; display:inline-flex; align-items:center; justify-content:center; flex:none; }
+.sw { width:44px; height:26px; border-radius:13px; background:#C11010; position:relative; flex:none; }
+.sw i { position:absolute; top:2px; left:20px; width:22px; height:22px; border-radius:11px; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,0.18); }
+
+.bottom-scrim{display:none;}</style></head>
+<body><div class="screen"><div class="sb"><span>22:45</span><span style="font-size:10px;letter-spacing:0.5px">5G ▂▄▆ 100%</span></div>
+    <div style="margin-top:24px;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;">
+      <span style="font-size:24px;font-weight:700;">数据</span>
+      <div class="rbtn2"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M20 11a8 8 0 1 0-2.4 5.7"/><path d="M20 4v7h-7"/></svg></div>
+    </div>
+    <div style="display:flex;gap:7px;margin:2px 16px 12px;"><div class="cap on" style="flex:1;padding:0 4px;">NBA</div><div class="cap" style="flex:1;padding:0 4px;">英超</div><div class="cap" style="flex:1;padding:0 4px;">西甲</div><div class="cap" style="flex:1;padding:0 4px;">德甲</div><div class="cap" style="flex:1;padding:0 4px;">意甲</div><div class="cap" style="flex:1;padding:0 4px;">欧冠</div></div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin:2px 18px 8px;">
+      <span style="font-size:15px;font-weight:600;">球队排名</span>
+      <span style="font-size:11px;color:#8A9099;">胜场 · 负场 · 胜率</span>
+    </div>
+    <div class="g20" style="margin:0 16px 10px;padding:12px;display:flex;align-items:center;">
+      <div style="width:38px;height:38px;border-radius:11px;background:rgba(120,120,128,0.10);display:flex;align-items:center;justify-content:center;margin-right:11px;flex:none;"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#C11010" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"/><path d="M8 6H4.5v1.5A3.5 3.5 0 0 0 8 11M16 6h3.5v1.5A3.5 3.5 0 0 1 16 11M12 13v4m-4 3h8m-6-3h4v3h-4z"/></svg></div>
+      <div style="flex:1;min-width:0;">
+        <div style="display:flex;align-items:center;white-space:nowrap;"><span style="font-size:15px;font-weight:600;color:#10141F;">季后赛模拟对阵</span><span style="font-size:11px;color:#C11010;margin-left:7px;">附加赛 · 首轮推演</span></div>
+        <div class="ell" style="font-size:11.5px;color:#8A9099;margin-top:3px;">当前第 1：东 · 凯尔特人 / 西 · 马刺</div>
+      </div>
+      <span style="color:#8A9099;margin-left:8px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M9.5 6 15.5 12l-6 6"/></svg></span>
+    </div>
+    <div style="margin:0 16px;" class="g20">
+      <div style="padding:11px 14px 6px;font-size:14px;font-weight:600;">东部联盟</div>
+      <div style="display:flex;align-items:center;padding:4px 12px 6px 40px;font-size:10.5px;color:#8A9099;">
+        <span style="flex:1;">球队</span><span style="width:30px;text-align:right;">胜</span><span style="width:30px;text-align:right;">负</span><span style="width:44px;text-align:right;">胜率</span>
+      </div>
+      <div style="display:flex;align-items:center;height:42px;padding:0 12px 0 14px;position:relative;">
+          <span style="position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:2px;background:#C11010;"></span>
+          <span style="width:22px;font-size:12px;color:#5A6069;font-weight:600;">1</span>
+          <img src="assets/logo_2.png" style="width:24px;height:24px;object-fit:contain;flex:none;"/>
+          <span style="margin-left:7px;font-size:13px;font-weight:600;color:#10141F;flex:1;">凯尔特人</span>
+          <span style="width:30px;text-align:right;font-size:12.5px;color:#5A6069;font-variant-numeric:tabular-nums;">24</span>
+          <span style="width:30px;text-align:right;font-size:12.5px;color:#5A6069;font-variant-numeric:tabular-nums;">8</span>
+          <span style="width:44px;text-align:right;font-size:12px;color:#5A6069;font-variant-numeric:tabular-nums;">75%</span>
+        </div><div class="hl" style="margin-left:40px;"></div><div style="display:flex;align-items:center;height:42px;padding:0 12px 0 14px;position:relative;">
+          <span style="position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:2px;background:#C11010;"></span>
+          <span style="width:22px;font-size:12px;color:#5A6069;font-weight:600;">2</span>
+          <img src="assets/logo_20.png" style="width:24px;height:24px;object-fit:contain;flex:none;"/>
+          <span style="margin-left:7px;font-size:13px;font-weight:600;color:#10141F;flex:1;">76人</span>
+          <span style="width:30px;text-align:right;font-size:12.5px;color:#5A6069;font-variant-numeric:tabular-nums;">21</span>
+          <span style="width:30px;text-align:right;font-size:12.5px;color:#5A6069;font-variant-numeric:tabular-nums;">11</span>
+          <span style="width:44px;text-align:right;font-size:12px;color:#5A6069;font-variant-numeric:tabular-nums;">66%</span>
+        </div><div class="hl" style="margin-left:40px;"></div><div style="display:flex;align-items:center;height:42px;padding:0 12px 0 14px;position:relative;">
+          <span style="position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:2px;background:#C11010;"></span>
+          <span style="width:22px;font-size:12px;color:#5A6069;font-weight:600;">3</span>
+          <img src="assets/logo_14.png" style="width:24px;height:24px;object-fit:contain;flex:none;"/>
+          <span style="margin-left:7px;font-size:13px;font-weight:600;color:#10141F;flex:1;">热火</span>
+          <span style="width:30px;text-align:right;font-size:12.5px;color:#5A6069;font-variant-numeric:tabular-nums;">20</span>
+          <span style="width:30px;text-align:right;font-size:12.5px;color:#5A6069;font-variant-numeric:tabular-nums;">13</span>
+          <span style="width:44px;text-align:right;font-size:12px;color:#5A6069;font-variant-numeric:tabular-nums;">61%</span>
+        </div><div class="hl" style="margin-left:40px;"></div><div style="display:flex;align-items:center;height:42px;padding:0 12px 0 14px;position:relative;">
+          <span style="position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:2px;background:#C11010;"></span>
+          <span style="width:22px;font-size:12px;color:#5A6069;font-weight:600;">4</span>
+          <img src="assets/logo_1.png" style="width:24px;height:24px;object-fit:contain;flex:none;"/>
+          <span style="margin-left:7px;font-size:13px;font-weight:600;color:#10141F;flex:1;">老鹰</span>
+          <span style="width:30px;text-align:right;font-size:12.5px;color:#5A6069;font-variant-numeric:tabular-nums;">19</span>
+          <span style="width:30px;text-align:right;font-size:12.5px;color:#5A6069;font-variant-numeric:tabular-nums;">13</span>
+          <span style="width:44px;text-align:right;font-size:12px;color:#5A6069;font-variant-numeric:tabular-nums;">59%</span>
+        </div><div class="hl" style="margin-left:40px;"></div><div style="display:flex;align-items:center;height:42px;padding:0 12px 0 14px;position:relative;">
+          <span style="position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:2px;background:#C11010;"></span>
+          <span style="width:22px;font-size:12px;color:#5A6069;font-weight:600;">5</span>
+          <img src="assets/logo_8.png" style="width:24px;height:24px;object-fit:contain;flex:none;"/>
+          <span style="margin-left:7px;font-size:13px;font-weight:600;color:#10141F;flex:1;">活塞</span>
+          <span style="width:30px;text-align:right;font-size:12.5px;color:#5A6069;font-variant-numeric:tabular-nums;">19</span>
+          <span style="width:30px;text-align:right;font-size:12.5px;color:#5A6069;font-variant-numeric:tabular-nums;">13</span>
+          <span style="width:44px;text-align:right;font-size:12px;color:#5A6069;font-variant-numeric:tabular-nums;">59%</span>
+        </div><div class="hl" style="margin-left:40px;"></div><div style="display:flex;align-items:center;height:42px;padding:0 12px 0 14px;position:relative;">
+          <span style="position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:2px;background:#C11010;"></span>
+          <span style="width:22px;font-size:12px;color:#5A6069;font-weight:600;">6</span>
+          <img src="assets/logo_19.png" style="width:24px;height:24px;object-fit:contain;flex:none;"/>
+          <span style="margin-left:7px;font-size:13px;font-weight:600;color:#10141F;flex:1;">魔术</span>
+          <span style="width:30px;text-align:right;font-size:12.5px;color:#5A6069;font-variant-numeric:tabular-nums;">17</span>
+          <span style="width:30px;text-align:right;font-size:12.5px;color:#5A6069;font-variant-numeric:tabular-nums;">15</span>
+          <span style="width:44px;text-align:right;font-size:12px;color:#5A6069;font-variant-numeric:tabular-nums;">53%</span>
+        </div>
+    </div>
+    <div class="tabbar"><div class="tab"><svg viewBox="0 0 24 24"><path d="M3.5 10.2 12 3.4l8.5 6.8v9.1a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>首页</span></div><div class="tab"><svg viewBox="0 0 24 24"><path d="M7 4h10v5.5a5 5 0 0 1-10 0Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 14.5V19m-4 1.5h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>比赛</span></div><div class="tab on"><svg viewBox="0 0 24 24"><path d="M4 20h16 M7.5 16.5v-5m4.5 5V7m4.5 9.5V4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>数据</span></div><div class="tab"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="4" width="6" height="6" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="14" width="6" height="6" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="14" width="6" height="6" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>专区</span></div><div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.8 20c.8-3.5 3.6-5.4 7.2-5.4s6.4 1.9 7.2 5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>我的</span></div></div>
+    <div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>
