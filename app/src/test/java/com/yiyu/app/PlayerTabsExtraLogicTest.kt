@@ -344,7 +344,7 @@ class PlayerTabsExtraLogicTest {
         val vmSrc = java.io.File("src/main/java/com/yiyu/app/ui/state/PlayerTeamDetailViewModels.kt")
             .let { if (it.isFile) it else java.io.File("app/src/main/java/com/yiyu/app/ui/state/PlayerTeamDetailViewModels.kt") }
             .readText(Charsets.UTF_8)
-        assertTrue(vmSrc.contains("i.coerceIn(0, 5)"))
+        assertTrue(vmSrc.contains("i.coerceIn(0, 6)"))
         assertTrue(vmSrc.contains("i.coerceIn(0, 4)"))
     }
 }

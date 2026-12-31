@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -291,6 +292,76 @@ fun SearchScreen(
             }
 
             if (vm.query.isBlank()) {
+                if (vm.searchHistory.isNotEmpty()) {
+                    item(key = "search_history_cap", contentType = "caption") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            BasicText(
+                                "搜索历史",
+                                style = TextStyle(color = colors.text2, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { vm.clearSearchHistory() }
+                                    .padding(horizontal = 6.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                BasicText(
+                                    "清空",
+                                    style = TextStyle(color = colors.accentText, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                    item(key = "search_history_words", contentType = "history_words") {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            for (w in vm.searchHistory) {
+                                Row(
+                                    modifier = Modifier
+                                        .solidGlassButton(RoundedCornerShape(16.dp), fillColor = colors.innerFillStrong)
+                                        .heightIn(min = 40.dp)
+                                        .padding(start = 12.dp, end = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    BasicText(
+                                        w,
+                                        style = TextStyle(color = colors.text1, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        softWrap = false,
+                                        modifier = Modifier
+                                            .widthIn(max = 230.dp)
+                                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { keyboard?.hide(); vm.onQueryChange(w, immediate = true) }
+                                            .padding(vertical = 8.dp),
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(width = 32.dp, height = 40.dp)
+                                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { vm.removeSearchHistory(w) },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        BasicText(
+                                            "×",
+                                            style = TextStyle(color = colors.text3, fontSize = 14.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 item(key = "hot_cap", contentType = "caption") {
                     BasicText(
                         "热门搜索",

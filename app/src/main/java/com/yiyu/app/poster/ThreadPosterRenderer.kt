@@ -29,7 +29,7 @@ data class ThreadPosterDrawSpec(
     val totalImageCount: Int = 0,
 )
 
-private suspend fun loadThreadPosterImage(appContext: Context, u: String): Bitmap? = withTimeoutOrNull(2500L) {
+private suspend fun loadThreadPosterImageOnce(appContext: Context, u: String): Bitmap? = withTimeoutOrNull(4500L) {
     try {
         val result = SingletonImageLoader.get(appContext).execute(
             ImageRequest.Builder(appContext)
@@ -64,6 +64,13 @@ private suspend fun loadThreadPosterImage(appContext: Context, u: String): Bitma
     } catch (_: Exception) {
         null
     }
+}
+
+private suspend fun loadThreadPosterImage(appContext: Context, u: String): Bitmap? {
+    val first = loadThreadPosterImageOnce(appContext, u)
+    if (first != null) return first
+    kotlinx.coroutines.delay(150L)
+    return loadThreadPosterImageOnce(appContext, u)
 }
 
 suspend fun renderThreadPoster(context: Context, spec: ThreadPosterDrawSpec, dark: Boolean = false): Bitmap = withContext(Dispatchers.IO) {

@@ -158,6 +158,7 @@ data class AppSettings(
     val blockedThreadKeywordsJson: String = "",
     val threadReadProgressJson: String = "",
     val recordThreadReadPosition: Boolean = true,
+    val searchHistoryJson: String = "",
 )
 
 class SettingsStore(context: Context) {
@@ -204,6 +205,7 @@ class SettingsStore(context: Context) {
         tradeAlertLastCheckMs = prefs.getLong("tradeAlertLastCheckMs", 0L),
         blockedThreadKeywordsJson = prefs.getString("blockedThreadKeywordsJson", "") ?: "",
         threadReadProgressJson = prefs.getString("threadReadProgressJson", "") ?: "",
+        searchHistoryJson = prefs.getString("searchHistoryJson", "") ?: "",
         recordThreadReadPosition = prefs.getBoolean("recordThreadReadPosition", true),
     )
 
@@ -249,6 +251,7 @@ class SettingsStore(context: Context) {
             .putString("blockedThreadKeywordsJson", next.blockedThreadKeywordsJson)
             .putString("threadReadProgressJson", next.threadReadProgressJson)
             .putBoolean("recordThreadReadPosition", next.recordThreadReadPosition)
+            .putString("searchHistoryJson", next.searchHistoryJson)
             .apply()
     }
 
@@ -315,6 +318,32 @@ class SettingsStore(context: Context) {
             val encoded = encodeThreadReadProgress(nextMap)
             if (encoded == cur.threadReadProgressJson) cur else cur.copy(threadReadProgressJson = encoded)
         }
+    }
+
+    fun recordSearchQuery(raw: String): Boolean {
+        val q = raw.trim()
+        if (q.isEmpty() || q.length > MAX_SEARCH_KEYWORD_LENGTH) return false
+        var changed = false
+        update { cur ->
+            val curList = decodeSearchHistory(cur.searchHistoryJson)
+            val next = putSearchHistory(curList, q)
+            if (next == curList) {
+                cur
+            } else {
+                changed = true
+                cur.copy(searchHistoryJson = encodeSearchHistory(next))
+            }
+        }
+        return changed
+    }
+
+    fun removeSearchHistoryItem(word: String) = update { cur ->
+        cur.copy(searchHistoryJson = encodeSearchHistory(removeSearchHistory(decodeSearchHistory(cur.searchHistoryJson), word)))
+    }
+
+    fun clearSearchHistory() = update { cur ->
+        if (cur.searchHistoryJson.isBlank() || cur.searchHistoryJson.trim() == "[]") cur
+        else cur.copy(searchHistoryJson = "")
     }
 
     private fun homeChannelPoolIds(): List<String> = AppRepository.HOME_CHANNELS.map { it.id }

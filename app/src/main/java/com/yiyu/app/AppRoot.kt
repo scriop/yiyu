@@ -42,6 +42,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.foundation.layout.widthIn
 import com.yiyu.app.remind.MatchReminderManager
 import com.yiyu.app.remind.MatchResultReminderManager
+import com.yiyu.app.remind.ResultReminderCheckRunner
 import com.yiyu.app.remind.TradeAlertLogic
 import com.yiyu.app.remind.TradeAlertManager
 import com.yiyu.app.ui.components.LiquidDialogButton
@@ -104,7 +105,9 @@ import com.yiyu.app.ui.liquidglass.LocalContentBackdrop
 import com.yiyu.app.ui.navigation.AboutRoute
 import com.yiyu.app.ui.navigation.AppearanceRoute
 import com.yiyu.app.ui.navigation.BoardFeedRoute
+import com.yiyu.app.ui.navigation.DataCleanupRoute
 import com.yiyu.app.ui.navigation.DataSourcesRoute
+import com.yiyu.app.ui.navigation.VersionLogRoute
 import com.yiyu.app.ui.navigation.LegalDetailRoute
 import com.yiyu.app.ui.navigation.LoginRoute
 import com.yiyu.app.ui.navigation.MainShellRoute
@@ -138,7 +141,9 @@ import com.yiyu.app.ui.navigation.YiyuNavRoute
 import com.yiyu.app.ui.screens.AboutScreen
 import com.yiyu.app.ui.screens.AppearanceScreen
 import com.yiyu.app.ui.screens.BoardFeedScreen
+import com.yiyu.app.ui.screens.DataCleanupScreen
 import com.yiyu.app.ui.screens.DataSourcesScreen
+import com.yiyu.app.ui.screens.VersionLogScreen
 import com.yiyu.app.ui.screens.LegalDetailScreen
 import com.yiyu.app.ui.screens.LoginPlaceholderScreen
 import com.yiyu.app.ui.screens.MatchDetailScreen
@@ -214,6 +219,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                     reminderRestored = true
                     MatchReminderManager.rescheduleAllOnAppStart(context.applicationContext, repo.settingsStore)
                     MatchResultReminderManager.rescheduleAllOnAppStart(context.applicationContext, repo.settingsStore)
+                    launch { ResultReminderCheckRunner.runForegroundCheck(context.applicationContext, manual = false) }
                     TradeAlertManager.ensureScheduledOnAppStart(context.applicationContext, repo.settingsStore)
                 }
             }
@@ -238,6 +244,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
             AppForegroundTracker.foregroundFlow
                 .collect { fg ->
                     if (fg) {
+                        launch { ResultReminderCheckRunner.runForegroundCheck(context.applicationContext, manual = false) }
                         val st = repo.settingsStore.settings.value
                         val now = System.currentTimeMillis()
                         if (st.tradeAlertEnabled && now - st.tradeAlertLastCheckMs >= 5 * 60_000L) {
@@ -307,6 +314,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         onOpenReminders = { if (backStack.lastOrNull() !is MatchRemindersRoute) backStack.add(MatchRemindersRoute) },
                                         onOpenRemindLead = { if (backStack.lastOrNull() != UsageOptionRoute("remindLead")) backStack.add(UsageOptionRoute("remindLead")) },
                                         onOpenHomeChannels = { if (backStack.lastOrNull() !is HomeChannelsRoute) backStack.add(HomeChannelsRoute) },
+                                        onOpenDataCleanup = { if (backStack.lastOrNull() !is DataCleanupRoute) backStack.add(DataCleanupRoute) },
                                         onOpenResultReminders = { if (backStack.lastOrNull() !is MatchResultRemindersRoute) backStack.add(MatchResultRemindersRoute) },
                                         onOpenTradeHub = { if (backStack.lastOrNull() !is TradeHubRoute) backStack.add(TradeHubRoute()) },
                                         onOpenInjuriesHub = { if (backStack.lastOrNull() !is InjuriesHubRoute) backStack.add(InjuriesHubRoute) },
@@ -439,6 +447,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         onOpenMatch = { r -> backStack.add(r) },
                                         motionReduced = reduceMotion,
                                         settingsStore = repo.settingsStore,
+                                        onOpenThread = { tid, bName -> backStack.add(ThreadRoute(tid, bName)) },
                                     )
                                 }
 
@@ -459,7 +468,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                 entry<SearchRoute> {
                                     val vm: SearchViewModel = viewModel(
                                         key = "global_search",
-                                        factory = SimpleVmFactory { SearchViewModel(repo) },
+                                        factory = SimpleVmFactory { SearchViewModel(repo, repo.settingsStore) },
                                     )
                                     SearchScreen(
                                         vm = vm,
@@ -598,11 +607,20 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         onToggleAutoCheck = { repo.settingsStore.setAutoCheckUpdate(it) },
                                         motionReduced = reduceMotion,
                                         onOpenDataSources = { backStack.add(DataSourcesRoute) },
+                                        onOpenVersionLog = { if (backStack.lastOrNull() !is VersionLogRoute) backStack.add(VersionLogRoute) },
                                     )
                                 }
 
                                 entry<DataSourcesRoute> {
                                     DataSourcesScreen(onBack = pop)
+                                }
+
+                                entry<VersionLogRoute> {
+                                    VersionLogScreen(onBack = pop)
+                                }
+
+                                entry<DataCleanupRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion) {
+                                    DataCleanupScreen(onBack = pop)
                                 }
 
                                 entry<LegalDetailRoute> { key ->

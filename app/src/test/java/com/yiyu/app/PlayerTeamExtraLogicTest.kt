@@ -394,13 +394,13 @@ class PlayerTeamExtraLogicTest {
         val sortedJerseys = f.sortedRetiredJerseys()
         val sortedNums = sortedJerseys.map { it.number }
         val sortedYears = sortedJerseys.map { it.year }
-        assertEquals(listOf(16, 99, 8, 24, 34, 52, 42, 25, 32, 33, 13, 22, 44), sortedNums)
+        assertEquals(listOf(21, 16, 99, 8, 24, 34, 52, 42, 25, 32, 33, 13, 22, 44), sortedNums)
         assertEquals(sortedYears.sortedDescending(), sortedYears)
-        assertEquals(13, sortedJerseys.size)
+        assertEquals(14, sortedJerseys.size)
         val chunks = sortedJerseys.chunked(3)
-        assertEquals(listOf(3, 3, 3, 3, 1), chunks.map { it.size })
-        assertEquals(1, chunks.last().size)
-        assertEquals(44, chunks.last()[0].number)
+        assertEquals(listOf(3, 3, 3, 3, 2), chunks.map { it.size })
+        assertEquals(2, chunks.last().size)
+        assertEquals(22, chunks.last()[0].number)
 
         assertEquals(6, NbaTeamHistoryFacts.regularSeasonMetrics(f).size)
         assertTrue(NbaTeamHistoryFacts.regularSeasonMetrics(f).none { it.second == "—" })
@@ -409,7 +409,36 @@ class PlayerTeamExtraLogicTest {
         assertEquals(7, NbaTeamHistoryFacts.factFor("9").championships.size)
         assertEquals(6, NbaTeamHistoryFacts.factFor("4").championships.size)
         assertEquals(listOf(2024), NbaTeamHistoryFacts.factFor("15").cupYears)
-        // 空值兜底：其它队未核实字段留空并映射为 —，退役球衣排序函数稳定
+        val ids = (1..30).map { it.toString() }
+        val perTeam = ids.associateWith { NbaTeamHistoryFacts.factFor(it).retiredJerseys }
+        assertTrue(ids.all { perTeam[it]!!.isNotEmpty() || it == "12" })
+        assertTrue(perTeam["12"]!!.isEmpty())
+        assertEquals(195, perTeam.values.sumOf { it.size })
+        assertEquals(181, perTeam.filterKeys { it != "13" }.values.sumOf { it.size })
+        for ((id, list) in perTeam.filterKeys { it != "13" }) {
+            for (rj in list) {
+                assertTrue("empty player in $id", rj.playerCn.isNotBlank())
+                assertTrue("non-CJK player in $id: ${rj.playerCn}", rj.playerCn.any { it in '一'..'鿿' })
+                assertTrue("number out of range in $id: ${rj.number}", rj.number in 0..99)
+                assertEquals(0, rj.year)
+            }
+        }
+        assertEquals(13, NbaTeamHistoryFacts.LAKERS_FACT.retiredJerseys.size)
+        assertTrue(NbaTeamHistoryFacts.factFor("2").retiredJerseys.contains(NbaTeamHistoryFacts.RetiredJersey(0, "罗伯特·帕里什")))
+        assertTrue(NbaTeamHistoryFacts.factFor("2").retiredJerseys.contains(NbaTeamHistoryFacts.RetiredJersey(6, "比尔·拉塞尔")))
+        assertEquals(21, NbaTeamHistoryFacts.factFor("2").retiredJerseys.size)
+        assertTrue(NbaTeamHistoryFacts.factFor("9").retiredJerseys.any { it.number == 16 && it.playerCn == "阿尔·阿特尔斯" })
+        assertTrue(NbaTeamHistoryFacts.factFor("9").retiredJerseys.any { it.number == 9 && it.playerCn == "安德烈·伊格达拉" })
+        assertTrue(NbaTeamHistoryFacts.factFor("4").retiredJerseys.any { it.number == 1 && it.playerCn == "德里克·罗斯" })
+        assertTrue(NbaTeamHistoryFacts.factFor("14").retiredJerseys.any { it.number == 40 && it.playerCn == "乌杜尼斯·哈斯勒姆" })
+        assertTrue(NbaTeamHistoryFacts.factFor("19").retiredJerseys.any { it.number == 32 && it.playerCn == "沙奎尔·奥尼尔" })
+        assertTrue(NbaTeamHistoryFacts.factFor("28").retiredJerseys.any { it.number == 15 && it.playerCn == "文斯·卡特" })
+        assertTrue(listOf("1", "3", "4", "17", "20").all { id -> NbaTeamHistoryFacts.factFor(id).retiredJerseys.none { it.number == 6 && it.playerCn == "比尔·拉塞尔" } })
+        assertTrue(ids.filter { it != "2" }.all { id -> NbaTeamHistoryFacts.factFor(id).retiredJerseys.none { it.number == 6 && it.playerCn == "比尔·拉塞尔" } })
+        assertEquals(18, NbaTeamHistoryFacts.factFor("2").championships.size)
+        assertEquals(listOf(2024), NbaTeamHistoryFacts.factFor("15").cupYears)
+
+        // 空值兜底：其它队未核实队史极值字段留空并映射为 —，退役球衣排序函数稳定
         assertEquals("—", NbaTeamHistoryFacts.regularSeasonMetrics(NbaTeamHistoryFacts.factFor("21"))[0].second)
         assertEquals("—", NbaTeamHistoryFacts.playoffMetrics(NbaTeamHistoryFacts.factFor("13"))[5].second)
         assertEquals(0, NbaTeamHistoryFacts.factFor("21").championships.size)
@@ -630,7 +659,7 @@ class PlayerTeamExtraLogicTest {
         assertTrue(playerSrc.contains("clipRect(left = 0f, top = 0f, right = 750f * s, bottom = 616f * s)"))
 
         val vmSrc = readMainSource("com/yiyu/app/ui/state/PlayerTeamDetailViewModels.kt")
-        assertTrue(vmSrc.contains("i.coerceIn(0, 5)"))
+        assertTrue(vmSrc.contains("i.coerceIn(0, 6)"))
 
         val repoSrc = readMainSource("com/yiyu/app/data/AppRepository.kt")
         assertTrue(repoSrc.contains("\"player_team_ext_cache\""))

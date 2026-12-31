@@ -27,8 +27,10 @@ import com.yiyu.app.data.ShotPoint
 import com.yiyu.app.data.TeamSeasonLeaders
 import com.yiyu.app.data.TeamSeasonProfileStats
 import com.yiyu.app.data.ReplyItem
+import com.yiyu.app.data.decodeSearchHistory
 import com.yiyu.app.data.SaveResult
 import com.yiyu.app.data.SavedThreadItem
+import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.data.ThreadDetail
 import com.yiyu.app.data.WinProbMath
 import com.yiyu.app.data.WinProbSummary
@@ -1480,7 +1482,11 @@ class MatchDetailViewModel(
     private fun mutableIntStateOfInitial(initial: Int) = androidx.compose.runtime.mutableIntStateOf(initial)
 }
 
-class SearchViewModel(private val repo: AppRepository) : ViewModel() {
+class SearchViewModel(private val repo: AppRepository, private val settingsStore: SettingsStore? = null) : ViewModel() {
+    var searchHistory by androidx.compose.runtime.mutableStateOf(
+        settingsStore?.let { decodeSearchHistory(it.settings.value.searchHistoryJson) } ?: emptyList(),
+    )
+        private set
     var query by androidx.compose.runtime.mutableStateOf("")
         private set
     var loading by androidx.compose.runtime.mutableStateOf(false)
@@ -1507,6 +1513,11 @@ class SearchViewModel(private val repo: AppRepository) : ViewModel() {
         viewModelScope.launch {
             hotWords = runCatching { repo.loadTrendingKeywords() }.getOrDefault(emptyList()).take(10)
         }
+        settingsStore?.let { store ->
+            viewModelScope.launch {
+                store.settings.collect { s -> searchHistory = decodeSearchHistory(s.searchHistoryJson) }
+            }
+        }
     }
 
     fun onQueryChange(q: String, immediate: Boolean = false) {
@@ -1518,6 +1529,7 @@ class SearchViewModel(private val repo: AppRepository) : ViewModel() {
             error = null
             return
         }
+        if (immediate) settingsStore?.recordSearchQuery(q)
         ensureLocalPoolsLoaded()
         searchJob = viewModelScope.launch {
             if (!immediate) delay(380)
@@ -1556,7 +1568,17 @@ class SearchViewModel(private val repo: AppRepository) : ViewModel() {
     fun submitSearch() {
         searchJob?.cancel()
         if (query.trim().isEmpty()) return
+        settingsStore?.recordSearchQuery(query)
         searchJob = viewModelScope.launch { runSearchNow(query) }
+    }
+
+    fun removeSearchHistory(word: String) {
+        settingsStore?.removeSearchHistoryItem(word)
+    }
+
+    fun clearSearchHistory() {
+        settingsStore?.clearSearchHistory()
+        LiquidToastBus.show("已清空搜索历史")
     }
 
     private suspend fun runSearchNow(q: String) {

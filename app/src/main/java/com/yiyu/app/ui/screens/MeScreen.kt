@@ -75,6 +75,7 @@ import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.MainTabHeaderBar
 import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.navigation.AboutRoute
+import com.yiyu.app.ui.navigation.DataCleanupRoute
 import com.yiyu.app.ui.navigation.AppearanceRoute
 import com.yiyu.app.ui.navigation.FollowHubRoute
 import com.yiyu.app.ui.navigation.HomeChannelsRoute
@@ -127,6 +128,7 @@ fun MeContent(
     onOpenHomeChannels: () -> Unit = {},
     onOpenResultReminders: () -> Unit = {},
     onOpenReminderHub: () -> Unit = {},
+    onOpenDataCleanup: () -> Unit = {},
 ) {
     LaunchedEffect(savedThreadsStore) { savedThreadsStore?.ensureLoaded() }
     val savedItems = savedThreadsStore?.items?.collectAsStateWithLifecycle()?.value.orEmpty()
@@ -361,6 +363,19 @@ fun MeContent(
                     ) {
                         MeNavRow("首页顶栏展示", "${homeVisibleCount} 个频道", false, onOpenHomeChannels)
                     }
+                }
+            }
+        }
+
+        item(key = "group_storage", contentType = "group") {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                GroupCaption("数据与存储")
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .navTransitionSource(route = DataCleanupRoute, cornerRadius = 26.dp, containerColor = meSourceColor, sourceKey = "me_data_cleanup")
+                        .glassCard(26.dp),
+                ) {
+                    MeNavRow("数据清理中心", "管理本地缓存", false, onOpenDataCleanup)
                 }
             }
         }

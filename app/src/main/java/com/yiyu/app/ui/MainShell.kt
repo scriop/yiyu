@@ -133,6 +133,7 @@ fun MainShell(
     onOpenReminders: () -> Unit = {},
     onOpenRemindLead: () -> Unit = {},
     onOpenHomeChannels: () -> Unit = {},
+    onOpenDataCleanup: () -> Unit = {},
     onOpenResultReminders: () -> Unit = {},
     onOpenTradeHub: () -> Unit = {},
     onOpenInjuriesHub: () -> Unit = {},
@@ -346,6 +347,7 @@ fun MainShell(
                         onOpenReminders = onOpenReminders,
                         onOpenRemindLead = onOpenRemindLead,
                         onOpenHomeChannels = onOpenHomeChannels,
+                        onOpenDataCleanup = onOpenDataCleanup,
                         onOpenResultReminders = onOpenResultReminders,
                         onOpenReminderHub = onOpenReminderHub,
                     )

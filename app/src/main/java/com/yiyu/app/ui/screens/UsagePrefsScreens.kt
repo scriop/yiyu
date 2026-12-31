@@ -19,8 +19,13 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -31,14 +36,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.shapes.Capsule
 import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.data.decodeBlockedThreadKeywords
 import com.yiyu.app.remind.MatchReminderManager
+import com.yiyu.app.remind.MatchResultReminderLogic
 import com.yiyu.app.remind.MatchResultReminderManager
+import com.yiyu.app.remind.ResultReminderCheckRunner
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
+import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.components.liquidButtonPress
 import com.yiyu.app.ui.components.liquidRowPress
@@ -50,6 +61,7 @@ import com.yiyu.app.ui.liquidglass.LocalHapticsEnabled
 import com.yiyu.app.ui.liquidglass.LocalMotionReduced
 import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.liquidglass.solidGlassButton
+import kotlinx.coroutines.launch
 
 private fun uStyle(
     color: androidx.compose.ui.graphics.Color,
@@ -403,6 +415,44 @@ fun MatchResultRemindersScreen(
     val items = remember(settings.matchResultRemindersJson) {
         MatchResultReminderManager.activeItems(settingsStore)
     }
+    var resumeTick by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME, lifecycleOwner) {
+        resumeTick++
+    }
+    val canExact = remember(resumeTick) { MatchResultReminderManager.canScheduleExact(context) }
+    var checkingNow by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    fun triggerCheck(manual: Boolean, showToast: Boolean) {
+        if (checkingNow) return
+        scope.launch {
+            checkingNow = true
+            try {
+                val r = ResultReminderCheckRunner.runForegroundCheck(context.applicationContext, manual = manual)
+                if (showToast) {
+                    LiquidToastBus.show(
+                        when {
+                            r.finished > 0 -> "已推送 ${r.finished} 场完赛比分"
+                            r.checked == 0 -> "暂无需要检查的提醒"
+                            else -> "已检查 ${r.checked} 场，暂未全部完赛"
+                        },
+                    )
+                }
+            } finally {
+                checkingNow = false
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val now = System.currentTimeMillis()
+        val hasDue = MatchResultReminderManager.storedItems(settingsStore).any {
+            it.expireAtMs > now &&
+                (it.triggerAtMs <= now || now >= it.startTimeMs + MatchResultReminderLogic.durationMsOf(true))
+        }
+        if (hasDue) triggerCheck(false, false)
+    }
 
     SubPageScaffold(title = "已设完赛提醒", onBack = onBack) { pad ->
         LazyColumn(
@@ -410,6 +460,86 @@ fun MatchResultRemindersScreen(
             contentPadding = pad,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (!canExact) {
+                item(key = "mrr_exact_tip", contentType = "tip") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            BasicText(
+                                "开启系统闹钟权限可更准时",
+                                style = uStyle(colors.text1, 14, 20, FontWeight.Medium),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            BasicText(
+                                "未开启时系统省电可能延后完赛检查",
+                                style = uStyle(colors.text3, 12, 16),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .liquidRowPress(shape = Capsule(), role = Role.Button, onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            android.content.Intent(
+                                                android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                                android.net.Uri.parse("package:${context.packageName}"),
+                                            ),
+                                        )
+                                    }.onFailure {
+                                        LiquidToastBus.show("请在系统设置中开启闹钟和提醒权限")
+                                    }
+                                })
+                                .padding(vertical = 5.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .height(32.dp)
+                                    .solidGlassButton(Capsule())
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                BasicText("去开启", style = uStyle(colors.accentText, 12, 16, FontWeight.Medium), maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
+                }
+            }
+            item(key = "mrr_check_now", contentType = "action") {
+                Column {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .liquidRowPress(shape = Capsule(), enabled = !checkingNow, role = Role.Button, onClick = {
+                                triggerCheck(true, true)
+                            }),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .solidGlassButton(Capsule()),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicText(
+                                if (checkingNow) "正在检查…" else "立即检查比分",
+                                style = uStyle(colors.accentText, 14, 20, FontWeight.Medium),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
+                    SectionFooter("打开 App、回到前台或点「立即检查比分」会立即检查已到预计时间的提醒。")
+                }
+            }
             if (items.isEmpty()) {
                 item(key = "mrr_empty", contentType = "empty") {
                     Column {

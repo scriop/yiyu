@@ -216,6 +216,6 @@ class GameLogSeasonFixTest {
         assertTrue(entryBlock.contains("player_games_\${key.athleteId}_\${key.seasonYear}_\${key.regularSeason}"))
         assertTrue(entryBlock.contains("LaunchedEffect(key.seasonYear, key.regularSeason)"))
         assertFalse(entryBlock.contains("detailExpansion"))
-        assertEquals(14, rootSrc.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1)
+        assertEquals(15, rootSrc.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1)
     }
 }

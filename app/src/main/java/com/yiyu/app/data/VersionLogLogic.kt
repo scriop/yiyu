@@ -1,0 +1,180 @@
+package com.yiyu.app.data
+
+data class AppVersionLogEntry(
+    val version: String,
+    val date: String,
+    val groups: List<Pair<String, List<String>>>,
+)
+
+private fun parseVersionParts(raw: String): Pair<List<Int>, Int?> {
+    val s = raw.trim().substringAfterLast('/').removePrefix("v").removePrefix("V")
+    val betaIdx = s.indexOf("-beta.")
+    val baseStr = if (betaIdx >= 0) s.substring(0, betaIdx) else s.substringBefore('-')
+    val betaNum = if (betaIdx >= 0) s.substring(betaIdx + 6).substringBefore('-').toIntOrNull() ?: 0 else null
+    val nums = baseStr.split('.').map { it.toIntOrNull() ?: 0 }
+    return nums to betaNum
+}
+
+
+
+fun compareReleaseVersion(a: String, b: String): Int {
+    val (na, ba) = parseVersionParts(a)
+    val (nb, bb) = parseVersionParts(b)
+    val n = maxOf(na.size, nb.size)
+    for (i in 0 until n) {
+        val x = na.getOrElse(i) { 0 }
+        val y = nb.getOrElse(i) { 0 }
+        if (x != y) return x.compareTo(y)
+    }
+    if (ba == null && bb != null) return 1
+    if (ba != null && bb == null) return -1
+    if (ba != null && bb != null && ba != bb) return ba.compareTo(bb)
+    return 0
+}
+
+fun resolveCurrentLogEntry(
+    logs: List<AppVersionLogEntry>,
+    currentVersionName: String,
+): Pair<AppVersionLogEntry, Boolean>? {
+    val clean = currentVersionName.trim().removePrefix("v").removePrefix("V")
+    val base = clean.substringBefore('-')
+    logs.firstOrNull { it.version == clean }?.let { return it to true }
+    logs.firstOrNull { it.version == base }?.let { return it to true }
+    val fallback = logs
+        .filter { compareReleaseVersion(it.version, base) <= 0 }
+        .maxWithOrNull(Comparator { a, b -> compareReleaseVersion(a.version, b.version) })
+    return fallback?.let { it to false }
+}
+
+val BUILT_IN_VERSION_LOGS: List<AppVersionLogEntry> = listOf(
+    AppVersionLogEntry(
+        version = "1.1.1",
+        date = "2026-12-31",
+        groups = listOf(
+            "新增" to listOf(
+                "NBA 球队详情新增「资讯」页签，聚合官方篮球资讯，支持最新与热门排序及分页加载",
+                "关于页新增「当前版本日志」，支持查看当前版本与全部历史版本离线日志",
+                "新增「数据清理中心」（位于「我的」页），白名单清理图片与网络缓存，谨慎项需二次确认且不触碰收藏与个人设置",
+                "全局搜索新增本地搜索历史，支持点击立即搜索、单条删除与一键清空，记录仅保存在本机",
+                "数据页球队排名扩充为 10 列横滑宽表，新增近 10 场、主客场、场均得失分与净胜分列",
+            ),
+            "优化" to listOf(
+                "队史页接入虎扑球队资料展示常规赛与季后赛数据王，补全 30 队退役球衣离线名单并合并最新冠军与 NBA 杯记录",
+                "图片缓存升级为本地 30 天持久化与 128MB 磁盘缓存，球员详情支持本地缓存首帧秒开",
+                "海报队徽与头像并发预载并多轮补拉，出图前头像队徽更齐全",
+                "完赛比分提醒优先使用系统精确闹钟，打开 App、回到前台或进提醒页会立即补查已到预计时间的提醒",
+                "数据清理中心入口移至「我的」页并支持一镜到底，两组默认不勾选且按钮实时显示所选大小",
+            ),
+            "修复" to listOf(
+                "修复数据页球队排名横滑到头或从队名列滑动时误切换到其他主页的问题",
+            ),
+        ),
+    ),
+    AppVersionLogEntry(
+        version = "1.1.0",
+        date = "2026-12-30",
+        groups = listOf(
+            "新增" to listOf(
+                "季后赛模拟对阵页（含附加赛待定位、点队进详情与带队徽海报）",
+                "球员数据榜扩至 10 项指标",
+                "球员榜 Top 10 海报",
+            ),
+            "优化" to listOf(
+                "球员榜指标改单行横滑胶囊且点击不改滚动位置",
+                "比赛与帖子顶栏分享在左、四处入口图标统一",
+                "海报保存或拉起分享后自动关预览返回上一页",
+            ),
+            "修复" to listOf(
+                "帖子海报保留段落换行、标题正文放全且高度自适应",
+            ),
+        ),
+    ),
+    AppVersionLogEntry(
+        version = "1.0.10",
+        date = "2026-12-30",
+        groups = listOf(
+            "新增" to listOf(
+                "球员对比与海报（场均/热图/薪资可切赛季阶段）",
+                "伤病速览与专区快捷入口 NBA 置顶",
+                "标题屏蔽词与阅读位置记忆",
+            ),
+            "优化" to listOf(
+                "Shams 确认交易与官方合并",
+                "按需翻译与比分牌滑轨解耦",
+            ),
+            "修复" to listOf(
+                "完赛首查提前约 2 小时、每 5 分钟复查并固定首查时间显示",
+            ),
+        ),
+    ),
+    AppVersionLogEntry(
+        version = "1.0.9",
+        date = "2026-12-29",
+        groups = listOf(
+            "新增" to listOf(
+                "球员五页签与基础进阶/生涯极值数据",
+                "赛季逐场页",
+                "交易与球员球队新款海报",
+            ),
+            "优化" to listOf(
+                "热图合同按需加载",
+                "30 队中文名词库补全",
+            ),
+            "修复" to listOf(
+                "历史比赛误显现队、串筛选与换队逐场归属",
+            ),
+        ),
+    ),
+    AppVersionLogEntry(
+        version = "1.0.8",
+        date = "2026-12-29",
+        groups = listOf(
+            "新增" to listOf(
+                "交易与流言聚合、翻译与通知",
+                "球员 14 区热图与薪水荣誉",
+                "球队六页签",
+            ),
+            "优化" to listOf(
+                "球队数据薪资队史排版统一",
+            ),
+            "修复" to listOf(
+                "球队赛程回今天、季后赛空态与筹码叠字空白",
+            ),
+        ),
+    ),
+    AppVersionLogEntry(
+        version = "1.0.7",
+        date = "2026-12-29",
+        groups = listOf(
+            "新增" to listOf(
+                "完赛提醒与比分通知",
+                "关注高亮、亮评排序、收藏与视频全屏",
+                "投篮分布与统一联赛显示",
+            ),
+            "优化" to listOf(
+                "我的页独立圆角卡一镜到底",
+            ),
+            "修复" to listOf(
+                "联赛显示同步比赛页",
+            ),
+        ),
+    ),
+    AppVersionLogEntry(
+        version = "1.0.6",
+        date = "2026-12-28",
+        groups = listOf(
+            "新增" to listOf(
+                "热区本赛季/近 10 场",
+                "搜索直达球队球员",
+                "文字直播按节自动更新",
+                "比赛卡排名战绩",
+            ),
+            "优化" to listOf(
+                "比分胜负置灰同步海报、神帖图宽与骨架对齐",
+            ),
+            "修复" to listOf(
+                "未开赛文字直播误报与日期栏卡顿",
+            ),
+        ),
+    ),
+)

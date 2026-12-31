@@ -114,6 +114,19 @@ object MatchResultReminderLogic {
     fun activeResultReminders(items: List<MatchResultReminderItem>, nowMs: Long): List<MatchResultReminderItem> =
         items.filter { it.id.startsWith("res_") && it.id.isNotBlank() && it.expireAtMs > nowMs }.sortedBy { it.triggerAtMs }
 
+    fun selectForegroundCheckItems(
+        items: List<MatchResultReminderItem>,
+        nowMs: Long,
+        manual: Boolean,
+        maxCount: Int = 5,
+    ): List<MatchResultReminderItem> {
+        return items
+            .filter { it.id.startsWith("res_") && it.id.isNotBlank() && it.expireAtMs > nowMs }
+            .filter { manual || it.triggerAtMs <= nowMs + 5_000L || nowMs >= it.startTimeMs + durationMsOf(true) }
+            .sortedBy { it.startTimeMs }
+            .take(maxCount.coerceAtLeast(1))
+    }
+
     fun buildContent(
         homeName: String,
         awayName: String,

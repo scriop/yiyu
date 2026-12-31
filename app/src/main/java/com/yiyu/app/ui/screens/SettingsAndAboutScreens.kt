@@ -421,7 +421,7 @@ private fun SettingLabel(text: String) {
 }
 
 @Composable
-private fun AboutNavRow(title: String, showDivider: Boolean, onClick: () -> Unit) {
+private fun AboutNavRow(title: String, showDivider: Boolean, trailingText: String = "", onClick: () -> Unit) {
     val colors = LiquidTheme.colors
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -439,6 +439,15 @@ private fun AboutNavRow(title: String, showDivider: Boolean, onClick: () -> Unit
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (trailingText.isNotBlank()) {
+                BasicText(
+                    text = trailingText,
+                    style = TextStyle(color = colors.text2, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                Spacer(Modifier.width(6.dp))
+            }
             AppIcon(pathData = AppIcons.Chevron, tint = colors.text3, size = 16.dp, strokeWidth = 2f)
         }
         if (showDivider) {
@@ -457,6 +466,7 @@ fun AboutScreen(
     onToggleAutoCheck: (Boolean) -> Unit = {},
     motionReduced: Boolean = false,
     onOpenDataSources: () -> Unit = {},
+    onOpenVersionLog: () -> Unit = {},
 ) {
     val colors = LiquidTheme.colors
     val view = LocalView.current
@@ -545,6 +555,12 @@ fun AboutScreen(
                                 .fillMaxWidth()
                                 .height(0.5.dp)
                                 .background(colors.hairline),
+                        )
+                        AboutNavRow(
+                            title = "当前版本日志",
+                            showDivider = true,
+                            trailingText = "v${BuildConfig.VERSION_NAME}",
+                            onClick = onOpenVersionLog,
                         )
                         Row(
                             modifier = Modifier

@@ -60,6 +60,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.kyant.shapes.Capsule
 import com.yiyu.app.data.NbaTeamHistoryFacts
+import com.yiyu.app.data.TeamHistoryLiveLogic
 import com.yiyu.app.data.PlayerTeamExtraLogic
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
@@ -877,7 +878,9 @@ fun TeamHeritageTab(
     motionReduced: Boolean,
 ) {
     val colors = LiquidTheme.colors
-    val fact = remember(vm.espnTeamId) { NbaTeamHistoryFacts.factFor(vm.espnTeamId) }
+    val baseFact = remember(vm.espnTeamId) { NbaTeamHistoryFacts.factFor(vm.espnTeamId) }
+    val fact = remember(baseFact, vm.liveHeritage, vm.espnTeamId) { TeamHistoryLiveLogic.mergeHeritageFact(baseFact, vm.liveHeritage, vm.espnTeamId) }
+    LaunchedEffect(vm.espnTeamId) { vm.ensureTeamHeritageLoaded() }
     var stageType by rememberSaveable { mutableIntStateOf(2) }
 
     LazyColumn(
@@ -899,35 +902,80 @@ fun TeamHeritageTab(
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                val metrics = if (stageType == 2) NbaTeamHistoryFacts.regularSeasonMetrics(fact) else NbaTeamHistoryFacts.playoffMetrics(fact)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    metrics.chunked(3).forEach { rowItems ->
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            rowItems.forEach { (label, main, sub) ->
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(88.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(colors.innerFill)
-                                        .padding(horizontal = 9.dp, vertical = 10.dp),
-                                ) {
-                                    BasicText(label, style = extTextStyle(colors.text3, 11, 13), maxLines = 1, softWrap = false)
-                                    Spacer(Modifier.height(5.dp))
-                                    BasicText(
-                                        main,
-                                        style = extTextStyle(colors.text1, 17, 22, FontWeight.Bold, tnum = true),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        softWrap = false,
-                                    )
-                                    Spacer(Modifier.height(3.dp))
-                                    if (sub.isNotBlank()) {
-                                        BasicText(sub, style = extTextStyle(colors.text3, 11, 13, tnum = true), maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
+                val live = vm.liveHeritage
+                when {
+                    live != null -> {
+                        val metrics = if (stageType == 2) TeamHistoryLiveLogic.regularKingMetrics(live) else TeamHistoryLiveLogic.playoffKingMetrics(live)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            metrics.chunked(3).forEach { rowItems ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    rowItems.forEach { (label, main, sub) ->
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(88.dp)
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(colors.innerFill)
+                                                .padding(horizontal = 9.dp, vertical = 10.dp),
+                                        ) {
+                                            BasicText(label, style = extTextStyle(colors.text3, 11, 13), maxLines = 1, softWrap = false)
+                                            Spacer(Modifier.height(5.dp))
+                                            BasicText(
+                                                main,
+                                                style = extTextStyle(colors.text1, 17, 22, FontWeight.Bold, tnum = true),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                softWrap = false,
+                                            )
+                                            Spacer(Modifier.height(3.dp))
+                                            if (sub.isNotBlank()) {
+                                                BasicText(sub, style = extTextStyle(colors.text3, 11, 13, tnum = true), maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
+                                            }
+                                        }
+                                    }
+                                    repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                                }
+                            }
+                        }
+                    }
+                    vm.liveHeritageLoading || !vm.liveHeritageError -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            repeat(2) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    repeat(3) {
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(88.dp)
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(colors.innerFill),
+                                        )
                                     }
                                 }
                             }
-                            repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                    else -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(88.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(colors.innerFill),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                BasicText("队史数据加载失败", style = extTextStyle(colors.text2, 13, 18), maxLines = 1)
+                                Box(
+                                    modifier = Modifier
+                                        .height(44.dp)
+                                        .clickable(role = Role.Button) { vm.ensureTeamHeritageLoaded(force = true) }
+                                        .padding(horizontal = 12.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    BasicText("重试", style = extTextStyle(colors.accentText, 13, 18, FontWeight.Medium), maxLines = 1)
+                                }
+                            }
                         }
                     }
                 }
@@ -988,7 +1036,7 @@ fun TeamHeritageTab(
                             modifier = Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(14.dp)).background(colors.innerFill),
                             contentAlignment = Alignment.Center,
                         ) {
-                            BasicText("退役球衣资料待补充（—）", style = extTextStyle(colors.text3, 13, 18), maxLines = 1)
+                            BasicText("暂无退役球衣", style = extTextStyle(colors.text3, 13, 18), maxLines = 1)
                         }
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1003,7 +1051,7 @@ fun TeamHeritageTab(
                                                 .padding(12.dp),
                                         ) {
                                             BasicText(
-                                                j.number.toString(),
+                                                if (j.number == 0) "00" else j.number.toString(),
                                                 style = extTextStyle(colors.accentText, 22, 28, FontWeight.Bold, tnum = true).copy(fontStyle = FontStyle.Italic),
                                                 maxLines = 1,
                                                 softWrap = false,
@@ -1022,7 +1070,7 @@ fun TeamHeritageTab(
                         }
                     }
                 }
-                SectionFooter("总冠军、NBA 杯、退役球衣与队史极值整理自公开资料，未核实字段以「—」标注。")
+                SectionFooter("常规赛与季后赛数据王、退役球衣同步自虎扑球队资料（约 12 小时缓存）；湖人与雷霆退役球衣沿用本地核准名单，冠军与 NBA 杯合并本地记录。")
             }
         }
     }

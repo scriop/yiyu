@@ -2,8 +2,12 @@ package com.yiyu.app.ui.screens
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -42,6 +47,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -57,9 +65,11 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.shapes.Capsule
 import com.yiyu.app.data.EspnMatchMapping
 import com.yiyu.app.data.LeagueStandingRow
+import com.yiyu.app.data.NBA_STANDING_COLUMNS
 import com.yiyu.app.data.PlayoffBracketLogic
 import com.yiyu.app.data.SkeletonMetrics
 import com.yiyu.app.data.formatAthleteStatValue
+import com.yiyu.app.data.nbaStandingColumnValues
 import com.yiyu.app.poster.AthleteLeaderPosterRow
 import com.yiyu.app.poster.buildAthleteLeaderPosterData
 import com.yiyu.app.poster.renderAthleteLeaderPoster
@@ -151,7 +161,7 @@ fun LeagueDataContent(
             item(key = "ld_nba_stand_cap", contentType = "cap") {
                 SectionLabel(
                     left = "球队排名",
-                    right = if (vm.nbaStandings.isEmpty() && vm.nbaStandingsLoading) "加载中…" else "胜场 · 负场 · 胜率 · 胜差",
+                    right = if (vm.nbaStandings.isEmpty() && vm.nbaStandingsLoading) "加载中…" else "左右滑动查看更多列",
                 )
             }
 
@@ -455,23 +465,28 @@ private fun NoteText(text: String) {
 @Composable
 private fun ConferenceStandingsCard(title: String, rows: List<LeagueStandingRow>, onOpenTeam: (LeagueStandingRow) -> Unit = {}) {
     val colors = LiquidTheme.colors
+    val hScroll = rememberScrollState()
     Column(
-        modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(horizontal = 12.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().glassCard(20.dp).standingsHorizontalDragGuard(hScroll).padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
         BasicText(
             title,
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
             style = TextStyle(color = colors.text1, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
         )
-
-        NbaStandingHeaderRow()
+        NbaStandingHeaderRow(hScroll = hScroll)
         Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
 
         rows.forEach { row ->
             if (row.rank == 7) NbaStandingGroupLabel("附加赛区（第 7–10 名）", showDivider = false)
             if (row.rank == 11) NbaStandingGroupLabel("附加赛资格线以下", showDivider = true)
-            NbaStandingDataRow(row = row, onOpenTeam = onOpenTeam)
+            NbaStandingDataRow(row = row, hScroll = hScroll, onOpenTeam = onOpenTeam)
         }
+        BasicText(
+            "得分 / 失分 / 净胜均为场均值，可左右滑动查看全部 10 列",
+            style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 15.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+            modifier = Modifier.padding(top = 8.dp, start = 4.dp),
+        )
     }
 }
 
@@ -492,7 +507,7 @@ private fun NbaStandingGroupLabel(text: String, showDivider: Boolean) {
 }
 
 @Composable
-private fun NbaStandingHeaderRow() {
+private fun NbaStandingHeaderRow(hScroll: ScrollState = rememberScrollState()) {
     val colors = LiquidTheme.colors
     Row(
         modifier = Modifier.fillMaxWidth().height(30.dp),
@@ -502,19 +517,21 @@ private fun NbaStandingHeaderRow() {
         TextCell("#", 24.dp, colors.text3, header = true)
         Box(Modifier.width(30.dp))
         BasicText("球队", modifier = Modifier.width(68.dp), style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle), maxLines = 1)
-        Row(modifier = Modifier.weight(1f)) {
-            TextCell("胜", 0.dp, colors.text3, header = true, modifier = Modifier.weight(1f))
-            TextCell("负", 0.dp, colors.text3, header = true, modifier = Modifier.weight(1f))
-            TextCell("胜率", 0.dp, colors.text3, header = true, modifier = Modifier.weight(1f))
-            TextCell("胜差", 0.dp, colors.text3, header = true, modifier = Modifier.weight(1f))
+        Row(modifier = Modifier.weight(1f).horizontalScroll(hScroll), verticalAlignment = Alignment.CenterVertically) {
+            NBA_STANDING_COLUMNS.forEach { col ->
+                TextCell(col.header, width = 42.dp, color = colors.text3, header = true)
+            }
         }
     }
 }
 
 @Composable
-private fun NbaStandingDataRow(row: LeagueStandingRow, onOpenTeam: (LeagueStandingRow) -> Unit = {}) {
+private fun NbaStandingDataRow(
+    row: LeagueStandingRow,
+    hScroll: ScrollState = rememberScrollState(),
+    onOpenTeam: (LeagueStandingRow) -> Unit = {},
+) {
     val colors = LiquidTheme.colors
-    val wp = row.winPct?.let { String.format(Locale.CHINA, "%.1f", it) + "%" } ?: "—"
     val barColor = when (row.rank) {
         in 1..6 -> colors.accent
         in 7..10 -> colors.gold
@@ -559,11 +576,16 @@ private fun NbaStandingDataRow(row: LeagueStandingRow, onOpenTeam: (LeagueStandi
                 )
             }
         }
-        Row(modifier = Modifier.weight(1f)) {
-            TextCell(row.wins.toString(), 0.dp, colors.text1, modifier = Modifier.weight(1f))
-            TextCell(row.losses.toString(), 0.dp, colors.text2, modifier = Modifier.weight(1f))
-            TextCell(wp, 0.dp, colors.text1, bold = true, modifier = Modifier.weight(1f))
-            TextCell(row.gamesBack ?: "—", 0.dp, colors.text2, modifier = Modifier.weight(1f))
+        val vals = nbaStandingColumnValues(row)
+        Row(modifier = Modifier.weight(1f).horizontalScroll(hScroll), verticalAlignment = Alignment.CenterVertically) {
+            NBA_STANDING_COLUMNS.forEachIndexed { i, _ ->
+                val color = when (i) {
+                    0, 2 -> colors.text1
+                    1, 3 -> colors.text2
+                    else -> colors.text1
+                }
+                TextCell(vals[i], width = 42.dp, color = color, bold = i == 2, sizeSp = 12)
+            }
         }
     }
 }
@@ -822,6 +844,42 @@ private fun LeagueStandingSkeletonCard(expectedRows: Int) {
         }
     }
 }
+
+private fun Modifier.standingsHorizontalDragGuard(scrollState: ScrollState): Modifier =
+    pointerInput(scrollState) {
+        val touchSlop = viewConfiguration.touchSlop
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val pointerId = down.id
+            var accDx = 0f
+            var accDy = 0f
+            var horizontalDrag = false
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Main)
+                val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                if (!change.pressed) break
+                val dx = change.positionChange().x
+                val dy = change.positionChange().y
+                if (dx == 0f && dy == 0f) continue
+                if (!horizontalDrag) {
+                    accDx += dx
+                    accDy += dy
+                    val ax = kotlin.math.abs(accDx)
+                    val ay = kotlin.math.abs(accDy)
+                    if (ay > touchSlop && ay > ax) break
+                    if (ax > touchSlop && ax > ay) {
+                        horizontalDrag = true
+                        val excess = accDx - (if (accDx > 0f) touchSlop else -touchSlop)
+                        change.consume()
+                        if (excess != 0f) scrollState.dispatchRawDelta(-excess)
+                    }
+                } else {
+                    change.consume()
+                    if (dx != 0f) scrollState.dispatchRawDelta(-dx)
+                }
+            }
+        }
+    }
 
 @Composable
 private fun TextCell(

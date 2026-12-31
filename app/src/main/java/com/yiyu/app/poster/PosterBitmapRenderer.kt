@@ -223,7 +223,7 @@ internal fun normImgUrl(raw: String?): String? {
     }
 }
 
-internal suspend fun loadOneImage(appContext: Context, u: String, reqSize: Int = 300): Bitmap? = withTimeoutOrNull(2400L) {
+internal suspend fun loadOneImage(appContext: Context, u: String, reqSize: Int = 300): Bitmap? = withTimeoutOrNull(5000L) {
     try {
         val result = SingletonImageLoader.get(appContext).execute(
             ImageRequest.Builder(appContext).data(u).size(reqSize).allowHardware(false).build(),
@@ -260,12 +260,36 @@ internal suspend fun loadAllImages(context: Context, logoUrls: List<String?>, av
     val logos = logoUrls.mapNotNull { normImgUrl(it) }.distinct()
     val avatars = avatarUrls.mapNotNull { normImgUrl(it) }.distinct()
     if (logos.isEmpty() && avatars.isEmpty()) return emptyMap()
-    return coroutineScope {
-        val jobs = mutableListOf<kotlinx.coroutines.Deferred<Pair<String, Bitmap?>>>()
-        logos.forEach { u -> jobs.add(async { u to loadOneImage(appContext, u, 300) }) }
-        avatars.forEach { u -> jobs.add(async { u to loadOneImage(appContext, u, 128) }) }
-        jobs.awaitAll().mapNotNull { (u, b) -> if (b != null) u to b else null }.toMap()
+    val merged = LinkedHashMap<String, Bitmap>()
+    val deadline = System.currentTimeMillis() + 22_000L
+    for (pass in 0 until 3) {
+        val remL = logos.filter { it !in merged }
+        val remA = avatars.filter { it !in merged }
+        if (remL.isEmpty() && remA.isEmpty()) break
+        if (pass > 0 && System.currentTimeMillis() >= deadline) break
+        if (pass > 0) kotlinx.coroutines.delay(150L)
+        val sem = kotlinx.coroutines.sync.Semaphore(5)
+        val pairs = coroutineScope {
+            val jobs = mutableListOf<kotlinx.coroutines.Deferred<Pair<String, Bitmap?>>>()
+            remL.forEach { u ->
+                jobs.add(async {
+                    sem.acquire()
+                    try { u to loadOneImage(appContext, u, 300) } finally { sem.release() }
+                })
+            }
+            remA.forEach { u ->
+                jobs.add(async {
+                    sem.acquire()
+                    try { u to loadOneImage(appContext, u, 128) } finally { sem.release() }
+                })
+            }
+            jobs.awaitAll()
+        }
+        for ((u, b) in pairs) {
+            if (b != null && u !in merged) merged[u] = b
+        }
     }
+    return merged
 }
 
 internal fun loadPosterBrandLogo(context: Context): Bitmap? =

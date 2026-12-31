@@ -55,11 +55,13 @@ class AppRepository(
 ) {
     private val appContext = context.applicationContext
     val settingsStore = SettingsStore(appContext)
-    private val diskCache = DiskCache(java.io.File(appContext.cacheDir, "hujrs_disk_cache_v2"))
+    private val diskCache = DiskCache(java.io.File(appContext.cacheDir, "hujrs_disk_cache_v2"), maxFiles = 300)
+    private val matchDataCache = DiskCache(java.io.File(appContext.cacheDir, "match_data_cache"), maxFiles = 600)
+    private val playerDataCache = DiskCache(java.io.File(appContext.cacheDir, "player_data_cache"), maxFiles = 800)
     private val preGameProbCache = PreGameProbCache(DiskCache(java.io.File(appContext.cacheDir, "pre_game_prob_v1")))
     val savedThreadsStore: SavedThreadsStore by lazy { SavedThreadsStore(DiskCache(java.io.File(appContext.cacheDir, "saved_threads_cache"))) }
     private val tradeCache = DiskCache(java.io.File(appContext.cacheDir, "trade_hub_cache"))
-    private val playerTeamExtCache = DiskCache(java.io.File(appContext.cacheDir, "player_team_ext_cache"))
+    private val playerTeamExtCache = DiskCache(java.io.File(appContext.cacheDir, "player_team_ext_cache"), maxFiles = 800)
     private val tradeTranslateCache = DiskCache(java.io.File(appContext.cacheDir, "trade_translate_cache"), maxFiles = 2000)
     private val tradePlayerNameCache = DiskCache(java.io.File(appContext.cacheDir, "trade_player_name_cache"), maxFiles = 2000)
     private val rosterBulkSyncMutex = Mutex()
@@ -86,6 +88,22 @@ class AppRepository(
 
     private fun <T> memoryPut(key: String, value: T) {
         memoryCache[key] = System.currentTimeMillis() to value
+    }
+
+    fun clearDataMemoryCache() {
+        memoryCache.clear()
+    }
+
+    fun peekCachedNbaPlayerDetail(athleteId: String): NbaPlayerDetail? {
+        if (athleteId.isBlank() || !athleteId.all { it.isDigit() }) return null
+        val key = NBA_PLAYER_DETAIL_CACHE_PREFIX + athleteId
+        val fresh = runCatching {
+            playerDataCache.readAnyAge(key)?.let { NbaDetailCacheCodec.playerDetailFromJson(it) }
+        }.getOrNull()
+        if (fresh != null) return fresh
+        return runCatching {
+            diskCache.readAnyAge(key)?.let { NbaDetailCacheCodec.playerDetailFromJson(it) }
+        }.getOrNull()
     }
     private val hupuMutex = Mutex()
     private var lastHupuAt = 0L
@@ -402,17 +420,17 @@ class AppRepository(
     private suspend fun loadScheduleRaw(businessId: String, forceRefresh: Boolean): String? {
         val key = "sched_$businessId"
         if (!forceRefresh) {
-            diskCache.read(key, 120_000L)?.let { return it }
+            matchDataCache.read(key, 120_000L)?.let { return it }
         }
         if (businessId !in SCHEDULE_BUSINESS_IDS) return null
         val url = "https://match-api.hupu.com/1/8.2.10/matchallapi/bff/standard/getScheduleListByTagForH5" +
             "?businessType=common&datasource=navigation&businessId=$businessId"
         val raw = httpGet(url, referer = "https://bbs.hupu.com/")
         if (raw != null && raw.trimStart().startsWith("{")) {
-            diskCache.write(key, raw)
+            matchDataCache.write(key, raw)
             return raw
         }
-        return diskCache.readAnyAge(key)
+        return matchDataCache.readAnyAge(key)
     }
 
     suspend fun loadAllMatches(forceRefresh: Boolean = false): Result<List<MatchItem>> = withContext(Dispatchers.IO) {
@@ -615,7 +633,7 @@ class AppRepository(
 
     suspend fun loadNbaStandingsMap(): Map<String, EspnTeamStanding> = withContext(Dispatchers.IO) {
         val key = "nba_standings_v1"
-        diskCache.read(key, 6 * 3600_000L)?.let { cached ->
+        matchDataCache.read(key, 6 * 3600_000L)?.let { cached ->
             EspnParser.parseStandings(cached).takeIf { it.isNotEmpty() }?.let { return@withContext it }
         }
         val raw = httpGet(
@@ -630,11 +648,11 @@ class AppRepository(
         if (raw != null) {
             val parsed = EspnParser.parseStandings(raw)
             if (parsed.isNotEmpty()) {
-                diskCache.write(key, raw)
+                matchDataCache.write(key, raw)
                 return@withContext parsed
             }
         }
-        diskCache.readAnyAge(key)?.let { EspnParser.parseStandings(it) } ?: emptyMap()
+        matchDataCache.readAnyAge(key)?.let { EspnParser.parseStandings(it) } ?: emptyMap()
     }
 
     suspend fun loadEspnScoreboardForNba(
@@ -673,7 +691,7 @@ class AppRepository(
 
     private suspend fun fetchNbaScoreboardByEtDate(dateStr: String, forceRefresh: Boolean): List<EspnEvent> {
         val cacheKey = "espn_sb_v3_basketball/nba_$dateStr"
-        val cached = if (!forceRefresh) diskCache.read(cacheKey, 45_000L) else null
+        val cached = if (!forceRefresh) matchDataCache.read(cacheKey, 45_000L) else null
         if (cached != null) {
             val parsed = EspnParser.parseScoreboard(cached, "basketball/nba")
             if (parsed.isNotEmpty()) return parsed
@@ -694,10 +712,10 @@ class AppRepository(
         )
         val parsed = if (raw != null) EspnParser.parseScoreboard(raw, "basketball/nba") else emptyList()
         if (parsed.isNotEmpty()) {
-            diskCache.write(cacheKey, raw!!)
+            matchDataCache.write(cacheKey, raw!!)
             return parsed
         }
-        val stale = diskCache.readAnyAge(cacheKey)
+        val stale = matchDataCache.readAnyAge(cacheKey)
         return if (stale != null) {
             val p2 = EspnParser.parseScoreboard(stale, "basketball/nba")
             if (p2.isNotEmpty()) p2 else emptyList()
@@ -712,11 +730,11 @@ class AppRepository(
     ): NbaPlayerDetail? = withContext(Dispatchers.IO) {
         if (athleteId.isBlank() || !athleteId.all { it.isDigit() }) return@withContext null
         val key = NBA_PLAYER_DETAIL_CACHE_PREFIX + athleteId
-        val ttl = 20 * 60_000L
+        val ttl = 2 * 3_600_000L
         if (!forceRefresh) {
-            diskCache.read(key, ttl)?.let { NbaDetailCacheCodec.playerDetailFromJson(it) }?.let { return@withContext it }
+            playerDataCache.read(key, ttl)?.let { NbaDetailCacheCodec.playerDetailFromJson(it) }?.let { return@withContext it }
         }
-        val old = diskCache.readAnyAge(key)?.let { NbaDetailCacheCodec.playerDetailFromJson(it) }
+        val old = playerDataCache.readAnyAge(key)?.let { NbaDetailCacheCodec.playerDetailFromJson(it) }
         val baseUrl = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/$athleteId"
 
         val (rawBase, rawStats, rawLog) = coroutineScope {
@@ -764,7 +782,7 @@ class AppRepository(
         val hasFresh = fetchedProfile != null || (fetchedAvg != null && fetchedAvg.stats.isNotEmpty()) ||
             !fetchedLog.isNullOrEmpty() || !fetchedRanks.isNullOrEmpty() || !fetchedCareer.isNullOrEmpty()
         if (hasFresh || old == null) {
-            diskCache.write(key, NbaDetailCacheCodec.playerDetailToJson(result))
+            playerDataCache.write(key, NbaDetailCacheCodec.playerDetailToJson(result))
         }
         result
     }
@@ -877,12 +895,12 @@ class AppRepository(
     fun readCachedPlayerSeasonAverages(athleteId: String, includeAnyAge: Boolean = false): NbaPlayerSeasonAverages? {
         if (athleteId.isBlank()) return null
         val key = "nba_player_season_avg_v1_$athleteId"
-        val raw = if (includeAnyAge) diskCache.readAnyAge(key) else diskCache.read(key, 2 * 3600_000L)
+        val raw = if (includeAnyAge) playerDataCache.readAnyAge(key) else playerDataCache.read(key, 2 * 3600_000L)
         val cached = raw?.let { NbaDetailCacheCodec.averagesFromJson(it) }
         if (cached != null && cached.stats.isNotEmpty()) return cached
         val detailKey = NBA_PLAYER_DETAIL_CACHE_PREFIX + athleteId
-        val detailRaw = diskCache.read(detailKey, 20 * 60_000L)
-            ?: if (includeAnyAge) diskCache.readAnyAge(detailKey) else null
+        val detailRaw = playerDataCache.read(detailKey, 20 * 60_000L)
+            ?: if (includeAnyAge) playerDataCache.readAnyAge(detailKey) else null
         val warm = detailRaw?.let { NbaDetailCacheCodec.playerDetailFromJson(it) }?.averages
         return warm?.takeIf { it.stats.isNotEmpty() }
     }
@@ -1000,7 +1018,7 @@ class AppRepository(
         val key = "nba_player_avg_map_v2_${if (regularSeason) "reg" else "post"}_$athleteId"
         val ttlMs = 2 * 3600_000L
         if (!forceRefresh) {
-            diskCache.read(key, ttlMs)?.let { cachedRaw ->
+            playerDataCache.read(key, ttlMs)?.let { cachedRaw ->
                 decodePlayerAvgMap(cachedRaw).takeIf { it.isNotEmpty() }?.let { return@withContext it }
             }
         }
@@ -1011,11 +1029,11 @@ class AppRepository(
         if (raw != null && PlayerTeamExtraLogic.isSeasonTypePayload(raw, expectedSeasonType)) {
             val parsed = runCatching { EspnParser.parseNbaPlayerSeasonAveragesMap(raw) }.getOrDefault(emptyMap())
             if (parsed.isNotEmpty()) {
-                diskCache.write(key, encodePlayerAvgMap(parsed))
+                playerDataCache.write(key, encodePlayerAvgMap(parsed))
                 return@withContext parsed
             }
         }
-        diskCache.readAnyAge(key)?.let { staleRaw -> decodePlayerAvgMap(staleRaw) } ?: emptyMap()
+        playerDataCache.readAnyAge(key)?.let { staleRaw -> decodePlayerAvgMap(staleRaw) } ?: emptyMap()
     }
 
     // region 球员热图 / 合同 / 荣誉 与 球队数据 / 薪资 / 队史扩展（独立缓存目录 player_team_ext_cache）
@@ -1761,7 +1779,7 @@ class AppRepository(
     private suspend fun loadNbaDatePageHtml(day: String, forceRefresh: Boolean): String? {
         val key = "nba_date_html_v1_$day"
         if (!forceRefresh) {
-            diskCache.read(key, 60_000L)?.let { if (HupuLiveParser.parseNbaDateGames(it).isNotEmpty()) return it }
+            matchDataCache.read(key, 60_000L)?.let { if (HupuLiveParser.parseNbaDateGames(it).isNotEmpty()) return it }
         }
         val html = httpGet(
             "https://nba.hupu.com/games/$day",
@@ -1770,10 +1788,10 @@ class AppRepository(
             isHupu = true,
         )
         if (html != null && html.contains("<table") && HupuLiveParser.parseNbaDateGames(html).isNotEmpty()) {
-            diskCache.write(key, html)
+            matchDataCache.write(key, html)
             return html
         }
-        return diskCache.readAnyAge(key)?.takeIf { HupuLiveParser.parseNbaDateGames(it).isNotEmpty() }
+        return matchDataCache.readAnyAge(key)?.takeIf { HupuLiveParser.parseNbaDateGames(it).isNotEmpty() }
     }
 
     suspend fun loadHupuNbaGameId(
@@ -1865,7 +1883,7 @@ class AppRepository(
                 if (System.currentTimeMillis() - ts < ttl) return@withContext s
             }
             val ttl = if (matchCompleted) 30 * 60_000L else 20_000L
-            diskCache.read(diskKey, ttl)?.let { raw ->
+            matchDataCache.read(diskKey, ttl)?.let { raw ->
                 SummaryCacheCodec.fromJson(raw)?.let { s ->
                     memoryCache[memKey] = System.currentTimeMillis() to s
                     return@withContext applyPlayerCnNames(s)
@@ -1894,11 +1912,11 @@ class AppRepository(
             )) {
                 val named = applyPlayerCnNames(parsed)
                 memoryCache[memKey] = System.currentTimeMillis() to named
-                diskCache.write(diskKey, SummaryCacheCodec.toJson(named))
+                matchDataCache.write(diskKey, SummaryCacheCodec.toJson(named))
                 return@withContext named
             }
         }
-        diskCache.readAnyAge(diskKey)?.let { SummaryCacheCodec.fromJson(it) }
+        matchDataCache.readAnyAge(diskKey)?.let { SummaryCacheCodec.fromJson(it) }
             ?.let { applyPlayerCnNames(it) }
     }
 
@@ -1909,7 +1927,7 @@ class AppRepository(
         if (leaguePath !in setOf("basketball/nba", "soccer/eng.1", "soccer/esp.1", "soccer/ger.1", "soccer/ita.1", "soccer/uefa.champions")) return@withContext emptyList()
         val key = "league_standings_list_v1_$leaguePath"
         if (!forceRefresh) {
-            diskCache.read(key, 15 * 60_000L)?.let { cached ->
+            matchDataCache.read(key, 15 * 60_000L)?.let { cached ->
                 EspnParser.parseLeagueStandings(cached, leaguePath).takeIf { it.isNotEmpty() }?.let { return@withContext it }
             }
         }
@@ -1929,11 +1947,63 @@ class AppRepository(
         if (raw != null) {
             val parsed = EspnParser.parseLeagueStandings(raw, leaguePath)
             if (parsed.isNotEmpty()) {
-                diskCache.write(key, raw)
+                matchDataCache.write(key, raw)
                 return@withContext parsed
             }
         }
-        diskCache.readAnyAge(key)?.let { EspnParser.parseLeagueStandings(it, leaguePath) } ?: emptyList()
+        matchDataCache.readAnyAge(key)?.let { EspnParser.parseLeagueStandings(it, leaguePath) } ?: emptyList()
+    }
+
+    suspend fun loadTeamNewsPage(
+        keyword: String,
+        sort: String,
+        page: Int,
+        forceRefresh: Boolean = false,
+    ): Pair<List<FeedItem>, Boolean>? = withContext(Dispatchers.IO) {
+        val url = TeamNewsLogic.buildTeamNewsUrl(keyword, sort, page)
+        val diskKey = "team_news_v1_${if (sort == "general") "g" else "c"}_p${page.coerceAtLeast(1)}_$keyword"
+        if (!forceRefresh) {
+            diskCache.read(diskKey, 5 * 60_000L)?.let { cached ->
+                val parsed = HupuFeedParser.parseTeamNews(cached, System.currentTimeMillis())
+                if (parsed.first.isNotEmpty()) return@withContext parsed
+            }
+        }
+        val raw = httpGet(url, referer = "https://bbs.hupu.com/", isHupu = true)
+        if (raw != null && raw.contains("\"searchRes\"")) {
+            val parsed = HupuFeedParser.parseTeamNews(raw, System.currentTimeMillis())
+            diskCache.write(diskKey, raw)
+            return@withContext parsed
+        }
+        diskCache.readAnyAge(diskKey)?.let { old ->
+            return@withContext HupuFeedParser.parseTeamNews(old, System.currentTimeMillis())
+        }
+        null
+    }
+
+    suspend fun loadHupuTeamHeritage(
+        espnTeamId: String,
+        forceRefresh: Boolean = false,
+    ): TeamHistoryLiveLogic.HupuTeamHeritage? = withContext(Dispatchers.IO) {
+        val memberId = TeamHistoryLiveLogic.memberIdForEspnTeam(espnTeamId) ?: return@withContext null
+        val diskKey = "team_heritage_hupu_v1_$espnTeamId"
+        val ttl = 12 * 60 * 60_000L
+        if (!forceRefresh) {
+            diskCache.read(diskKey, ttl)?.let { cached ->
+                TeamHistoryLiveLogic.parseFromNextData(HupuHtml.extractNextData(cached))?.let { return@withContext it }
+            }
+        }
+        val raw = httpGet("https://m.hupu.com/nba/team/info/$memberId", ua = MOBILE_UA, referer = "https://m.hupu.com/", isHupu = true)
+        if (!raw.isNullOrBlank()) {
+            val parsed = TeamHistoryLiveLogic.parseFromNextData(HupuHtml.extractNextData(raw))
+            if (parsed != null) {
+                diskCache.write(diskKey, raw)
+                return@withContext parsed
+            }
+        }
+        diskCache.readAnyAge(diskKey)?.let { old ->
+            TeamHistoryLiveLogic.parseFromNextData(HupuHtml.extractNextData(old))?.let { return@withContext it }
+        }
+        null
     }
 
     fun playerCnFor(englishName: String): String? = playerNameDictionary.cnNameFor(englishName)

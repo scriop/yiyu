@@ -3,6 +3,7 @@ package com.yiyu.app.data.parser
 import com.yiyu.app.data.BoardCategory
 import com.yiyu.app.data.BoardTopic
 import com.yiyu.app.data.FeedItem
+import com.yiyu.app.data.TeamNewsLogic
 import com.yiyu.app.data.WalkingStreetPage
 import org.json.JSONArray
 import org.json.JSONObject
@@ -174,6 +175,42 @@ object HupuFeedParser {
             if (t.isNotEmpty() && t !in out) out.add(t)
         }
         return out
+    }
+
+    fun parseTeamNews(html: String, nowMs: Long): Pair<List<FeedItem>, Boolean> {
+        val root = HupuHtml.extractDollarData(html) ?: return emptyList<FeedItem>() to false
+        val sr = root.optObj("searchRes") ?: return emptyList<FeedItem>() to false
+        val arr = sr.optArr("data") ?: return emptyList<FeedItem>() to (sr.optInt("hasNextPage", 0) == 1)
+        val hasNext = sr.optInt("hasNextPage", 0) == 1
+        val map = LinkedHashMap<String, FeedItem>()
+        for (i in 0 until arr.length()) {
+            val o = arr.objAt(i) ?: continue
+            val itType = o.optText("itemType")
+            if (itType.isNotEmpty() && itType != "post") continue
+            val fid = o.optText("fid")
+            if (fid.isNotEmpty() && fid != "502") continue
+            val tid = o.optText("id").ifEmpty { o.optText("tid") }
+            val title = HupuHtml.stripHtmlToText(o.optText("title"))
+            if (tid.isEmpty() || title.isEmpty()) continue
+            val excerpt = HupuHtml.stripHtmlToText(o.optText("content")).takeIf { s -> s.isNotEmpty() }
+            val coverUrl = HupuHtml.thumbUrl(o.optTextOrNull("picture") ?: o.optTextOrNull("img"))
+            val lights = if (o.has("recNum") && !o.isNull("recNum")) o.optInt2("recNum") else o.optInt2("lights")
+            val replies = o.optInt2("replies")
+            val addSec = o.optLong("addtime", 0L).takeIf { v -> v > 0L } ?: (o.optText("addtime").toLongOrNull() ?: 0L)
+            val item = FeedItem(
+                tid = tid,
+                title = title,
+                excerpt = excerpt,
+                coverUrl = coverUrl,
+                lights = lights,
+                replies = replies,
+                boardName = "篮球资讯",
+                authorName = o.optTextOrNull("username") ?: "虎扑篮球资讯",
+                timeText = TeamNewsLogic.relativeTimeText(addSec, nowMs),
+            )
+            if (!map.containsKey(tid)) map[tid] = item
+        }
+        return map.values.toList() to hasNext
     }
 
     private fun coverUrlOf(o: JSONObject): String? {

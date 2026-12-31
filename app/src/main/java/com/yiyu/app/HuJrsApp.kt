@@ -23,6 +23,13 @@ class HuJrsApp : Application(), SingletonImageLoader.Factory {
 
     val cookieStore: CookieStore by lazy { LocalCookieStore(this) }
     val repository: AppRepository by lazy { AppRepository(this, cookieStore) }
+    private val imageHttpCache: okhttp3.Cache by lazy { okhttp3.Cache(File(cacheDir, "image_http_cache"), 128L * 1024L * 1024L) }
+
+    fun imageDiskCacheBytes(): Long = runCatching { imageHttpCache.size() }.getOrDefault(0L)
+
+    fun clearImageDiskCache() {
+        runCatching { imageHttpCache.evictAll() }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -38,9 +45,16 @@ class HuJrsApp : Application(), SingletonImageLoader.Factory {
     }
 
     override fun newImageLoader(context: Context): ImageLoader {
-        val httpCache = okhttp3.Cache(File(context.cacheDir, "image_http_cache"), 64L * 1024L * 1024L)
         val imageClient = okhttp3.OkHttpClient.Builder()
-            .cache(httpCache)
+            .cache(imageHttpCache)
+            .addNetworkInterceptor { chain ->
+                val resp = chain.proceed(chain.request())
+                resp.newBuilder()
+                    .removeHeader("Pragma")
+                    .removeHeader("Expires")
+                    .header("Cache-Control", "public, max-age=2592000")
+                    .build()
+            }
             .connectTimeout(12, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .build()

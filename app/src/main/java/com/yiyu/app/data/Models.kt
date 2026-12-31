@@ -12,6 +12,7 @@ data class FeedItem(
     val authorName: String? = null,
     val avatarUrl: String? = null,
     val tag: String? = null,
+    val timeText: String? = null,
 )
 
 data class WalkingStreetPage(

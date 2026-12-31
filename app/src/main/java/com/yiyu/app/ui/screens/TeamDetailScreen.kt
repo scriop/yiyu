@@ -58,6 +58,7 @@ import com.yiyu.app.data.NbaTeamHistoryFacts
 import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.data.SkeletonMetrics
 import com.yiyu.app.data.TeamDetailLogic
+import com.yiyu.app.data.TeamNewsLogic
 import com.yiyu.app.data.decodeRecentEntries
 import com.yiyu.app.poster.TeamSeasonPosterDrawSpec
 import com.yiyu.app.poster.buildTeamLastFiveDetail
@@ -128,6 +129,7 @@ fun TeamDetailScreen(
     onOpenMatch: (MatchDetailRoute) -> Unit = {},
     motionReduced: Boolean = false,
     settingsStore: SettingsStore? = null,
+    onOpenThread: (tid: String, boardName: String) -> Unit = { _, _ -> },
 ) {
     val colors = LiquidTheme.colors
     val context = LocalContext.current
@@ -259,6 +261,7 @@ fun TeamDetailScreen(
         },
     ) { pad ->
         val ovListState = rememberLazyListState()
+        val nwListState = rememberLazyListState()
         val scListState = rememberLazyListState()
         val stListState = rememberLazyListState()
         val roListState = rememberLazyListState()
@@ -295,9 +298,9 @@ fun TeamDetailScreen(
                     .padding(bottom = 10.dp),
             ) {
                 LargeSegmentedControl(
-                    options = listOf("概览", "赛程", "数据", "阵容", "薪资", "队史"),
-                    selectedIndex = vm.selectedTab,
-                    onSelected = { vm.selectTab(it) },
+                    options = if (vm.isNbaTeam) listOf("概览", "资讯", "赛程", "数据", "阵容", "薪资", "队史") else listOf("概览", "赛程", "数据", "阵容", "薪资", "队史"),
+                    selectedIndex = TeamNewsLogic.teamTabSlotOf(vm.selectedTab, vm.isNbaTeam),
+                    onSelected = { slot -> vm.selectTab(TeamNewsLogic.teamTabIdAtSlot(slot, vm.isNbaTeam)) },
                     backdrop = LocalContentBackdrop.current,
                     reduceMotion = motionReduced,
                     modifier = Modifier.fillMaxWidth(),
@@ -374,6 +377,14 @@ fun TeamDetailScreen(
                         listState = heListState,
                         contentPadding = commonListPadding,
                         motionReduced = motionReduced,
+                    )
+                    6 -> TeamNewsTab(
+                        vm = vm,
+                        listState = nwListState,
+                        contentPadding = commonListPadding,
+                        motionReduced = motionReduced,
+                        settingsStore = requireNotNull(settingsStore),
+                        onOpenThread = onOpenThread,
                     )
                 }
             }

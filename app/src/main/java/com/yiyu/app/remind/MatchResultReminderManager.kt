@@ -58,12 +58,25 @@ object MatchResultReminderManager {
         )
     }
 
+    fun canScheduleExact(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        return runCatching {
+            val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            am.canScheduleExactAlarms()
+        }.getOrDefault(false)
+    }
+
     fun schedule(context: Context, store: SettingsStore, item: MatchResultReminderItem): Boolean {
         if (item.id.isBlank() || item.triggerAtMs <= 0L) return false
         ensureChannel(context)
         val ok = runCatching {
             val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.triggerAtMs, buildPendingIntent(context, item))
+            val pi = buildPendingIntent(context, item)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && am.canScheduleExactAlarms()) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.triggerAtMs, pi)
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.triggerAtMs, pi)
+            }
             true
         }.getOrDefault(false)
         if (ok) {

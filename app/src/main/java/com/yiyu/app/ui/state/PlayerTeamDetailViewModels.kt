@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yiyu.app.data.AppRepository
 import com.yiyu.app.data.EspnEvent
+import com.yiyu.app.data.FeedItem
 import com.yiyu.app.data.LeagueStandingRow
 import com.yiyu.app.data.NbaPlayerCareerSeason
 import com.yiyu.app.data.NbaPlayerDetail
@@ -18,18 +19,23 @@ import com.yiyu.app.data.NbaPlayerSeasonAverages
 import com.yiyu.app.data.NbaRosterPlayer
 import com.yiyu.app.data.PlayerTeamExtraLogic
 import com.yiyu.app.data.ShotPoint
+import com.yiyu.app.data.TeamHistoryLiveLogic
+import com.yiyu.app.data.TeamNewsLogic
 import com.yiyu.app.data.parser.EspnParser
 import com.yiyu.app.data.TeamDirectory
 import com.yiyu.app.data.TeamSeasonLeaders
 import com.yiyu.app.data.TeamSeasonProfileStats
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 
 class PlayerDetailViewModel(
     private val repo: AppRepository,
@@ -42,9 +48,9 @@ class PlayerDetailViewModel(
         const val CAREER_YEAR = -1
     }
 
-    var detail by mutableStateOf<NbaPlayerDetail?>(null)
+    var detail by mutableStateOf<NbaPlayerDetail?>(repo.peekCachedNbaPlayerDetail(athleteId))
         private set
-    var loading by mutableStateOf(true)
+    var loading by mutableStateOf(detail == null)
         private set
     var error by mutableStateOf<String?>(null)
         private set
@@ -638,7 +644,7 @@ class PlayerDetailViewModel(
 
     private fun load(force: Boolean) {
         viewModelScope.launch {
-            loading = true
+            if (detail == null) loading = true
             error = null
             val d = repo.loadNbaPlayerDetail(athleteId, forceRefresh = force)
             if (!isActive) return@launch
@@ -855,6 +861,38 @@ class TeamDetailViewModel(
     private var playerAveragesInitialized = false
     private var rosterNameSyncStarted = false
 
+    val isNbaTeam: Boolean get() = TeamNewsLogic.teamNewsKeyword(espnTeamId) != null
+
+    var newsSort by mutableStateOf("createtime")
+        private set
+    var newsItems by mutableStateOf<List<FeedItem>>(emptyList())
+        private set
+    var newsLoading by mutableStateOf(false)
+        private set
+    var newsLoadingMore by mutableStateOf(false)
+        private set
+    var newsError by mutableStateOf<String?>(null)
+        private set
+    var newsHasNext by mutableStateOf(true)
+        private set
+    var newsLoadedOnce = false
+        private set
+    private var newsNextPage = 1
+    private var newsJob: Job? = null
+    private var newsMoreJob: Job? = null
+    private var newsSeq = 0
+    private var lastMoreFailAt = 0L
+
+    var liveHeritage by mutableStateOf<TeamHistoryLiveLogic.HupuTeamHeritage?>(null)
+        private set
+    var liveHeritageLoading by mutableStateOf(false)
+        private set
+    var liveHeritageError by mutableStateOf(false)
+        private set
+    private var liveHeritageLoadedOnce = false
+    private var liveHeritageJob: Job? = null
+    private var liveHeritageSeq = 0
+
     init {
         if (nameCn.isNotBlank()) {
             repo.settingsStore.recordRecentTeam(espnTeamId, nameCn, logoUrl)
@@ -863,10 +901,12 @@ class TeamDetailViewModel(
     }
 
     fun selectTab(i: Int) {
-        selectedTab = i.coerceIn(0, 5)
+        selectedTab = i.coerceIn(0, 6)
         when (selectedTab) {
             2 -> ensureTeamDataLoaded()
             4 -> ensureTeamSalaryLoaded()
+            5 -> ensureTeamHeritageLoaded()
+            6 -> ensureTeamNewsLoaded()
             else -> Unit
         }
     }
@@ -876,7 +916,130 @@ class TeamDetailViewModel(
         when (selectedTab) {
             2 -> ensureTeamDataLoaded(force = true)
             4 -> ensureTeamSalaryLoaded(force = true)
+            5 -> ensureTeamHeritageLoaded(force = true)
+            6 -> ensureTeamNewsLoaded(force = true)
             else -> Unit
+        }
+    }
+
+    fun ensureTeamHeritageLoaded(force: Boolean = false) {
+        if (!isNbaTeam) return
+        if (!force && (liveHeritageLoadedOnce || liveHeritageLoading)) return
+        liveHeritageJob?.cancel()
+        val seq = ++liveHeritageSeq
+        liveHeritageLoading = true
+        liveHeritageError = false
+        liveHeritageJob = viewModelScope.launch {
+            try {
+                val res = try {
+                    repo.loadHupuTeamHeritage(espnTeamId, force)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (e: Exception) {
+                    null
+                }
+                if (seq != liveHeritageSeq || !currentCoroutineContext().isActive) return@launch
+                if (res != null) {
+                    liveHeritage = res
+                    liveHeritageLoadedOnce = true
+                    liveHeritageError = false
+                } else if (liveHeritage == null) {
+                    liveHeritageError = true
+                }
+            } finally {
+                if (seq == liveHeritageSeq) liveHeritageLoading = false
+            }
+        }
+    }
+
+    fun ensureTeamNewsLoaded(force: Boolean = false) {
+        if (!isNbaTeam) return
+        if (!force && (newsLoadedOnce || newsLoading)) return
+        newsJob?.cancel()
+        val seq = ++newsSeq
+        newsJob = viewModelScope.launch {
+            loadTeamNewsInternal(1, replace = true, force = force, seq = seq)
+        }
+    }
+
+    fun selectNewsSort(sort: String) {
+        val s = if (sort == "general") "general" else "createtime"
+        if (s == newsSort) return
+        newsSort = s
+        newsSeq++
+        newsJob?.cancel()
+        newsMoreJob?.cancel()
+        newsJob = null
+        newsMoreJob = null
+        newsLoading = false
+        newsLoadingMore = false
+        newsHasNext = true
+        newsNextPage = 1
+        newsError = null
+        ensureTeamNewsLoaded(force = true)
+    }
+
+    private suspend fun loadTeamNewsInternal(page: Int, replace: Boolean, force: Boolean, seq: Int) {
+        val mySort = newsSort
+        val kw = TeamNewsLogic.teamNewsKeyword(espnTeamId) ?: return
+        if (replace && newsItems.isEmpty()) newsLoading = true
+        try {
+            val res = try {
+                repo.loadTeamNewsPage(kw, mySort, page, force)
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                null
+            }
+            if (coroutineContext.isActive == false || seq != newsSeq || mySort != newsSort) return
+            if (res != null) {
+                newsItems = (if (replace) res.first else newsItems + res.first).distinctBy { it.tid }
+                newsNextPage = page + 1
+                newsHasNext = res.second && page < 50
+                newsLoadedOnce = true
+                newsError = null
+            } else if (replace && newsItems.isEmpty()) {
+                newsError = "球队资讯加载失败，请稍后重试"
+            }
+        } finally {
+            if (seq == newsSeq) newsLoading = false
+        }
+    }
+
+    fun loadMoreTeamNews() {
+        if (!isNbaTeam || newsLoading || newsLoadingMore || !newsHasNext || !newsLoadedOnce || newsItems.isEmpty()) return
+        if (System.currentTimeMillis() - lastMoreFailAt < 2_000L) return
+        val page = newsNextPage
+        val mySort = newsSort
+        val seq = newsSeq
+        newsLoadingMore = true
+        newsMoreJob = viewModelScope.launch {
+            try {
+                val kw = TeamNewsLogic.teamNewsKeyword(espnTeamId) ?: return@launch
+                val res = try {
+                    repo.loadTeamNewsPage(kw, mySort, page, forceRefresh = false)
+                } catch (ce: kotlinx.coroutines.CancellationException) {
+                    throw ce
+                } catch (e: Exception) {
+                    null
+                }
+                if (coroutineContext.isActive == false || seq != newsSeq || mySort != newsSort) return@launch
+                if (res != null) {
+                    val merged = (newsItems + res.first).distinctBy { it.tid }
+                    if (merged.size == newsItems.size) {
+                        newsHasNext = false
+                    } else {
+                        newsItems = merged
+                        newsNextPage++
+                        newsHasNext = res.second && newsNextPage <= 50
+                    }
+                    newsLoadedOnce = true
+                } else {
+                    lastMoreFailAt = System.currentTimeMillis()
+                }
+            } finally {
+                if (seq == newsSeq) newsLoadingMore = false
+            }
         }
     }
 
