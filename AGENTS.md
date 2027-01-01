@@ -62,7 +62,7 @@
 
 ## Git 仓库状态
 
-`C:\3.Personal\huJrs` 已执行 `git init`（分支 `main`），已配置唯一远端 `origin` → `https://github.com/scriop/yiyu.git`（用户指定本项目源码只同步 GitHub、不同步 Gitee 代码仓库，同步规则固化在项目 Skill `yiyu-repo-sync`）。源码、单测、原型、设计素材与项目级 `.kimi-code/skills/` 已于首发 `1.0.0` 时按用户明确要求完成首次提交并推送到 GitHub `origin/main`；后续仍须**未经用户明确要求不执行 `git commit` / `git push`**，且禁止推往 Gitee 源码仓库或 `scrip_shr/release` 发布仓库。`.gitignore` 已忽略 `.reference/`、`.tmp-research/`、`.verification/`、`.gradle/`、`build/`、`local.properties`、`*.jks`、`*.keystore`、`keystore.properties`、`key.properties` 及本地验证截图/临时目录。
+`C:\3.Personal\huJrs` 已执行 `git init`（分支 `main`），已配置唯一远端 `origin` → `https://github.com/scriop/yiyu.git`（用户指定本项目源码只同步 GitHub、不同步 Gitee 代码仓库，同步规则固化在项目 Skill `yiyu-repo-sync`）。源码、单测、原型、设计素材与项目级 `.kimi-code/skills/` 已于首发 `1.0.0` 时按用户明确要求完成首次提交并推送到 GitHub `origin/main`；后续仍须**未经用户明确要求不执行 `git commit` / `git push`**，且禁止推往 Gitee 源码仓库或 `scrip_shr/release` 发布仓库。`.gitignore` 已忽略 `.reference/`、`.tmp-research/`、`.verification/`、`.gradle/`、`build/`、`local.properties`、`*.jks`、`*.keystore`、`keystore.properties`、`key.properties` 及本地验证截图/临时目录。**GitHub 推送网络踩坑（2027-01-01 实测）**：本机 `hosts` 将 `github.com` 等域名指向 `127.0.0.1` 由本地加速代理接管，可能出现 `git-receive-pack` 流式 POST 反复 `HTTP 502/408`（而 `ls-remote` GET 正常、直连真实 GitHub IP 的 TLS 又被运营商阻断）：此时可改用 GitHub Git Data REST API（`https://api.github.com/repos/scriop/yiyu`，Python `urllib` 可正常经 Windows 根证书校验并通过该代理）按本地原始 blob/tree/commit 对象逐字节创建（返回 SHA 与本地完全一致）后非强制 `PATCH /git/refs/heads/main`（`force: false`）更新引用并本地 `git update-ref refs/remotes/origin/main` 对齐，绝不 force push。
 
 ## 设计原型文件
 
