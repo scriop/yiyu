@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -65,11 +66,12 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.shapes.Capsule
 import com.yiyu.app.data.EspnMatchMapping
 import com.yiyu.app.data.LeagueStandingRow
-import com.yiyu.app.data.NBA_STANDING_COLUMNS
+import com.yiyu.app.data.NBA_STANDING_COLUMNS_EXTENDED
+import com.yiyu.app.data.NbaStandingsDetailLogic
 import com.yiyu.app.data.PlayoffBracketLogic
 import com.yiyu.app.data.SkeletonMetrics
 import com.yiyu.app.data.formatAthleteStatValue
-import com.yiyu.app.data.nbaStandingColumnValues
+import com.yiyu.app.data.nbaStandingExtendedColumnValues
 import com.yiyu.app.poster.AthleteLeaderPosterRow
 import com.yiyu.app.poster.buildAthleteLeaderPosterData
 import com.yiyu.app.poster.renderAthleteLeaderPoster
@@ -78,6 +80,7 @@ import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ErrorRetryCard
 import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.components.MatchTeamBadge
+import com.yiyu.app.ui.components.PlayerHeadshotImage
 import com.yiyu.app.ui.components.PosterPreviewDialog
 import com.yiyu.app.ui.components.liquidRowPress
 import com.yiyu.app.ui.liquidglass.GlassChannelBar
@@ -159,10 +162,21 @@ fun LeagueDataContent(
         ) {
         if (vm.selectedLeague == 0) {
             item(key = "ld_nba_stand_cap", contentType = "cap") {
-                SectionLabel(
-                    left = "球队排名",
-                    right = if (vm.nbaStandings.isEmpty() && vm.nbaStandingsLoading) "加载中…" else "左右滑动查看更多列",
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(44.dp).padding(start = 4.dp, end = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BasicText(
+                        "球队排名",
+                        style = TextStyle(color = colors.text1, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        maxLines = 1,
+                    )
+                    ExtSeasonDropdown(
+                        selectedYear = vm.standingsSeason,
+                        onSelect = { vm.selectStandingsSeason(it) },
+                    )
+                }
             }
 
             item(key = "ld_nba_playoff_sim_entry", contentType = "playoff_sim_entry") {
@@ -214,11 +228,36 @@ fun LeagueDataContent(
                 }
             }
 
-            val east = vm.nbaStandings.filter { it.groupLabel == "东部" }.ifEmpty { vm.nbaStandings.take(15) }
-            val west = vm.nbaStandings.filter { it.groupLabel == "西部" }.ifEmpty { vm.nbaStandings.drop(15).take(15) }
+            item(key = "ld_nba_stand_view_seg", contentType = "seg") {
+                val scopes = listOf("总榜", "东西部", "赛区")
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(38.dp).clip(Capsule()).background(colors.innerFill).padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    scopes.forEachIndexed { idx, label ->
+                        val sel = vm.standingsScope == idx
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(Capsule())
+                                .then(if (sel) Modifier.solidGlassButton(Capsule()) else Modifier)
+                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { vm.setStandingsScope(idx) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicText(
+                                label,
+                                style = TextStyle(color = if (sel) colors.accentText else colors.text1, fontSize = 13.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
 
+            val detailRows = vm.standingsDetailRows
             when {
-                vm.nbaStandings.isEmpty() && vm.nbaStandingsLoading -> {
+                detailRows.isEmpty() && (vm.standingsDetailLoading || vm.standingsDetailError == null) -> {
                     item(key = "ld_nba_east", contentType = "nba_table") {
                         NbaStandingSkeletonCard("东部联盟")
                     }
@@ -226,21 +265,57 @@ fun LeagueDataContent(
                         NbaStandingSkeletonCard("西部联盟")
                     }
                 }
-                vm.nbaStandings.isEmpty() && vm.nbaStandingsError != null -> {
+                detailRows.isEmpty() && vm.standingsDetailError != null -> {
                     item(key = "ld_nba_st_err", contentType = "error") {
-                        ErrorRetryCard(message = vm.nbaStandingsError!!, onRetry = { vm.refresh() })
+                        ErrorRetryCard(message = vm.standingsDetailError ?: "排名加载失败，请重试", onRetry = { vm.retryStandingsDetail() })
+                    }
+                }
+                vm.standingsScope == 0 -> {
+                    item(key = "ld_nba_league_table", contentType = "nba_table") {
+                        ConferenceStandingsCard(
+                            title = "全联盟 30 队",
+                            rows = NbaStandingsDetailLogic.leagueStandingsView(detailRows),
+                            onOpenTeam = onOpenTeam,
+                            showConferenceBars = false,
+                            showPlayInLabels = false,
+                            tagText = "不分东西部",
+                        )
+                    }
+                }
+                vm.standingsScope == 1 -> {
+                    val ew = NbaStandingsDetailLogic.conferenceStandingsView(detailRows)
+                    val east = ew.first
+                    val west = ew.second
+                    item(key = "ld_nba_east", contentType = "nba_table") {
+                        ConferenceStandingsCard("东部联盟", east, onOpenTeam, showConferenceBars = true, showPlayInLabels = vm.standingsSeason >= 2021)
+                    }
+                    item(key = "ld_nba_west", contentType = "nba_table") {
+                        ConferenceStandingsCard("西部联盟", west, onOpenTeam, showConferenceBars = true, showPlayInLabels = vm.standingsSeason >= 2021)
                     }
                 }
                 else -> {
-                    if (east.isNotEmpty()) {
-                        item(key = "ld_nba_east", contentType = "nba_table") {
-                            ConferenceStandingsCard(title = "东部联盟", rows = east, onOpenTeam = onOpenTeam)
+                    val divisions = listOf("大西洋赛区", "中部赛区", "东南赛区", "西北赛区", "太平洋赛区", "西南赛区")
+                    divisions.forEach { dName ->
+                        val divRows = detailRows.filter { it.divisionGroup == dName }
+                        if (divRows.isNotEmpty()) {
+                            item(key = "ld_nba_div_$dName", contentType = "nba_table") {
+                                ConferenceStandingsCard(
+                                    title = dName,
+                                    rows = divRows,
+                                    onOpenTeam = onOpenTeam,
+                                    showConferenceBars = false,
+                                    showPlayInLabels = false,
+                                    tagText = divRows.first().groupLabel,
+                                )
+                            }
                         }
                     }
-                    if (west.isNotEmpty()) {
-                        item(key = "ld_nba_west", contentType = "nba_table") {
-                            ConferenceStandingsCard(title = "西部联盟", rows = west, onOpenTeam = onOpenTeam)
-                        }
+                    item(key = "ld_nba_div_note", contentType = "note") {
+                        BasicText(
+                            "各赛区名次与胜差按本赛区内战绩计算 · 左右滑看全部 13 列",
+                            style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 4.dp),
+                        )
                     }
                 }
             }
@@ -463,29 +538,53 @@ private fun NoteText(text: String) {
 }
 
 @Composable
-private fun ConferenceStandingsCard(title: String, rows: List<LeagueStandingRow>, onOpenTeam: (LeagueStandingRow) -> Unit = {}) {
+private fun ConferenceStandingsCard(
+    title: String,
+    rows: List<LeagueStandingRow>,
+    onOpenTeam: (LeagueStandingRow) -> Unit = {},
+    showConferenceBars: Boolean = true,
+    showPlayInLabels: Boolean = true,
+    tagText: String? = null,
+) {
     val colors = LiquidTheme.colors
     val hScroll = rememberScrollState()
     Column(
         modifier = Modifier.fillMaxWidth().glassCard(20.dp).standingsHorizontalDragGuard(hScroll).padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
-        BasicText(
-            title,
+        Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-            style = TextStyle(color = colors.text1, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-        )
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                title,
+                style = TextStyle(color = colors.text1, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                maxLines = 1,
+            )
+            if (tagText != null) {
+                Box(
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(colors.innerFill).padding(horizontal = 7.dp, vertical = 2.dp),
+                ) {
+                    BasicText(
+                        tagText,
+                        style = TextStyle(color = colors.text3, fontSize = 11.sp, fontWeight = FontWeight.Medium, lineHeight = 14.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
         NbaStandingHeaderRow(hScroll = hScroll)
         Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
 
         rows.forEach { row ->
-            if (row.rank == 7) NbaStandingGroupLabel("附加赛区（第 7–10 名）", showDivider = false)
-            if (row.rank == 11) NbaStandingGroupLabel("附加赛资格线以下", showDivider = true)
-            NbaStandingDataRow(row = row, hScroll = hScroll, onOpenTeam = onOpenTeam)
+            if (showPlayInLabels && row.rank == 7) NbaStandingGroupLabel("附加赛区（第 7–10 名）", showDivider = false)
+            if (showPlayInLabels && row.rank == 11) NbaStandingGroupLabel("附加赛资格线以下", showDivider = true)
+            NbaStandingDataRow(row = row, hScroll = hScroll, onOpenTeam = onOpenTeam, showConferenceBars = showConferenceBars)
         }
         BasicText(
-            "得分 / 失分 / 净胜均为场均值，可左右滑动查看全部 10 列",
-            style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 15.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-            modifier = Modifier.padding(top = 8.dp, start = 4.dp),
+            "走势 W=连胜、L=连败 · 赛区内/联盟内为对应战绩范围 · 左右滑动查看全部 13 列",
+            style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+            modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
         )
     }
 }
@@ -518,7 +617,7 @@ private fun NbaStandingHeaderRow(hScroll: ScrollState = rememberScrollState()) {
         Box(Modifier.width(30.dp))
         BasicText("球队", modifier = Modifier.width(68.dp), style = TextStyle(color = colors.text3, fontSize = 11.sp, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle), maxLines = 1)
         Row(modifier = Modifier.weight(1f).horizontalScroll(hScroll), verticalAlignment = Alignment.CenterVertically) {
-            NBA_STANDING_COLUMNS.forEach { col ->
+            NBA_STANDING_COLUMNS_EXTENDED.forEach { col ->
                 TextCell(col.header, width = 42.dp, color = colors.text3, header = true)
             }
         }
@@ -530,14 +629,18 @@ private fun NbaStandingDataRow(
     row: LeagueStandingRow,
     hScroll: ScrollState = rememberScrollState(),
     onOpenTeam: (LeagueStandingRow) -> Unit = {},
+    showConferenceBars: Boolean = true,
 ) {
     val colors = LiquidTheme.colors
-    val barColor = when (row.rank) {
-        in 1..6 -> colors.accent
-        in 7..10 -> colors.gold
-        else -> Color.Transparent
+    val barColor = if (showConferenceBars) {
+        when (row.rank) {
+            in 1..6 -> colors.accent
+            in 7..10 -> colors.gold
+            else -> Color.Transparent
+        }
+    } else {
+        Color.Transparent
     }
-    val streakText = EspnMatchMapping.streakLabelOf(row.streak)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -554,33 +657,17 @@ private fun NbaStandingDataRow(
         TextCell(row.rank.toString(), 24.dp, if (row.rank <= 6) colors.text1 else colors.text2, bold = row.rank <= 6)
         MatchTeamBadge(logoUrl = row.logoUrl, teamName = row.nameCn, size = 24.dp, textOverride = row.abbr.ifBlank { null })
         Spacer(Modifier.width(6.dp))
-        Column(modifier = Modifier.width(68.dp)) {
-            BasicText(
-                row.nameCn,
-                style = TextStyle(color = colors.text1, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 17.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (streakText != null) {
-                BasicText(
-                    streakText,
-                    style = TextStyle(
-                        color = if (streakText.endsWith("连败")) colors.text3 else colors.accentText,
-                        fontSize = 11.sp,
-                        lineHeight = 13.sp,
-                        letterSpacing = 0.sp,
-                        lineHeightStyle = LiquidLineHeightStyle,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        val vals = nbaStandingColumnValues(row)
+        BasicText(
+            row.nameCn,
+            modifier = Modifier.width(68.dp),
+            style = TextStyle(color = colors.text1, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        val vals = nbaStandingExtendedColumnValues(row)
         Row(modifier = Modifier.weight(1f).horizontalScroll(hScroll), verticalAlignment = Alignment.CenterVertically) {
-            NBA_STANDING_COLUMNS.forEachIndexed { i, _ ->
+            NBA_STANDING_COLUMNS_EXTENDED.forEachIndexed { i, _ ->
                 val color = when (i) {
-                    0, 2 -> colors.text1
                     1, 3 -> colors.text2
                     else -> colors.text1
                 }
@@ -660,11 +747,10 @@ private fun AthleteSeasonTable(vm: LeagueDataViewModel, onOpenPlayer: (String) -
                                     .background(colors.innerFill),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                AsyncImage(
-                                    model = p.headshotUrl,
-                                    contentDescription = null,
+                                PlayerHeadshotImage(
+                                    athleteId = p.athleteId,
+                                    url = p.headshotUrl,
                                     modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop,
                                 )
                             }
                         }

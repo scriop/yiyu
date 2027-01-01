@@ -105,6 +105,7 @@ import com.yiyu.app.ui.components.ErrorRetryCard
 import com.yiyu.app.ui.components.ColoredScoreText
 import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.components.MatchTeamBadge
+import com.yiyu.app.ui.components.PlayerHeadshotImage
 import com.yiyu.app.ui.components.PosterPreviewDialog
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.liquidglass.LargeSegmentedControl
@@ -805,11 +806,10 @@ private fun PlayerHeaderCard(
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(modifier = Modifier.size(72.dp).clip(RoundedCornerShape(18.dp)).background(colors.innerFill)) {
-                AsyncImage(
-                    model = p.headshotUrl,
-                    contentDescription = null,
+                PlayerHeadshotImage(
+                    athleteId = p.athleteId,
+                    url = p.headshotUrl,
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
                 )
             }
             Spacer(Modifier.width(12.dp))
@@ -982,7 +982,7 @@ private fun SeasonAveragesCard(vm: PlayerDetailViewModel, d: NbaPlayerDetail, on
                     ) {
                         Column(
                             modifier = Modifier
-                                .width(216.dp)
+                                .width(124.dp)
                                 .shadow(10.dp, RoundedCornerShape(32.dp))
                                 .clip(RoundedCornerShape(32.dp))
                                 .background(colors.l1Bg.copy(alpha = 1f))
@@ -996,22 +996,22 @@ private fun SeasonAveragesCard(vm: PlayerDetailViewModel, d: NbaPlayerDetail, on
                                     .fillMaxWidth()
                                     .height(42.dp)
                                     .clip(RoundedCornerShape(20.dp))
-                                    .background(if (isCareer) colors.innerFill else Color.Transparent)
                                     .liquidRowPress(RoundedCornerShape(20.dp), role = Role.Button) { menuOpen = false; vm.setSeasonYear(PlayerDetailViewModel.CAREER_YEAR) }
-                                    .padding(horizontal = 10.dp),
+                                    .padding(horizontal = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Box(modifier = Modifier.width(22.dp), contentAlignment = Alignment.Center) {
+                                Box(modifier = Modifier.width(18.dp), contentAlignment = Alignment.Center) {
                                     if (isCareer) {
-                                        AppIcon(pathData = AppIcons.Check, tint = colors.accentText, size = 16.dp, strokeWidth = 2.4f)
+                                        AppIcon(pathData = AppIcons.Check, tint = colors.text1, size = 15.dp, strokeWidth = 2.4f)
                                     }
                                 }
+                                Spacer(Modifier.width(4.dp))
                                 BasicText(
                                     text = "生涯",
                                     style = TextStyle(
-                                        color = if (isCareer) colors.accentText else colors.text1,
-                                        fontSize = 15.sp,
-                                        fontWeight = if (isCareer) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = colors.text1,
+                                        fontSize = 14.sp,
+                                        fontWeight = if (isCareer) FontWeight.SemiBold else FontWeight.Medium,
                                         lineHeight = 20.sp,
                                         letterSpacing = 0.sp,
                                         lineHeightStyle = LiquidLineHeightStyle,
@@ -1023,10 +1023,10 @@ private fun SeasonAveragesCard(vm: PlayerDetailViewModel, d: NbaPlayerDetail, on
                                 Spacer(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
                             }
                             if (years.isEmpty()) {
-                                Box(modifier = Modifier.fillMaxWidth().height(42.dp).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
+                                Box(modifier = Modifier.fillMaxWidth().height(42.dp).padding(start = 10.dp), contentAlignment = Alignment.CenterStart) {
                                     BasicText(
-                                        text = "暂无赛季列表",
-                                        style = TextStyle(color = colors.text3, fontSize = 15.sp, fontWeight = FontWeight.Normal, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                        text = "暂无赛季",
+                                        style = TextStyle(color = colors.text3, fontSize = 14.sp, fontWeight = FontWeight.Medium, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                                         maxLines = 1,
                                     )
                                 }
@@ -1039,22 +1039,22 @@ private fun SeasonAveragesCard(vm: PlayerDetailViewModel, d: NbaPlayerDetail, on
                                             .fillMaxWidth()
                                             .height(42.dp)
                                             .clip(RoundedCornerShape(20.dp))
-                                            .background(if (selected) colors.innerFill else Color.Transparent)
                                             .liquidRowPress(RoundedCornerShape(20.dp), role = Role.Button) { menuOpen = false; vm.setSeasonYear(y) }
-                                            .padding(horizontal = 10.dp),
+                                            .padding(horizontal = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Box(modifier = Modifier.width(22.dp), contentAlignment = Alignment.Center) {
+                                        Box(modifier = Modifier.width(18.dp), contentAlignment = Alignment.Center) {
                                             if (selected) {
-                                                AppIcon(pathData = AppIcons.Check, tint = colors.accentText, size = 16.dp, strokeWidth = 2.4f)
+                                                AppIcon(pathData = AppIcons.Check, tint = colors.text1, size = 15.dp, strokeWidth = 2.4f)
                                             }
                                         }
+                                        Spacer(Modifier.width(4.dp))
                                         BasicText(
                                             text = label,
                                             style = TextStyle(
-                                                color = if (selected) colors.accentText else colors.text1,
-                                                fontSize = 15.sp,
-                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                                color = colors.text1,
+                                                fontSize = 14.sp,
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                                 lineHeight = 20.sp,
                                                 letterSpacing = 0.sp,
                                                 lineHeightStyle = LiquidLineHeightStyle,

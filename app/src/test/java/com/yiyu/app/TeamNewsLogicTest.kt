@@ -169,7 +169,7 @@ class TeamNewsLogicTest {
 
         val appRoot = readMain("com/yiyu/app/AppRoot.kt")
         val literal = "transition = if (reduceMotion) NavTransitions.None else detailExpansion"
-        assertEquals(15, appRoot.split(literal).size - 1)
+        assertEquals(16, appRoot.split(literal).size - 1)
 
         val vmSrc = readMain("com/yiyu/app/ui/state/PlayerTeamDetailViewModels.kt")
         val tdStart = vmSrc.indexOf("class TeamDetailViewModel(")

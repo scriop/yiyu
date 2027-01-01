@@ -1,0 +1,96 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+.bottom-scrim{display:none;}</style></head>
+<body><div class="screen"><div class="sb"><span>22:45</span><span style="font-size:10px;letter-spacing:0.5px">5G ▂▄▆ 100%</span></div>
+<div style="position:absolute;left:0;right:0;top:24px;height:52px;display:flex;align-items:center;justify-content:center;">
+  <span style="font-size:17px;font-weight:600;">下拉收窄 + iOS 27 标准菜单选中样式</span>
+</div><div style="position:absolute;left:16px;right:16px;top:82px;"><div class="glass-card26" style="padding:12px 14px;">
+  <div style="font-size:14.5px;font-weight:600;">1. 赛季下拉 ExtSeasonDropdown（5 处共用）</div>
+  
+    <div style="margin-top:10px;">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div style="width:196px;flex:none;background:#FFFFFF;border:1px solid #C4D0E2;border-radius:20px;box-shadow:0 4px 14px rgba(16,24,40,0.08);padding:6px;box-sizing:border-box;">
+      <div style="height:36px;border-radius:12px;background:rgba(118,118,128,0.10);display:flex;align-items:center;padding:0 10px;"><div style="width:22px;color:#C11010;font-weight:700;font-size:13px;">✓</div><span style="font-size:14px;color:#C11010;font-weight:600;">2026-2027</span></div>
+    </div>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <span style="font-size:11px;color:#D93025;font-weight:600;">现状 · 弹层 196dp / 胶囊 9 字</span>
+          <div style="align-self:flex-start;display:inline-flex;align-items:center;height:36px;border-radius:18px;background:#F9FAFD;border:1px solid #C4D0E2;padding:0 12px;box-sizing:border-box;"><span style="font-size:13px;font-weight:600;color:#10141F;font-variant-numeric:tabular-nums;white-space:nowrap;">2026-2027</span><span style="font-size:10px;color:#5A6069;margin-left:4px;">▾</span></div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;margin-top:8px;">
+        <div style="width:116px;flex:none;background:#FFFFFF;border:0.5px solid #D0D8E4;border-radius:32px;box-shadow:0 4px 14px rgba(16,24,40,0.10);padding:8px;box-sizing:border-box;">
+      <div style="height:38px;display:flex;align-items:center;gap:6px;padding:0 2px;"><div style="width:14px;display:flex;justify-content:center;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></div><span style="font-size:14px;color:#10141F;font-weight:500;">2026-27</span></div>
+    </div>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <span style="font-size:11px;color:#178A4C;font-weight:600;">收窄 · 弹层 116dp / 胶囊 7 字</span>
+          <div style="align-self:flex-start;display:inline-flex;align-items:center;height:36px;border-radius:18px;background:#F9FAFD;border:1px solid #C4D0E2;padding:0 10px;box-sizing:border-box;"><span style="font-size:13px;font-weight:600;color:#10141F;font-variant-numeric:tabular-nums;white-space:nowrap;">2026-27</span><span style="font-size:10px;color:#5A6069;margin-left:4px;">▾</span></div>
+        </div>
+      </div>
+    </div>
+</div><div class="glass-card26" style="padding:12px 14px;margin-top:10px;">
+  <div style="font-size:14.5px;font-weight:600;">2. 常规赛 / 季后赛下拉 StageLabelDropdown</div>
+  
+    <div style="margin-top:10px;">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div style="width:160px;flex:none;background:#FFFFFF;border:1px solid #C4D0E2;border-radius:20px;box-shadow:0 4px 14px rgba(16,24,40,0.08);padding:6px;box-sizing:border-box;">
+      <div style="height:36px;border-radius:12px;background:rgba(118,118,128,0.10);display:flex;align-items:center;padding:0 10px;"><div style="width:22px;color:#C11010;font-weight:700;font-size:13px;">✓</div><span style="font-size:14px;color:#C11010;font-weight:600;">常规赛</span></div>
+    </div>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <span style="font-size:11px;color:#D93025;font-weight:600;">现状 · 弹层 160dp</span>
+          <div style="align-self:flex-start;display:inline-flex;align-items:center;height:36px;border-radius:18px;background:#F9FAFD;border:1px solid #C4D0E2;padding:0 12px;box-sizing:border-box;"><span style="font-size:13px;font-weight:600;color:#10141F;font-variant-numeric:tabular-nums;white-space:nowrap;">常规赛</span><span style="font-size:10px;color:#5A6069;margin-left:4px;">▾</span></div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;margin-top:8px;">
+        <div style="width:108px;flex:none;background:#FFFFFF;border:0.5px solid #D0D8E4;border-radius:32px;box-shadow:0 4px 14px rgba(16,24,40,0.10);padding:8px;box-sizing:border-box;">
+      <div style="height:38px;display:flex;align-items:center;gap:6px;padding:0 2px;"><div style="width:14px;display:flex;justify-content:center;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></div><span style="font-size:14px;color:#10141F;font-weight:500;">常规赛</span></div>
+    </div>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <span style="font-size:11px;color:#178A4C;font-weight:600;">收窄 · 弹层 108dp</span>
+          <div style="align-self:flex-start;display:inline-flex;align-items:center;height:36px;border-radius:18px;background:#F9FAFD;border:1px solid #C4D0E2;padding:0 10px;box-sizing:border-box;"><span style="font-size:13px;font-weight:600;color:#10141F;font-variant-numeric:tabular-nums;white-space:nowrap;">常规赛</span><span style="font-size:10px;color:#5A6069;margin-left:4px;">▾</span></div>
+        </div>
+      </div>
+    </div>
+</div><div class="glass-card26" style="padding:12px 14px;margin-top:10px;">
+  <div style="font-size:14.5px;font-weight:600;">3. 球员生涯 / 赛季下拉 PlayerDetailScreen</div>
+  
+    <div style="margin-top:10px;">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div style="width:216px;flex:none;background:#FFFFFF;border:1px solid #C4D0E2;border-radius:20px;box-shadow:0 4px 14px rgba(16,24,40,0.08);padding:6px;box-sizing:border-box;">
+      <div style="height:36px;border-radius:12px;background:rgba(118,118,128,0.10);display:flex;align-items:center;padding:0 10px;"><div style="width:22px;color:#C11010;font-weight:700;font-size:13px;">✓</div><span style="font-size:14px;color:#C11010;font-weight:600;">生涯</span></div>
+    </div>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <span style="font-size:11px;color:#D93025;font-weight:600;">现状 · 弹层 216dp</span>
+          <div style="align-self:flex-start;display:inline-flex;align-items:center;height:36px;border-radius:18px;background:#F9FAFD;border:1px solid #C4D0E2;padding:0 10px;box-sizing:border-box;"><span style="font-size:13px;font-weight:600;color:#10141F;font-variant-numeric:tabular-nums;white-space:nowrap;">生涯</span><span style="font-size:10px;color:#5A6069;margin-left:4px;">▾</span></div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;margin-top:8px;">
+        <div style="width:124px;flex:none;background:#FFFFFF;border:0.5px solid #D0D8E4;border-radius:32px;box-shadow:0 4px 14px rgba(16,24,40,0.10);padding:8px;box-sizing:border-box;">
+      <div style="height:38px;display:flex;align-items:center;gap:6px;padding:0 2px;"><div style="width:14px;display:flex;justify-content:center;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></div><span style="font-size:14px;color:#10141F;font-weight:500;">生涯</span></div>
+    </div>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <span style="font-size:11px;color:#178A4C;font-weight:600;">收窄 · 弹层 124dp</span>
+          <div style="align-self:flex-start;display:inline-flex;align-items:center;height:36px;border-radius:18px;background:#F9FAFD;border:1px solid #C4D0E2;padding:0 10px;box-sizing:border-box;"><span style="font-size:13px;font-weight:600;color:#10141F;font-variant-numeric:tabular-nums;white-space:nowrap;">生涯</span><span style="font-size:10px;color:#5A6069;margin-left:4px;">▾</span></div>
+        </div>
+      </div>
+    </div>
+</div><div style="font-size:11px;color:#5A6069;margin-top:8px;padding:0 4px;line-height:16px;">注：菜单仅示意 1 行（实机行高 42dp、超高内部滚动）。新弹层按 iOS 27 标准：仅深色勾 + 主色文字、无常驻灰底与红字，按下才出瞬时反馈。</div></div><div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>

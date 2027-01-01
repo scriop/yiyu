@@ -8,6 +8,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,6 +38,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.State
 import androidx.compose.runtime.MutableState
 import androidx.compose.foundation.layout.widthIn
@@ -105,6 +108,7 @@ import com.yiyu.app.ui.liquidglass.LocalContentBackdrop
 import com.yiyu.app.ui.navigation.AboutRoute
 import com.yiyu.app.ui.navigation.AppearanceRoute
 import com.yiyu.app.ui.navigation.BoardFeedRoute
+import com.yiyu.app.ui.navigation.BackupRestoreRoute
 import com.yiyu.app.ui.navigation.DataCleanupRoute
 import com.yiyu.app.ui.navigation.DataSourcesRoute
 import com.yiyu.app.ui.navigation.VersionLogRoute
@@ -128,6 +132,8 @@ import com.yiyu.app.ui.screens.BlockedKeywordsScreen
 import com.yiyu.app.ui.navigation.TeamDetailRoute
 import com.yiyu.app.ui.navigation.SearchRoute
 import com.yiyu.app.ui.navigation.TeamFilterRoute
+import com.yiyu.app.ui.navigation.shortcutMainPageIndex
+import com.yiyu.app.ui.navigation.shortcutSeedStack
 import com.yiyu.app.ui.navigation.ThreadRoute
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
@@ -141,6 +147,7 @@ import com.yiyu.app.ui.navigation.YiyuNavRoute
 import com.yiyu.app.ui.screens.AboutScreen
 import com.yiyu.app.ui.screens.AppearanceScreen
 import com.yiyu.app.ui.screens.BoardFeedScreen
+import com.yiyu.app.ui.screens.BackupRestoreScreen
 import com.yiyu.app.ui.screens.DataCleanupScreen
 import com.yiyu.app.ui.screens.DataSourcesScreen
 import com.yiyu.app.ui.screens.VersionLogScreen
@@ -165,7 +172,7 @@ import com.yiyu.app.ui.state.ThreadDetailViewModel
 import com.yiyu.app.ui.state.TeamFilterViewModel
 
 @Composable
-fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? = null, externalTradeTab: MutableState<Int?>? = null) {
+fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? = null, externalTradeTab: MutableState<Int?>? = null, externalShortcutAction: MutableState<String?>? = null) {
     val settings by repo.settingsStore.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
@@ -179,6 +186,32 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
         val colors = LiquidTheme.colors
         val bgBackdrop = rememberLayerBackdrop()
         val backStack = rememberNavBackStack<YiyuNavRoute>(MainShellRoute)
+        val coldStartShortcut = remember {
+            val a = externalShortcutAction?.value
+            if (a != null && settings.disclaimerAccepted) {
+                externalShortcutAction.value = null
+                val desired = shortcutSeedStack(a, true)
+                if (backStack.toList() != desired) {
+                    Snapshot.withMutableSnapshot {
+                        backStack.clear()
+                        backStack.addAll(desired)
+                    }
+                }
+                a
+            } else null
+        }
+        val coldStartMainPage = remember { shortcutMainPageIndex(coldStartShortcut, settings.disclaimerAccepted) }
+        val instantShortcutNav = remember { mutableStateOf(false) }
+        val instantShortcutTransition = remember {
+            navGraphicsTransition(
+                opaqueDepth = 1f,
+                dismissDirection = NavSwipeDirection.None,
+                motion = NavMotion(
+                    programmatic = NavSettleSpec.Tween(durationMillis = 0, easing = LinearEasing),
+                ),
+            ) { }
+        }
+        val externalPageRequest = remember { mutableStateOf<Int?>(null) }
         val pop: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
         val reduceMotion = settings.motionReduced
         val detailExpansion = remember(colors.bgBase) { NavTransitions.expansion(containerColor = colors.bgBase) }
@@ -201,6 +234,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                 }
             }
         }
+        val defaultNavTransition = if (reduceMotion) NavTransitions.None else slideTransition
         val updateScope = rememberCoroutineScope()
         val updateController = remember { UpdateController(context.applicationContext, repo.settingsStore, updateScope) }
         SideEffect {
@@ -237,6 +271,45 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                     backStack.add(TradeHubRoute(initialTab = tab))
                 }
                 externalTradeTab?.value = null
+            }
+        }
+        LaunchedEffect(instantShortcutNav.value) {
+            if (instantShortcutNav.value) {
+                withFrameNanos { }
+                withFrameNanos { }
+                withFrameNanos { }
+                instantShortcutNav.value = false
+            }
+        }
+        LaunchedEffect(externalShortcutAction?.value, settings.disclaimerAccepted) {
+            val action = externalShortcutAction?.value
+            if (settings.disclaimerAccepted && action != null) {
+                externalShortcutAction.value = null
+                val oldTopIndex = backStack.lastIndex
+                when (action) {
+                    "match" -> {
+                        if (oldTopIndex > 0) {
+                            Snapshot.withMutableSnapshot {
+                                val desired = shortcutSeedStack("match", true)
+                                if (backStack.toList() != desired) {
+                                    backStack.clear()
+                                    backStack.addAll(desired)
+                                }
+                            }
+                        }
+                        externalPageRequest.value = 1
+                    }
+                    "search", "trade", "injuries" -> {
+                        val desired = shortcutSeedStack(action, true)
+                        if (backStack.toList() != desired) {
+                            if (oldTopIndex <= 1) instantShortcutNav.value = true
+                            Snapshot.withMutableSnapshot {
+                                backStack.clear()
+                                backStack.addAll(desired)
+                            }
+                        }
+                    }
+                }
             }
         }
         LaunchedEffect(settings.disclaimerAccepted) {
@@ -281,7 +354,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                             backStack = backStack,
                             modifier = Modifier.fillMaxSize(),
                             onBack = pop,
-                            transition = if (reduceMotion) NavTransitions.None else slideTransition,
+                            transition = if (instantShortcutNav.value && !reduceMotion) instantShortcutTransition else defaultNavTransition,
                             effects = remember(colors.bgBase) {
                                 NavDisplayEffects(
                                     enableCornerClip = false,
@@ -321,6 +394,9 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         onOpenPlayoffSim = { if (backStack.lastOrNull() !is PlayoffSimRoute) backStack.add(PlayoffSimRoute) },
                                         onOpenReminderHub = { if (backStack.lastOrNull() !is ReminderHubRoute) backStack.add(ReminderHubRoute) },
                                         onShareReport = { day, csv -> backStack.add(MatchReportRoute(day, csv)) },
+                                        onOpenBackupRestore = { if (backStack.lastOrNull() !is BackupRestoreRoute) backStack.add(BackupRestoreRoute) },
+                                        externalPageRequest = externalPageRequest,
+                                        initialPageOverride = coldStartMainPage,
                                     )
                                 }
 
@@ -621,6 +697,10 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
 
                                 entry<DataCleanupRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion) {
                                     DataCleanupScreen(onBack = pop)
+                                }
+
+                                entry<BackupRestoreRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion) {
+                                    BackupRestoreScreen(repo = repo, onBack = pop)
                                 }
 
                                 entry<LegalDetailRoute> { key ->

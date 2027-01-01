@@ -10,6 +10,7 @@ data class PlayerSearchCandidate(
     val teamName: String,
     val ptsText: String,
     val headshotUrl: String?,
+    val matchedNickname: String = "",
 )
 
 object SearchDirectLogic {
@@ -59,15 +60,24 @@ object SearchDirectLogic {
         val qCn = cnKey(q)
         val qEn = enKey(q)
         if (qCn.isEmpty() && qEn.isEmpty()) return emptyList()
-        return pool.asSequence()
+        val nameHits = pool.asSequence()
             .filter { p ->
                 val cnHit = qCn.isNotEmpty() && cnKey(p.nameCn).let { it.isNotEmpty() && it.contains(qCn) }
                 val enHit = qEn.isNotEmpty() && enKey(p.nameEn).contains(qEn)
                 cnHit || enHit
             }
             .distinctBy { it.athleteId }
-            .take(maxCount)
+            .map { it.copy(matchedNickname = "") }
             .toList()
+        val triggered = PlayerNicknameLogic.triggeredRules(q)
+        val nickHits = pool.mapNotNull { p ->
+            val rule = triggered.firstOrNull { r -> PlayerNicknameLogic.matchesPlayer(r, p.nameEn, p.nameCn) }
+            rule?.let { p.copy(matchedNickname = PlayerNicknameLogic.matchLabel(it, q)) }
+        }
+        val exactAlias = triggered.any { r -> r.aliases.any { it.equals(q, ignoreCase = true) } }
+        return (if (exactAlias) nickHits + nameHits else nameHits + nickHits)
+            .distinctBy { it.athleteId }
+            .take(maxCount)
     }
 
     private fun cnKey(s: String): String =

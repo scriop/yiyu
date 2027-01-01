@@ -173,7 +173,7 @@ class PlayerCompareLogicTest {
         val block = root.substring(start, if (next > start) next else root.length)
         assertFalse(block.contains("detailExpansion"))
         assertFalse(block.contains("transition"))
-        assertEquals(15, root.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1)
+        assertEquals(16, root.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1)
 
         val pd = read("com/yiyu/app/ui/screens/PlayerDetailScreen.kt")
         assertFalse(pd.contains("private fun OfficialHeatmapCanvas"))

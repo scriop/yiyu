@@ -469,4 +469,6 @@ class SettingsStore(context: Context) {
     fun clearAllRecent() = update {
         it.copy(recentTeamsJson = "[]", recentPlayersJson = "[]", recentThreadsJson = "[]")
     }
+
+    fun importBackupSettings(next: AppSettings) = update { cur -> next.copy(disclaimerAccepted = cur.disclaimerAccepted) }
 }

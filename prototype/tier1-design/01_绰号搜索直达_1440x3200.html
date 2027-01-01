@@ -1,0 +1,76 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+
+.bottom-scrim{display:none;}
+.text2{color:#5A6069;}
+</style></head>
+<body><div class="screen"><div class="sb"><span>22:45</span><span style="font-size:10px;letter-spacing:0.5px">5G ▂▄▆ 100%</span></div>
+<div style="position:absolute;left:0;right:0;top:24px;height:64px;padding:0 12px;display:flex;align-items:center;gap:8px;z-index:30;">
+  <div class="rbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg></div>
+  <div style="flex:1;min-width:0;height:44px;border-radius:22px;background:rgba(249,250,253,0.96);border:1px solid #C4D0E2;padding:0 14px;display:flex;align-items:center;gap:8px;">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5A6069" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+    <span style="font-size:17px;font-weight:500;color:#10141F;">浓眉</span>
+  </div>
+  <div style="flex:none;font-size:16px;font-weight:500;color:#C11010;padding:0 4px;">搜索</div>
+</div>
+<div style="position:absolute;left:16px;right:16px;top:104px;">
+  <div style="height:40px;border-radius:20px;background:rgba(118,118,128,0.12);padding:3px;display:flex;gap:3px;">
+  <div style="flex:1;border-radius:17px;background:#F9FAFD;color:#C11010;font-weight:600;font-size:13px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(16,24,32,0.06);">全部</div>
+  <div style="flex:1;border-radius:17px;color:#10141F;font-weight:500;font-size:13px;display:flex;align-items:center;justify-content:center;">球队·球员</div>
+  <div style="flex:1;border-radius:17px;color:#10141F;font-weight:500;font-size:13px;display:flex;align-items:center;justify-content:center;">帖子</div>
+</div>
+  <div style="font-size:13px;font-weight:600;color:#5A6069;margin:14px 0 6px 4px;">球员</div>
+  <div class="glass-card26" style="overflow:hidden;">
+    <div style="min-height:68px;padding:0 16px;display:flex;align-items:center;">
+      <img src="assets/ad_davis.png" style="width:44px;height:44px;border-radius:22px;object-fit:cover;object-position:top center;background:#EEF1F6;flex:none;" />
+      <div style="width:12px;flex:none;"></div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:16px;line-height:22px;font-weight:500;color:#10141F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">安东尼·戴维斯</div>
+        <div style="font-size:12px;line-height:18px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><span style="color:#C11010;font-weight:600;">外号「浓眉」</span><span style="color:#5A6069;"> · 勇士 · 场均 24.2 分</span></div>
+      </div>
+      <div style="margin-left:8px;flex:none;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8E95A2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></div>
+    </div>
+  </div>
+  <div style="font-size:13px;font-weight:600;color:#5A6069;margin:14px 0 6px 4px;">帖子</div>
+  <div style="display:flex;flex-direction:column;gap:12px;">
+    
+    <div class="glass-card" style="border-radius:20px;padding:13px 14px;">
+      <div style="font-size:14px;line-height:20px;font-weight:600;color:#10141F;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">地震交易！勇士浓眉交易超长文全解读！</div>
+      <div style="display:flex;align-items:center;gap:12px;margin-top:8px;font-size:11px;color:#5A6069;">
+        <span style="display:inline-flex;align-items:center;gap:4px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#C9972B" stroke-width="2"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V17h7v-3.1A6 6 0 0 0 12 3Z"/></svg>356</span>
+        <span style="display:inline-flex;align-items:center;gap:4px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#8E95A2" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-5A8 8 0 1 1 21 12Z"/></svg>203</span>
+        <span style="color:#8E95A2;">步行街</span>
+      </div>
+    </div>
+    
+    <div class="glass-card" style="border-radius:20px;padding:13px 14px;">
+      <div style="font-size:14px;line-height:20px;font-weight:600;color:#10141F;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">[流言板]美媒预测勇士首发阵容：安东尼-戴维斯出任中锋</div>
+      <div style="display:flex;align-items:center;gap:12px;margin-top:8px;font-size:11px;color:#5A6069;">
+        <span style="display:inline-flex;align-items:center;gap:4px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#C9972B" stroke-width="2"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V17h7v-3.1A6 6 0 0 0 12 3Z"/></svg>665</span>
+        <span style="display:inline-flex;align-items:center;gap:4px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#8E95A2" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-5A8 8 0 1 1 21 12Z"/></svg>1227</span>
+        <span style="color:#8E95A2;">篮球资讯</span>
+      </div>
+    </div>
+  </div>
+  <div style="margin-top:16px;text-align:center;font-size:11px;line-height:16px;color:#8E95A2;">外号匹配仅用于球员直达 · 同一球员自动去重</div>
+</div><div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>

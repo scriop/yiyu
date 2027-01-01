@@ -65,6 +65,7 @@ import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.CompactFeedCard
 import com.yiyu.app.ui.components.ErrorRetryCard
 import com.yiyu.app.ui.components.FeedSkeletonCard
+import com.yiyu.app.ui.components.PlayerHeadshotImage
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.components.pressScaleFeedback
 import com.yiyu.app.ui.components.pullToRefresh
@@ -477,7 +478,7 @@ fun SearchScreen(
                                             .padding(horizontal = 16.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        SearchPlayerAvatar(url = cand.headshotUrl, nameCn = mainName)
+                                        SearchPlayerAvatar(url = cand.headshotUrl, nameCn = mainName, athleteId = cand.athleteId)
                                         Spacer(Modifier.width(12.dp))
                                         Column(modifier = Modifier.weight(1f)) {
                                             BasicText(
@@ -486,7 +487,26 @@ fun SearchScreen(
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
-                                            if (subLine.isNotEmpty()) {
+                                            if (cand.matchedNickname.isNotBlank()) {
+                                                Row(modifier = Modifier.fillMaxWidth()) {
+                                                    BasicText(
+                                                        "外号「${cand.matchedNickname}」",
+                                                        modifier = if (subLine.isEmpty()) Modifier.weight(1f) else Modifier,
+                                                        style = TextStyle(color = colors.accentText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                    )
+                                                    if (subLine.isNotEmpty()) {
+                                                        BasicText(
+                                                            " · $subLine",
+                                                            modifier = Modifier.weight(1f),
+                                                            style = TextStyle(color = colors.text2, fontSize = 12.sp, fontWeight = FontWeight.Normal, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                    }
+                                                }
+                                            } else if (subLine.isNotEmpty()) {
                                                 BasicText(
                                                     subLine,
                                                     style = TextStyle(color = colors.text2, fontSize = 12.sp, fontWeight = FontWeight.Normal, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
@@ -650,9 +670,8 @@ fun SearchScreen(
 }
 
 @Composable
-private fun SearchPlayerAvatar(url: String?, nameCn: String) {
+private fun SearchPlayerAvatar(url: String?, nameCn: String, athleteId: String? = null) {
     val colors = LiquidTheme.colors
-    val fallback = nameCn.trim().firstOrNull()?.toString().orEmpty().ifBlank { "球" }
     Box(
         modifier = Modifier
             .size(44.dp)
@@ -660,21 +679,10 @@ private fun SearchPlayerAvatar(url: String?, nameCn: String) {
             .background(colors.innerFill),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(
-            fallback,
-            style = TextStyle(color = colors.text2, fontSize = 16.sp, fontWeight = FontWeight.Medium, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-            maxLines = 1,
-            softWrap = false,
+        PlayerHeadshotImage(
+            athleteId = athleteId,
+            url = url,
+            modifier = Modifier.fillMaxSize(),
         )
-        if (!url.isNullOrBlank()) {
-            AsyncImage(
-                model = url,
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(CircleShape),
-                contentScale = ContentScale.Crop,
-            )
-        }
     }
 }

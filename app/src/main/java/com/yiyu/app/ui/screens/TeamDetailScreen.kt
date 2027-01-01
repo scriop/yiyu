@@ -73,6 +73,7 @@ import com.yiyu.app.ui.components.ErrorRetryCard
 import com.yiyu.app.ui.components.ColoredScoreText
 import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.components.MatchTeamBadge
+import com.yiyu.app.ui.components.PlayerHeadshotImage
 import com.yiyu.app.ui.components.PosterPreviewDialog
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.components.pressScaleFeedback
@@ -768,14 +769,11 @@ private fun SeasonLeadersTripleCard(
                         modifier = Modifier.size(48.dp).clip(CircleShape).background(colors.innerFill),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (!item?.headshotUrl.isNullOrBlank()) {
-                            AsyncImage(
-                                model = item.headshotUrl,
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop,
-                            )
-                        }
+                        PlayerHeadshotImage(
+                            athleteId = item?.athleteId,
+                            url = item?.headshotUrl,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
                     Spacer(Modifier.height(6.dp))
                     BasicText(
@@ -1185,14 +1183,11 @@ private fun PlayerAveragesTableCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(modifier = Modifier.size(28.dp).clip(CircleShape).background(colors.innerFill)) {
-                            if (!p.headshotUrl.isNullOrBlank()) {
-                                AsyncImage(
-                                    model = p.headshotUrl,
-                                    contentDescription = null,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop,
-                                )
-                            }
+                            PlayerHeadshotImage(
+                                athleteId = p.athleteId,
+                                url = p.headshotUrl,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
                         Spacer(Modifier.width(7.dp))
                         BasicText(
@@ -1342,14 +1337,11 @@ private fun RosterPlayerRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(colors.innerFill)) {
-            if (!p.headshotUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = p.headshotUrl,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                )
-            }
+            PlayerHeadshotImage(
+                athleteId = p.athleteId,
+                url = p.headshotUrl,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {

@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
+import com.yiyu.app.R
 import com.yiyu.app.data.ContentBlock
 import com.yiyu.app.data.FeedItem
 import com.yiyu.app.data.MatchEspnOverlay
@@ -58,6 +59,7 @@ import com.yiyu.app.data.MatchFilterLogic
 import com.yiyu.app.data.MatchItem
 import com.yiyu.app.data.MatchStatus
 import com.yiyu.app.data.MatchTeam
+import com.yiyu.app.data.PlayerAvatarLogic
 import com.yiyu.app.data.splitLoserScore
 import com.yiyu.app.data.FestivalTheme
 import com.yiyu.app.data.LocalTeamLogos
@@ -361,6 +363,26 @@ fun MatchTeamBadge(
             },
         )
     }
+}
+
+@Composable
+fun PlayerHeadshotImage(
+    athleteId: String?,
+    url: String?,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+) {
+    val model = PlayerAvatarLogic.resolve(url, athleteId)
+    val ph = painterResource(R.drawable.ic_default_player_avatar)
+    AsyncImage(
+        model = model,
+        contentDescription = null,
+        placeholder = ph,
+        error = ph,
+        fallback = ph,
+        modifier = modifier,
+        contentScale = contentScale,
+    )
 }
 
 @Composable

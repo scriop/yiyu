@@ -25,6 +25,7 @@ import com.yiyu.app.data.AthleteSeasonStat
 import com.yiyu.app.data.EspnEvent
 import com.yiyu.app.data.EspnTeamStanding
 import com.yiyu.app.data.LeagueStandingRow
+import com.yiyu.app.data.PlayerAvatarLogic
 import com.yiyu.app.data.PlayEvent
 import com.yiyu.app.data.PregameProb
 import com.yiyu.app.data.TeamBoxPlayer
@@ -610,7 +611,7 @@ object EspnParser {
             weightText = EspnMatchMapping.weightToMetricKg(a.optTextOrNull("displayWeight")),
             teamEspnId = teamObj?.optText("id").orEmpty(),
             teamNameCn = teamCn,
-            headshotUrl = a.optObj("headshot")?.optTextOrNull("href")?.let { HupuHtml.toHttps(it) },
+            headshotUrl = PlayerAvatarLogic.resolve(a.optObj("headshot")?.optTextOrNull("href"), id),
             age = a.optInt("age", 0).let { if (it > 0) it else 0 },
             experienceYears = experienceYearsOf(a.optTextOrNull("displayExperience")),
             birthDate = parseBirthDateDMY(a.optTextOrNull("displayDOB")),
@@ -1365,7 +1366,7 @@ object EspnParser {
                     positionName = pos?.optTextOrNull("displayName") ?: "",
                     heightText = EspnMatchMapping.heightToMetricCm(p.optTextOrNull("displayHeight")),
                     weightText = EspnMatchMapping.weightToMetricKg(p.optTextOrNull("displayWeight")),
-                    headshotUrl = p.optObj("headshot")?.optTextOrNull("href")?.let { HupuHtml.toHttps(it) },
+                    headshotUrl = PlayerAvatarLogic.resolve(p.optObj("headshot")?.optTextOrNull("href"), id),
                     age = p.optInt("age", 0).let { if (it > 0) it else 0 },
                     injuryStatus = p.optJSONArray("injuries")?.optJSONObject(0)?.optText("status").orEmpty(),
                 )

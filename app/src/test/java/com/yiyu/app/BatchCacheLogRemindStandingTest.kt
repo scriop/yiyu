@@ -75,9 +75,14 @@ class BatchCacheLogRemindStandingTest {
         assertNotNull(betaMainMatch)
         assertEquals("1.1.1", betaMainMatch!!.first.version)
 
-        val fallback = resolveCurrentLogEntry(BUILT_IN_VERSION_LOGS, "1.1.2-beta.1")
+        val betaNextMainMatch = resolveCurrentLogEntry(BUILT_IN_VERSION_LOGS, "1.1.2-beta.1")
+        assertNotNull(betaNextMainMatch)
+        assertEquals("1.1.2", betaNextMainMatch!!.first.version)
+        assertTrue(betaNextMainMatch.second)
+
+        val fallback = resolveCurrentLogEntry(BUILT_IN_VERSION_LOGS, "1.1.3-beta.1")
         assertNotNull(fallback)
-        assertEquals("1.1.1", fallback!!.first.version)
+        assertEquals("1.1.2", fallback!!.first.version)
         assertFalse(fallback.second)
 
         assertNull(resolveCurrentLogEntry(BUILT_IN_VERSION_LOGS, "0.0.1"))
@@ -244,7 +249,7 @@ class BatchCacheLogRemindStandingTest {
 
         val appRoot = readMain("com/yiyu/app/AppRoot.kt")
         val literal = "transition = if (reduceMotion) NavTransitions.None else detailExpansion"
-        assertEquals(15, appRoot.split(literal).size - 1)
+        assertEquals(16, appRoot.split(literal).size - 1)
         for (entryName in listOf("entry<VersionLogRoute>")) {
             val s = appRoot.indexOf(entryName)
             assertTrue(s >= 0)

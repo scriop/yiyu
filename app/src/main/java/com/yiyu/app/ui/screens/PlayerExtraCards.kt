@@ -102,6 +102,8 @@ internal fun ExtRetryCapsule(onClick: () -> Unit, text: String = "重试") {
     }
 }
 
+private fun shortSeasonLabel(year: Int): String = "${year - 1}-${(year % 100).toString().padStart(2, '0')}"
+
 @Composable
 internal fun ExtSeasonDropdown(
     selectedYear: Int,
@@ -125,12 +127,12 @@ internal fun ExtSeasonDropdown(
                 .height(38.dp)
                 .clip(Capsule())
                 .solidGlassButton(Capsule())
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BasicText(
-                    "${selectedYear - 1}-$selectedYear",
+                    shortSeasonLabel(selectedYear),
                     style = extTextStyle(colors.text1, 13, 18, FontWeight.SemiBold, tnum = true),
                     maxLines = 1,
                     softWrap = false,
@@ -141,18 +143,18 @@ internal fun ExtSeasonDropdown(
         }
         if (menuOpen) {
             Popup(
-                alignment = Alignment.TopStart,
+                alignment = Alignment.TopEnd,
                 offset = IntOffset(0, with(density) { 44.dp.roundToPx() }),
                 onDismissRequest = { menuOpen = false },
                 properties = PopupProperties(focusable = true),
             ) {
                 Column(
                     modifier = Modifier
-                        .width(196.dp)
-                        .shadow(10.dp, RoundedCornerShape(24.dp))
-                        .clip(RoundedCornerShape(24.dp))
+                        .width(116.dp)
+                        .shadow(10.dp, RoundedCornerShape(32.dp))
+                        .clip(RoundedCornerShape(32.dp))
                         .background(colors.l1Bg.copy(alpha = 1f))
-                        .border(0.5.dp, colors.edgeRing, RoundedCornerShape(24.dp))
+                        .border(0.5.dp, colors.edgeRing, RoundedCornerShape(32.dp))
                         .heightIn(max = 360.dp)
                         .verticalScroll(rememberScrollState())
                         .padding(8.dp),
@@ -162,22 +164,22 @@ internal fun ExtSeasonDropdown(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) colors.innerFill else Color.Transparent)
-                                .liquidRowPress(RoundedCornerShape(12.dp), role = Role.Button) {
+                                .height(42.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .liquidRowPress(RoundedCornerShape(20.dp), role = Role.Button) {
                                     menuOpen = false
                                     onSelect(y)
                                 }
-                                .padding(horizontal = 10.dp),
+                                .padding(horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(modifier = Modifier.width(22.dp), contentAlignment = Alignment.Center) {
-                                if (selected) AppIcon(pathData = AppIcons.Check, tint = colors.accentText, size = 15.dp, strokeWidth = 2.4f)
+                            Box(modifier = Modifier.width(18.dp), contentAlignment = Alignment.Center) {
+                                if (selected) AppIcon(pathData = AppIcons.Check, tint = colors.text1, size = 15.dp, strokeWidth = 2.4f)
                             }
+                            Spacer(Modifier.width(4.dp))
                             BasicText(
-                                "${y - 1}-$y",
-                                style = extTextStyle(if (selected) colors.accentText else colors.text1, 14, 20, if (selected) FontWeight.SemiBold else FontWeight.Normal, tnum = true),
+                                shortSeasonLabel(y),
+                                style = extTextStyle(colors.text1, 14, 20, if (selected) FontWeight.SemiBold else FontWeight.Medium, tnum = true),
                                 maxLines = 1,
                             )
                         }

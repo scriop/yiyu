@@ -1,0 +1,130 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+.bottom-scrim{display:none;}</style></head>
+<body><div class="screen"><div class="sb"><span>22:45</span><span style="font-size:10px;letter-spacing:0.5px">5G ▂▄▆ 100%</span></div>
+<div style="position:absolute;left:0;right:0;top:24px;height:56px;display:flex;align-items:center;justify-content:center;">
+  <div style="position:absolute;left:16px;width:44px;height:44px;border-radius:22px;background:#F9FAFD;border:1px solid #C4D0E2;display:flex;align-items:center;justify-content:center;">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg>
+  </div>
+  <span style="font-size:17px;font-weight:600;">默认头像与头像加载统一</span>
+</div><div style="position:absolute;left:16px;right:16px;top:96px;">
+<div class="glass-card26" style="padding:16px;">
+  <div style="font-size:16px;font-weight:600;margin-bottom:12px;">默认头像样式</div>
+  <div style="display:flex;align-items:flex-end;gap:18px;">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;"><div style="width:76px;height:76px;border-radius:22px;overflow:hidden;flex:none;"><svg width="76" height="76" viewBox="0 0 96 96" style="display:block;">
+  <rect width="96" height="96" fill="#E8EEF5"/>
+  <circle cx="48" cy="36" r="17" fill="#8E9BAE"/>
+  <path d="M15,96 C15,73 28,61 48,61 C68,61 81,73 81,96 Z" fill="#8E9BAE"/>
+  <path d="M39,61 L48,72 L57,61 L52.5,61 L48,66.5 L43.5,61 Z" fill="#E8EEF5"/>
+</svg></div><span style="font-size:11px;color:#7A808B;">详情 72dp</span></div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;"><div style="width:56px;height:56px;border-radius:14px;overflow:hidden;flex:none;"><svg width="56" height="56" viewBox="0 0 96 96" style="display:block;">
+  <rect width="96" height="96" fill="#E8EEF5"/>
+  <circle cx="48" cy="36" r="17" fill="#8E9BAE"/>
+  <path d="M15,96 C15,73 28,61 48,61 C68,61 81,73 81,96 Z" fill="#8E9BAE"/>
+  <path d="M39,61 L48,72 L57,61 L52.5,61 L48,66.5 L43.5,61 Z" fill="#E8EEF5"/>
+</svg></div><span style="font-size:11px;color:#7A808B;">圆角款</span></div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;"><div style="width:44px;height:44px;border-radius:12px;overflow:hidden;flex:none;"><svg width="44" height="44" viewBox="0 0 96 96" style="display:block;">
+  <rect width="96" height="96" fill="#E8EEF5"/>
+  <circle cx="48" cy="36" r="17" fill="#8E9BAE"/>
+  <path d="M15,96 C15,73 28,61 48,61 C68,61 81,73 81,96 Z" fill="#8E9BAE"/>
+  <path d="M39,61 L48,72 L57,61 L52.5,61 L48,66.5 L43.5,61 Z" fill="#E8EEF5"/>
+</svg></div><span style="font-size:11px;color:#7A808B;">阵容 44dp</span></div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <div style="width:44px;height:44px;border-radius:22px;background:#20232D;display:flex;align-items:center;justify-content:center;"><div style="width:28px;height:28px;border-radius:14px;overflow:hidden;flex:none;"><svg width="28" height="28" viewBox="0 0 96 96" style="display:block;">
+  <rect width="96" height="96" fill="#E8EEF5"/>
+  <circle cx="48" cy="36" r="17" fill="#8E9BAE"/>
+  <path d="M15,96 C15,73 28,61 48,61 C68,61 81,73 81,96 Z" fill="#8E9BAE"/>
+  <path d="M39,61 L48,72 L57,61 L52.5,61 L48,66.5 L43.5,61 Z" fill="#E8EEF5"/>
+</svg></div></div>
+      <span style="font-size:11px;color:#7A808B;">小尺寸深色底</span>
+    </div>
+  </div>
+  <div style="font-size:11.5px;color:#7A808B;margin-top:12px;">自带浅灰蓝底 #E8EEF5 + 灰蓝运动剪影 #8E9BAE，圆形容器与圆角方形容器都能完整铺满，不镂空、不拉伸。</div>
+</div>
+<div class="glass-card26" style="padding:14px 16px 8px;margin-top:12px;">
+  <div style="font-size:16px;font-weight:600;">球队阵容示例（骑士真实数据）</div>
+  
+    <div style="height:56px;display:flex;align-items:center;border-top:0.5px solid rgba(16,20,31,0.07);">
+      <div style="width:40px;height:40px;border-radius:12px;overflow:hidden;background:#EEF1F6;flex:none;"><img src="assets/cav_3992.png" style="width:100%;height:100%;object-fit:cover;object-position:top center;display:block;"/></div>
+      <div style="margin-left:10px;flex:1;min-width:0;">
+        <div style="font-size:14px;font-weight:600;color:#10141F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">詹姆斯·哈登</div>
+        <div style="font-size:11.5px;color:#5A6069;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">#1 · 控球后卫</div>
+      </div>
+      
+    </div>
+  
+    <div style="height:56px;display:flex;align-items:center;border-top:0.5px solid rgba(16,20,31,0.07);">
+      <div style="width:40px;height:40px;border-radius:12px;overflow:hidden;background:#EEF1F6;flex:none;"><img src="assets/cav_4066328.png" style="width:100%;height:100%;object-fit:cover;object-position:top center;display:block;"/></div>
+      <div style="margin-left:10px;flex:1;min-width:0;">
+        <div style="font-size:14px;font-weight:600;color:#10141F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">贾勒特·阿伦</div>
+        <div style="font-size:11.5px;color:#5A6069;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">#31 · 中锋</div>
+      </div>
+      
+    </div>
+  
+    <div style="height:56px;display:flex;align-items:center;border-top:0.5px solid rgba(16,20,31,0.07);">
+      <div style="width:40px;height:40px;border-radius:12px;overflow:hidden;flex:none;"><svg width="40" height="40" viewBox="0 0 96 96" style="display:block;">
+  <rect width="96" height="96" fill="#E8EEF5"/>
+  <circle cx="48" cy="36" r="17" fill="#8E9BAE"/>
+  <path d="M15,96 C15,73 28,61 48,61 C68,61 81,73 81,96 Z" fill="#8E9BAE"/>
+  <path d="M39,61 L48,72 L57,61 L52.5,61 L48,66.5 L43.5,61 Z" fill="#E8EEF5"/>
+</svg></div>
+      <div style="margin-left:10px;flex:1;min-width:0;">
+        <div style="font-size:14px;font-weight:600;color:#10141F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">哈利法·迪奥普</div>
+        <div style="font-size:11.5px;color:#5A6069;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">#18 · ESPN 未收录官方照片</div>
+      </div>
+      <span style="font-size:10.5px;color:#C11010;background:rgba(193,16,16,0.08);border-radius:6px;padding:2px 6px;flex:none;">默认头像兜底</span>
+    </div>
+</div>
+<div class="glass-card26" style="padding:14px 16px 12px;margin-top:12px;">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+    <span style="font-size:16px;font-weight:600;">修复前 → 修复后</span>
+    <span style="font-size:11px;color:#7A808B;">左灰框为原空白表现</span>
+  </div>
+  
+<div style="display:flex;align-items:center;padding:10px 0;border-top:0.5px solid rgba(16,20,31,0.07);">
+  <div style="flex:1;min-width:0;">
+    <div style="font-size:13.5px;font-weight:600;color:#10141F;">多诺万·米切尔</div>
+    <div style="font-size:11px;color:#7A808B;margin-top:2px;">URL 为空时回退拼 full/id.png</div>
+  </div>
+  <div style="width:40px;height:40px;border-radius:12px;background:rgba(118,118,128,0.14);flex:none;"></div>
+  <div style="width:24px;display:flex;justify-content:center;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8E949E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></div>
+  <div style="width:40px;height:40px;border-radius:12px;overflow:hidden;background:#EEF1F6;flex:none;"><img src="assets/cav_3908809.png" style="width:100%;height:100%;object-fit:cover;object-position:top center;display:block;"/></div>
+</div>
+  
+<div style="display:flex;align-items:center;padding:10px 0;border-top:0.5px solid rgba(16,20,31,0.07);">
+  <div style="flex:1;min-width:0;">
+    <div style="font-size:13.5px;font-weight:600;color:#10141F;">哈利法·迪奥普（#18）</div>
+    <div style="font-size:11px;color:#7A808B;margin-top:2px;">拼出的 full/id.png 实测 404</div>
+  </div>
+  <div style="width:40px;height:40px;border-radius:12px;background:rgba(118,118,128,0.14);flex:none;"></div>
+  <div style="width:24px;display:flex;justify-content:center;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8E949E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></div>
+  <div style="width:40px;height:40px;border-radius:12px;overflow:hidden;flex:none;"><svg width="40" height="40" viewBox="0 0 96 96" style="display:block;">
+  <rect width="96" height="96" fill="#E8EEF5"/>
+  <circle cx="48" cy="36" r="17" fill="#8E9BAE"/>
+  <path d="M15,96 C15,73 28,61 48,61 C68,61 81,73 81,96 Z" fill="#8E9BAE"/>
+  <path d="M39,61 L48,72 L57,61 L52.5,61 L48,66.5 L43.5,61 Z" fill="#E8EEF5"/>
+</svg></div>
+</div>
+  <div style="font-size:11px;color:#5A6069;line-height:17px;margin-top:6px;">统一头像 URL 规则与 Coil 缓存 key；所有球员头像 AsyncImage 补 placeholder / error / fallback 三态默认图。</div>
+</div></div><div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>

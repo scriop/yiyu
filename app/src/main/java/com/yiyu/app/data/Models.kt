@@ -198,6 +198,9 @@ data class LeagueStandingRow(
     val awayRecord: String? = null,
     val avgPointsForText: String? = null,
     val avgPointsAgainstText: String? = null,
+    val divisionRecord: String? = null,
+    val conferenceRecord: String? = null,
+    val divisionGroup: String? = null,
 )
 
 data class TeamBoxPlayer(

@@ -15,6 +15,7 @@ import com.yiyu.app.ui.navigation.MatchDetailRoute
 class MainActivity : ComponentActivity() {
     private val externalMatchRoute = mutableStateOf<MatchDetailRoute?>(null)
     private val externalTradeTab = mutableStateOf<Int?>(null)
+    private val externalShortcutAction = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,9 +29,15 @@ class MainActivity : ComponentActivity() {
         }
         externalMatchRoute.value = parseRouteFromIntent(intent)
         externalTradeTab.value = parseTradeTabFromIntent(intent)
+        externalShortcutAction.value = parseShortcutAction(intent)
         val app = application as HuJrsApp
         setContent {
-            AppRoot(repo = app.repository, externalMatchRoute = externalMatchRoute, externalTradeTab = externalTradeTab)
+            AppRoot(
+                repo = app.repository,
+                externalMatchRoute = externalMatchRoute,
+                externalTradeTab = externalTradeTab,
+                externalShortcutAction = externalShortcutAction,
+            )
         }
     }
 
@@ -39,6 +46,15 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         parseRouteFromIntent(intent)?.let { externalMatchRoute.value = it }
         parseTradeTabFromIntent(intent)?.let { externalTradeTab.value = it }
+        parseShortcutAction(intent)?.let { externalShortcutAction.value = it }
+    }
+
+    private fun parseShortcutAction(i: Intent?): String? {
+        val data = i?.data?.toString() ?: return null
+        val prefix = "yiyu://shortcut/"
+        if (!data.startsWith(prefix)) return null
+        val action = data.removePrefix(prefix).substringBefore('?')
+        return if (action in setOf("match", "search", "trade", "injuries")) action else null
     }
 
     private fun parseTradeTabFromIntent(i: Intent?): Int? {

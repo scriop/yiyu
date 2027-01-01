@@ -1954,6 +1954,41 @@ class AppRepository(
         matchDataCache.readAnyAge(key)?.let { EspnParser.parseLeagueStandings(it, leaguePath) } ?: emptyList()
     }
 
+    suspend fun loadNbaStandingsBySeason(
+        seasonEndYear: Int,
+        forceRefresh: Boolean = false,
+    ): List<LeagueStandingRow> = withContext(Dispatchers.IO) {
+        if (seasonEndYear !in 1990..2100) return@withContext emptyList()
+        val key = "nba_standings_lvl3_v1_$seasonEndYear"
+        if (!forceRefresh) {
+            matchDataCache.read(key, 15 * 60_000L)?.let { cached ->
+                NbaStandingsDetailLogic.parseLevel3(cached).takeIf { it.size >= 30 }?.let { return@withContext it }
+            }
+        }
+        val query = "?region=us&lang=en&contentorigin=espn&season=$seasonEndYear&seasontype=2&level=3"
+        val raw = httpGet(
+            "https://site.web.api.espn.com/apis/v2/sports/basketball/nba/standings$query",
+            ua = ESPN_UA,
+            isHupu = false,
+            connectTimeoutSec = 12,
+            readTimeoutSec = 14,
+        ) ?: httpGet(
+            "https://site.api.espn.com/apis/v2/sports/basketball/nba/standings$query",
+            ua = ESPN_UA,
+            isHupu = false,
+            connectTimeoutSec = 12,
+            readTimeoutSec = 14,
+        )
+        if (raw != null) {
+            val parsed = NbaStandingsDetailLogic.parseLevel3(raw)
+            if (parsed.size >= 30) {
+                matchDataCache.write(key, raw)
+                return@withContext parsed
+            }
+        }
+        matchDataCache.readAnyAge(key)?.let { NbaStandingsDetailLogic.parseLevel3(it) } ?: emptyList()
+    }
+
     suspend fun loadTeamNewsPage(
         keyword: String,
         sort: String,

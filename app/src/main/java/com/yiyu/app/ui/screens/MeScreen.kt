@@ -75,6 +75,7 @@ import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.MainTabHeaderBar
 import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.navigation.AboutRoute
+import com.yiyu.app.ui.navigation.BackupRestoreRoute
 import com.yiyu.app.ui.navigation.DataCleanupRoute
 import com.yiyu.app.ui.navigation.AppearanceRoute
 import com.yiyu.app.ui.navigation.FollowHubRoute
@@ -129,6 +130,7 @@ fun MeContent(
     onOpenResultReminders: () -> Unit = {},
     onOpenReminderHub: () -> Unit = {},
     onOpenDataCleanup: () -> Unit = {},
+    onOpenBackupRestore: () -> Unit = {},
 ) {
     LaunchedEffect(savedThreadsStore) { savedThreadsStore?.ensureLoaded() }
     val savedItems = savedThreadsStore?.items?.collectAsStateWithLifecycle()?.value.orEmpty()
@@ -370,12 +372,21 @@ fun MeContent(
         item(key = "group_storage", contentType = "group") {
             Column(modifier = Modifier.fillMaxWidth()) {
                 GroupCaption("数据与存储")
-                Column(
-                    modifier = Modifier.fillMaxWidth()
-                        .navTransitionSource(route = DataCleanupRoute, cornerRadius = 26.dp, containerColor = meSourceColor, sourceKey = "me_data_cleanup")
-                        .glassCard(26.dp),
-                ) {
-                    MeNavRow("数据清理中心", "管理本地缓存", false, onOpenDataCleanup)
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .navTransitionSource(route = BackupRestoreRoute, cornerRadius = 20.dp, containerColor = meSourceColor, sourceKey = "me_backup_restore")
+                            .glassCard(20.dp),
+                    ) {
+                        MeNavRow("本地备份与恢复", null, false, onOpenBackupRestore)
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .navTransitionSource(route = DataCleanupRoute, cornerRadius = 20.dp, containerColor = meSourceColor, sourceKey = "me_data_cleanup")
+                            .glassCard(20.dp),
+                    ) {
+                        MeNavRow("数据清理中心", "管理本地缓存", false, onOpenDataCleanup)
+                    }
                 }
             }
         }

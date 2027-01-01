@@ -88,8 +88,8 @@ class MatchCardTransitionTest {
         val reminderHub = File(baseDir, "com/yiyu/app/ui/screens/ReminderHubScreen.kt").readText(Charsets.UTF_8)
 
         val expansionBranches = appRoot.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1
-        // MatchDetail + Thread + UsagePrefs + FollowHub + RecentHistory + SavedThreads + Appearance + About + HomeChannels + LeagueDisplayPrefs + MatchReminders + MatchResultReminders + UsageOption + ReminderHub + DataCleanup = 15
-        assertEquals(15, expansionBranches)
+        // MatchDetail + Thread + UsagePrefs + FollowHub + RecentHistory + SavedThreads + Appearance + About + HomeChannels + LeagueDisplayPrefs + MatchReminders + MatchResultReminders + UsageOption + ReminderHub + DataCleanup + BackupRestore = 16
+        assertEquals(16, expansionBranches)
         assertTrue(appRoot.contains("entry<TradeHubRoute> {"))
         assertTrue(appRoot.contains("entry<ReminderHubRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion)"))
 

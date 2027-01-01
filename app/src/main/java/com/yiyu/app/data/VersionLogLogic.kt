@@ -48,6 +48,25 @@ fun resolveCurrentLogEntry(
 
 val BUILT_IN_VERSION_LOGS: List<AppVersionLogEntry> = listOf(
     AppVersionLogEntry(
+        version = "1.1.2",
+        date = "2027-01-01",
+        groups = listOf(
+            "新增" to listOf(
+                "新增球员外号搜索直达（如浓眉、萌神、死神、小卡等），搜索结果副标标注对应外号",
+                "「我的」新增「本地备份与恢复」，支持将关注、收藏与偏好导出为本地文件并合并去重或完全覆盖恢复",
+                "支持长按桌面图标快捷进入比赛赛程、搜索球员、交易流言与伤病速览",
+                "数据页 NBA 球队排名支持全联盟、东西部与赛区视图切换，并可查看近 10 个赛季常规赛排名",
+            ),
+            "优化" to listOf(
+                "数据页 NBA 球队排名扩充为 13 列横滑宽表，新增赛区内、联盟内战绩与走势列",
+                "球员头像加载中、失败或无图片地址时统一展示本地默认头像",
+            ),
+            "修复" to listOf(
+                "修复桌面快捷方式先显示默认首页再跳转的问题，冷启动与后台唤醒均可直接落到目标页面或比赛页",
+            ),
+        ),
+    ),
+    AppVersionLogEntry(
         version = "1.1.1",
         date = "2026-12-31",
         groups = listOf(

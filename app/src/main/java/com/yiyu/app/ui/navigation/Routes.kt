@@ -75,6 +75,9 @@ data object VersionLogRoute : YiyuNavRoute
 data object DataCleanupRoute : YiyuNavRoute
 
 @Serializable
+data object BackupRestoreRoute : YiyuNavRoute
+
+@Serializable
 data class LegalDetailRoute(val title: String) : YiyuNavRoute
 
 @Serializable

@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.yiyu.app.data.AppRepository
 import com.yiyu.app.data.AthleteSeasonStat
 import com.yiyu.app.data.LeagueStandingRow
+import com.yiyu.app.data.parser.EspnParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -61,6 +62,21 @@ class LeagueDataViewModel(private val repo: AppRepository) : ViewModel() {
     var nbaStandingsError by mutableStateOf<String?>(null)
         private set
 
+    @set:JvmName("setStandingsScopeInternal")
+    var standingsScope by mutableStateOf(1)
+        private set
+    var standingsSeason by mutableIntStateOf(EspnParser.nbaSeasonYearFor(System.currentTimeMillis()))
+        private set
+    var standingsDetailRows by mutableStateOf<List<LeagueStandingRow>>(emptyList())
+        private set
+    var standingsDetailLoading by mutableStateOf(false)
+        private set
+    var standingsDetailError by mutableStateOf<String?>(null)
+        private set
+    private var loadedStandingsSeason = -1
+    private var standingsDetailJob: Job? = null
+    private var standingsDetailSeq = 0
+
     var statCategoryIndex by mutableIntStateOf(0)
         private set
     var activeStatSortKey by mutableStateOf(AthleteStatCategories[0].sortKey)
@@ -95,6 +111,57 @@ class LeagueDataViewModel(private val repo: AppRepository) : ViewModel() {
         val defPath = com.yiyu.app.data.LeagueDisplayLogic.resolveLeagueDefaultPath(s.leagueDefaultPath, vis)
         val targetIdx = LeagueTabs.indexOfFirst { it.second == defPath }.takeIf { it >= 0 } ?: 0
         if (targetIdx != 0) selectLeague(targetIdx)
+        ensureStandingsDetailLoaded()
+    }
+
+    fun setStandingsScope(scope: Int) {
+        standingsScope = scope.coerceIn(0, 2)
+    }
+
+    fun selectStandingsSeason(year: Int) {
+        val curYear = EspnParser.nbaSeasonYearFor(System.currentTimeMillis())
+        if (year == standingsSeason || year !in (curYear - 9)..curYear) return
+        standingsSeason = year
+        standingsDetailRows = emptyList()
+        standingsDetailError = null
+        loadStandingsDetail(year, force = false)
+    }
+
+    fun retryStandingsDetail() {
+        loadStandingsDetail(standingsSeason, force = true)
+    }
+
+    private fun ensureStandingsDetailLoaded() {
+        if (loadedStandingsSeason != standingsSeason || standingsDetailRows.isEmpty()) {
+            loadStandingsDetail(standingsSeason, force = false)
+        }
+    }
+
+    private fun loadStandingsDetail(year: Int, force: Boolean) {
+        standingsDetailJob?.cancel()
+        val seq = ++standingsDetailSeq
+        standingsDetailLoading = true
+        standingsDetailError = null
+        standingsDetailJob = viewModelScope.launch {
+            val rows = try {
+                repo.loadNbaStandingsBySeason(year, force)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (isActive && seq == standingsDetailSeq && year == standingsSeason) {
+                if (rows.size >= 30) {
+                    standingsDetailRows = rows
+                    loadedStandingsSeason = year
+                } else if (standingsDetailRows.isEmpty()) {
+                    standingsDetailError = "排名加载失败，请重试"
+                }
+            }
+            if (seq == standingsDetailSeq) {
+                standingsDetailLoading = false
+            }
+        }
     }
 
     private fun withCnNames(rows: List<AthleteSeasonStat>): List<AthleteSeasonStat> {
@@ -163,6 +230,7 @@ class LeagueDataViewModel(private val repo: AppRepository) : ViewModel() {
     fun refresh() {
         if (selectedLeague == 0) {
             loadNbaStandings(true)
+            loadStandingsDetail(standingsSeason, force = true)
             loadAthletes(activeStatSortKey, true)
         } else {
             loadSoccerStandings(LeagueTabs.getOrElse(selectedLeague) { LeagueTabs[1] }.second, force = true)

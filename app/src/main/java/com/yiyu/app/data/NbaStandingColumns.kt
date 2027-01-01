@@ -38,3 +38,35 @@ fun nbaStandingColumnValues(row: LeagueStandingRow): List<String> = listOf(
     orDash(row.avgPointsAgainstText),
     avgPointDiffText(row.goalDiff, row.played),
 )
+
+val NBA_STANDING_COLUMNS_EXTENDED: List<NbaStandingColumn> = listOf(
+    NbaStandingColumn("win", "胜"),
+    NbaStandingColumn("loss", "负"),
+    NbaStandingColumn("pct", "胜率"),
+    NbaStandingColumn("gb", "胜差"),
+    NbaStandingColumn("home", "主场"),
+    NbaStandingColumn("road", "客场"),
+    NbaStandingColumn("div", "赛区内"),
+    NbaStandingColumn("conf", "联盟内"),
+    NbaStandingColumn("pts", "得分"),
+    NbaStandingColumn("opp", "失分"),
+    NbaStandingColumn("diff", "净胜"),
+    NbaStandingColumn("strk", "走势"),
+    NbaStandingColumn("l10", "近10场"),
+)
+
+fun nbaStandingExtendedColumnValues(row: LeagueStandingRow): List<String> = listOf(
+    row.wins.toString(),
+    row.losses.toString(),
+    row.winPct?.let { String.format(Locale.US, "%.1f", it) + "%" } ?: "—",
+    orDash(row.gamesBack),
+    orDash(row.homeRecord),
+    orDash(row.awayRecord),
+    orDash(row.divisionRecord),
+    orDash(row.conferenceRecord),
+    orDash(row.avgPointsForText),
+    orDash(row.avgPointsAgainstText),
+    avgPointDiffText(row.goalDiff, row.played),
+    orDash(row.streak),
+    orDash(row.lastTenRecord),
+)

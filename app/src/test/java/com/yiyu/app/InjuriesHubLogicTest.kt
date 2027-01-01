@@ -182,7 +182,7 @@ class InjuriesHubLogicTest {
         val block = rootSrc.substring(start, if (next > start) next else rootSrc.length)
         assertFalse(block.contains("detailExpansion"))
         assertEquals(
-            15,
+            16,
             rootSrc.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1,
         )
 

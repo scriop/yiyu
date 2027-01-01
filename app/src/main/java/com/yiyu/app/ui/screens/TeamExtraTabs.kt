@@ -42,7 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
@@ -162,11 +161,11 @@ private fun StageLabelDropdown(
             ) {
                 Column(
                     modifier = Modifier
-                        .width(160.dp)
-                        .shadow(10.dp, RoundedCornerShape(20.dp))
-                        .clip(RoundedCornerShape(20.dp))
+                        .width(108.dp)
+                        .shadow(10.dp, RoundedCornerShape(32.dp))
+                        .clip(RoundedCornerShape(32.dp))
                         .background(colors.l1Bg.copy(alpha = 1f))
-                        .border(0.5.dp, colors.edgeRing, RoundedCornerShape(20.dp))
+                        .border(0.5.dp, colors.edgeRing, RoundedCornerShape(32.dp))
                         .padding(8.dp),
                 ) {
                     listOf(Pair(2, "常规赛"), Pair(3, "季后赛")).forEach { (t, label) ->
@@ -174,20 +173,20 @@ private fun StageLabelDropdown(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (sel) colors.innerFill else Color.Transparent)
-                                .liquidRowPress(RoundedCornerShape(12.dp), role = Role.Button) {
+                                .height(42.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .liquidRowPress(RoundedCornerShape(20.dp), role = Role.Button) {
                                     menuOpen = false
                                     onSelect(t)
                                 }
-                                .padding(horizontal = 10.dp),
+                                .padding(horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(modifier = Modifier.width(22.dp), contentAlignment = Alignment.Center) {
-                                if (sel) AppIcon(pathData = AppIcons.Check, tint = colors.accentText, size = 15.dp, strokeWidth = 2.4f)
+                            Box(modifier = Modifier.width(18.dp), contentAlignment = Alignment.Center) {
+                                if (sel) AppIcon(pathData = AppIcons.Check, tint = colors.text1, size = 15.dp, strokeWidth = 2.4f)
                             }
-                            BasicText(label, style = extTextStyle(if (sel) colors.accentText else colors.text1, 14, 20, if (sel) FontWeight.SemiBold else FontWeight.Normal), maxLines = 1)
+                            Spacer(Modifier.width(4.dp))
+                            BasicText(label, style = extTextStyle(colors.text1, 14, 20, if (sel) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1)
                         }
                     }
                 }

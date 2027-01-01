@@ -1,0 +1,206 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+
+.bottom-scrim{z-index:25;}
+.tabbar{z-index:30;}
+.ch-bar{margin:0;height:44px;position:absolute;left:16px;right:16px;top:84px;}
+.scroll-hint-fade{position:absolute;right:0;top:0;bottom:0;width:34px;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,0.98) 85%);pointer-events:none;}
+.tcell{height:44px;display:flex;align-items:center;justify-content:center;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none;color:#10141F;}
+.thead{font-size:11px;color:#7A808B;font-weight:500;}
+</style></head>
+<body><div class="screen"><div class="sb"><span>22:45</span><span style="font-size:10px;letter-spacing:0.5px">5G ▂▄▆ 100%</span></div>
+    <div style="position:absolute;left:0;right:0;top:24px;height:56px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;">
+      <span style="font-size:24px;font-weight:700;">数据</span>
+      <div class="rbtn"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg></div>
+    </div>
+    <div class="ch-bar"><div class="ch-cell on">NBA</div><div class="ch-cell">英超</div><div class="ch-cell">西甲</div><div class="ch-cell">德甲</div><div class="ch-cell">意甲</div><div class="ch-cell">欧冠</div></div>
+    <div style="position:absolute;left:16px;right:16px;top:136px;display:flex;flex-direction:column;">
+    <div style="height:44px;padding:0 4px;display:flex;align-items:center;justify-content:space-between;">
+      <span style="font-size:16px;line-height:21px;font-weight:600;color:#10141F;">球队排名</span>
+      <div style="height:38px;border-radius:19px;background:#F9FAFD;border:1px solid #C4D0E2;padding:0 10px;display:flex;align-items:center;gap:4px;">
+        <span style="font-size:13px;font-weight:600;color:#10141F;font-variant-numeric:tabular-nums;">2026-27</span>
+        <span style="font-size:11px;color:#7A808B;">▾</span>
+      </div>
+    </div>
+<div class="glass-card" style="height:64px;padding:0 16px;display:flex;align-items:center;">
+  <div style="width:36px;height:36px;border-radius:10px;background:#FFFFFF;display:flex;align-items:center;justify-content:center;flex:none;"><svg width="20" height="20" viewBox="0 0 24 24"><path fill="#D93025" d="M6 3h12v2h3v4a4 4 0 0 1-4 4h-.3A6 6 0 0 1 13 16.8V19h4v2H7v-2h4v-2.2A6 6 0 0 1 7.3 13H7a4 4 0 0 1-4-4V5h3V3zm-1 4v2a2 2 0 0 0 2 2V7H5zm14 0h-2v4a2 2 0 0 0 2-2V7z"/></svg></div>
+  <div style="width:14px;flex:none;"></div>
+  <div style="flex:1;min-width:0;">
+    <div style="display:flex;align-items:center;gap:8px;white-space:nowrap;">
+      <span style="font-size:15px;font-weight:600;color:#10141F;">季后赛模拟对阵</span>
+      <span style="font-size:11px;color:#C11010;font-weight:500;">附加赛 · 首轮推演</span>
+    </div>
+    <div style="font-size:11.5px;color:#5A6069;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">当前第 1：东 · 凯尔特人 / 西 · 马刺</div>
+  </div>
+  <div style="flex:none;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8E949E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></div>
+</div><div style="height:36px;background:rgba(118,118,128,0.12);border-radius:18px;padding:3px;display:flex;gap:2px;"><div style="flex:1;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:13px;color:#10141F;font-weight:500;border:1px solid transparent;">总榜</div><div style="flex:1;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:13px;color:#10141F;font-weight:500;border:1px solid transparent;">东西部</div><div style="flex:1;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:13px;background:#F9FAFD;color:#C11010;font-weight:600;border:1px solid #C4D0E2;box-shadow:0 1px 3px rgba(16,24,32,0.08);">赛区</div></div><div style="margin-top:10px;height:456px;overflow:hidden;"><div style="display:flex;flex-direction:column;gap:10px;">
+    <div class="glass-card" style="padding:12px;position:relative;">
+      <div style="display:flex;align-items:center;justify-content:space-between;height:24px;margin-bottom:4px;">
+        <span style="font-size:15px;font-weight:600;color:#10141F;">大西洋赛区</span><span style="font-size:11px;color:#5A6069;background:rgba(118,118,128,0.10);border-radius:6px;padding:2px 7px;font-weight:500;">东部</span>
+      </div>
+      <div style="position:relative;overflow:hidden;">
+        
+    <div style="height:30px;display:flex;align-items:center;border-bottom:0.5px solid #D8DFE8;">
+      <div style="width:131px;flex:none;display:flex;align-items:center;">
+        <div style="width:9px;flex:none;"></div>
+        <div style="width:24px;text-align:center;" class="tcell thead">#</div>
+        <div style="width:30px;flex:none;"></div>
+        <div style="font-size:11px;color:#7A808B;">球队</div>
+      </div>
+      <div style="width:195px;flex:none;overflow:hidden;"><div style="display:flex;align-items:center;width:max-content;"><div class="tcell thead" style="width:42px;">胜</div><div class="tcell thead" style="width:42px;">负</div><div class="tcell thead" style="width:42px;">胜率</div><div class="tcell thead" style="width:42px;">胜差</div><div class="tcell thead" style="width:42px;">主场</div></div></div>
+    </div>
+        
+        <div style="height:40px;display:flex;align-items:center;border-top:0.5px solid rgba(16,20,31,0.06);">
+          <div style="width:131px;flex:none;display:flex;align-items:center;">
+            <div style="width:3px;height:16px;border-radius:2px;background:transparent;flex:none;"></div>
+            <div style="width:6px;flex:none;"></div>
+            <div style="width:24px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;flex:none;font-weight:600;color:#10141F;">1</div>
+            <img src="assets/logo_bos.png" style="width:24px;height:24px;object-fit:contain;flex:none;" />
+            <div style="width:6px;flex:none;"></div>
+            <div style="width:68px;font-size:13px;font-weight:500;color:#10141F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">凯尔特人</div>
+          </div>
+          <div style="width:195px;flex:none;overflow:hidden;"><div style="display:flex;align-items:center;width:max-content;"><div class="tcell" style="width:42px;font-weight:600;color:#10141F;">25</div><div class="tcell" style="width:42px;color:#4A505B;">8</div><div class="tcell" style="width:42px;font-weight:600;color:#10141F;">75.8%</div><div class="tcell" style="width:42px;color:#4A505B;">-</div><div class="tcell" style="width:42px;color:#10141F;">14-2</div></div></div>
+        </div>
+        <div style="height:40px;display:flex;align-items:center;border-top:0.5px solid rgba(16,20,31,0.06);">
+          <div style="width:131px;flex:none;display:flex;align-items:center;">
+            <div style="width:3px;height:16px;border-radius:2px;background:transparent;flex:none;"></div>
+            <div style="width:6px;flex:none;"></div>
+            <div style="width:24px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;flex:none;font-weight:600;color:#10141F;">2</div>
+            <img src="assets/logo_phi.png" style="width:24px;height:24px;object-fit:contain;flex:none;" />
+            <div style="width:6px;flex:none;"></div>
+            <div style="width:68px;font-size:13px;font-weight:500;color:#10141F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">76人</div>
+          </div>
+          <div style="width:195px;flex:none;overflow:hidden;"><div style="display:flex;align-items:center;width:max-content;"><div class="tcell" style="width:42px;font-weight:600;color:#10141F;">22</div><div class="tcell" style="width:42px;color:#4A505B;">12</div><div class="tcell" style="width:42px;font-weight:600;color:#10141F;">64.7%</div><div class="tcell" style="width:42px;color:#4A505B;">3.5</div><div class="tcell" style="width:42px;color:#10141F;">11-6</div></div></div>
+        </div>
+        <div style="height:40px;display:flex;align-items:center;border-top:0.5px solid rgba(16,20,31,0.06);">
+          <div style="width:131px;flex:none;display:flex;align-items:center;">
+            <div style="width:3px;height:16px;border-radius:2px;background:transparent;flex:none;"></div>
+            <div style="width:6px;flex:none;"></div>
+            <div style="width:24px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;flex:none;font-weight:600;color:#10141F;">3</div>
+            <img src="assets/logo_ny.png" style="width:24px;height:24px;object-fit:contain;flex:none;" />
+            <div style="width:6px;flex:none;"></div>
+            <div style="width:68px;font-size:13px;font-weight:500;color:#10141F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">尼克斯</div>
+          </div>
+          <div style="width:195px;flex:none;overflow:hidden;"><div style="display:flex;align-items:center;width:max-content;"><div class="tcell" style="width:42px;font-weight:600;color:#10141F;">17</div><div class="tcell" style="width:42px;color:#4A505B;">16</div><div class="tcell" style="width:42px;font-weight:600;color:#10141F;">51.5%</div><div class="tcell" style="width:42px;color:#4A505B;">8</div><div class="tcell" style="width:42px;color:#10141F;">8-8</div></div></div>
+        </div>
+        <div style="height:40px;display:flex;align-items:center;border-top:0.5px solid rgba(16,20,31,0.06);">
+          <div style="width:131px;flex:none;display:flex;align-items:center;">
+            <div style="width:3px;height:16px;border-radius:2px;background:transparent;flex:none;"></div>
+            <div style="width:6px;flex:none;"></div>
+            <div style="width:24px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;flex:none;color:#4A505B;">4</div>
+            <img src="assets/logo_tor.png" style="width:24px;height:24px;object-fit:contain;flex:none;" />
+            <div style="width:6px;flex:none;"></div>
+            <div style="width:68px;font-size:13px;font-weight:500;color:#10141F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">猛龙</div>
+          </div>
+          <div style="width:195px;flex:none;overflow:hidden;"><div style="display:flex;align-items:center;width:max-content;"><div class="tcell" style="width:42px;font-weight:600;color:#10141F;">14</div><div class="tcell" style="width:42px;color:#4A505B;">19</div><div class="tcell" style="width:42px;font-weight:600;color:#10141F;">42.4%</div><div class="tcell" style="width:42px;color:#4A505B;">11</div><div class="tcell" style="width:42px;color:#10141F;">9-8</div></div></div>
+        </div>
+        <div style="height:40px;display:flex;align-items:center;border-top:0.5px solid rgba(16,20,31,0.06);">
+          <div style="width:131px;flex:none;display:flex;align-items:center;">
+            <div style="width:3px;height:16px;border-radius:2px;background:transparent;flex:none;"></div>
+            <div style="width:6px;flex:none;"></div>
+            <div style="width:24px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;flex:none;color:#4A505B;">5</div>
+            <img src="assets/logo_bkn.png" style="width:24px;height:24px;object-fit:contain;flex:none;" />
+            <div style="width:6px;flex:none;"></div>
+            <div style="width:68px;font-size:13px;font-weight:500;color:#10141F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">篮网</div>
+          </div>
+          <div style="width:195px;flex:none;overflow:hidden;"><div style="display:flex;align-items:center;width:max-content;"><div class="tcell" style="width:42px;font-weight:600;color:#10141F;">12</div><div class="tcell" style="width:42px;color:#4A505B;">21</div><div class="tcell" style="width:42px;font-weight:600;color:#10141F;">36.4%</div><div class="tcell" style="width:42px;color:#4A505B;">13</div><div class="tcell" style="width:42px;color:#10141F;">5-11</div></div></div>
+        </div>
+        
+      </div>
+      <div style="font-size:11px;color:#7A808B;margin-top:7px;line-height:15px;">名次与胜差按本赛区内战绩计算</div>
+    </div>
+    <div class="glass-card" style="padding:12px;position:relative;">
+      <div style="display:flex;align-items:center;justify-content:space-between;height:24px;margin-bottom:4px;">
+        <span style="font-size:15px;font-weight:600;color:#10141F;">中央赛区</span><span style="font-size:11px;color:#5A6069;background:rgba(118,118,128,0.10);border-radius:6px;padding:2px 7px;font-weight:500;">东部</span>
+      </div>
+      <div style="position:relative;overflow:hidden;">
+        
+    <div style="height:30px;display:flex;align-items:center;border-bottom:0.5px solid #D8DFE8;">
+      <div style="width:131px;flex:none;display:flex;align-items:center;">
+        <div style="width:9px;flex:none;"></div>
+        <div style="width:24px;text-align:center;" class="tcell thead">#</div>
+        <div style="width:30px;flex:none;"></div>
+        <div style="font-size:11px;color:#7A808B;">球队</div>
+      </div>
+      <div style="width:195px;flex:none;overflow:hidden;"><div style="display:flex;align-items:center;width:max-content;"><div class="tcell thead" style="width:42px;">胜</div><div class="tcell thead" style="width:42px;">负</div><div class="tcell thead" style="width:42px;">胜率</div><div class="tcell thead" style="width:42px;">胜差</div><div class="tcell thead" style="width:42px;">主场</div></div></div>
+    </div>
+        
+        <div style="height:40px;display:flex;align-items:center;border-top:0.5px solid rgba(16,20,31,0.06);">
+          <div style="width:131px;flex:none;display:flex;align-items:center;">
+            <div style="width:3px;height:16px;border-radius:2px;background:transparent;flex:none;"></div>
+            <div style="width:6px;flex:none;"></div>
+            <div style="width:24px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;flex:none;font-weight:600;color:#10141F;">1</div>
+            <img src="assets/logo_det.png" style="width:24px;height:24px;object-fit:contain;flex:none;" />
+            <div style="width:6px;flex:none;"></div>
+            <div style="width:68px;font-size:13px;font-weight:500;color:#10141F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">活塞</div>
+          </div>
+          <div style="width:195px;flex:none;overflow:hidden;"><div style="display:flex;align-items:center;width:max-content;"><div class="tcell" style="width:42px;font-weight:600;color:#10141F;">20</div><div class="tcell" style="width:42px;color:#4A505B;">13</div><div class="tcell" style="width:42px;font-weight:600;color:#10141F;">60.6%</div><div class="tcell" style="width:42px;color:#4A505B;">-</div><div class="tcell" style="width:42px;color:#10141F;">9-7</div></div></div>
+        </div>
+        <div style="height:40px;display:flex;align-items:center;border-top:0.5px solid rgba(16,20,31,0.06);">
+          <div style="width:131px;flex:none;display:flex;align-items:center;">
+            <div style="width:3px;height:16px;border-radius:2px;background:transparent;flex:none;"></div>
+            <div style="width:6px;flex:none;"></div>
+            <div style="width:24px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;flex:none;font-weight:600;color:#10141F;">2</div>
+            <img src="assets/logo_cle.png" style="width:24px;height:24px;object-fit:contain;flex:none;" />
+            <div style="width:6px;flex:none;"></div>
+            <div style="width:68px;font-size:13px;font-weight:500;color:#10141F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">骑士</div>
+          </div>
+          <div style="width:195px;flex:none;overflow:hidden;"><div style="display:flex;align-items:center;width:max-content;"><div class="tcell" style="width:42px;font-weight:600;color:#10141F;">15</div><div class="tcell" style="width:42px;color:#4A505B;">18</div><div class="tcell" style="width:42px;font-weight:600;color:#10141F;">45.5%</div><div class="tcell" style="width:42px;color:#4A505B;">5</div><div class="tcell" style="width:42px;color:#10141F;">10-8</div></div></div>
+        </div>
+        <div style="height:40px;display:flex;align-items:center;border-top:0.5px solid rgba(16,20,31,0.06);">
+          <div style="width:131px;flex:none;display:flex;align-items:center;">
+            <div style="width:3px;height:16px;border-radius:2px;background:transparent;flex:none;"></div>
+            <div style="width:6px;flex:none;"></div>
+            <div style="width:24px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;flex:none;font-weight:600;color:#10141F;">3</div>
+            <img src="assets/logo_ind.png" style="width:24px;height:24px;object-fit:contain;flex:none;" />
+            <div style="width:6px;flex:none;"></div>
+            <div style="width:68px;font-size:13px;font-weight:500;color:#10141F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">步行者</div>
+          </div>
+          <div style="width:195px;flex:none;overflow:hidden;"><div style="display:flex;align-items:center;width:max-content;"><div class="tcell" style="width:42px;font-weight:600;color:#10141F;">15</div><div class="tcell" style="width:42px;color:#4A505B;">18</div><div class="tcell" style="width:42px;font-weight:600;color:#10141F;">45.5%</div><div class="tcell" style="width:42px;color:#4A505B;">5</div><div class="tcell" style="width:42px;color:#10141F;">7-7</div></div></div>
+        </div>
+        <div style="height:40px;display:flex;align-items:center;border-top:0.5px solid rgba(16,20,31,0.06);">
+          <div style="width:131px;flex:none;display:flex;align-items:center;">
+            <div style="width:3px;height:16px;border-radius:2px;background:transparent;flex:none;"></div>
+            <div style="width:6px;flex:none;"></div>
+            <div style="width:24px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;flex:none;color:#4A505B;">4</div>
+            <img src="assets/logo_chi.png" style="width:24px;height:24px;object-fit:contain;flex:none;" />
+            <div style="width:6px;flex:none;"></div>
+            <div style="width:68px;font-size:13px;font-weight:500;color:#10141F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">公牛</div>
+          </div>
+          <div style="width:195px;flex:none;overflow:hidden;"><div style="display:flex;align-items:center;width:max-content;"><div class="tcell" style="width:42px;font-weight:600;color:#10141F;">13</div><div class="tcell" style="width:42px;color:#4A505B;">20</div><div class="tcell" style="width:42px;font-weight:600;color:#10141F;">39.4%</div><div class="tcell" style="width:42px;color:#4A505B;">7</div><div class="tcell" style="width:42px;color:#10141F;">6-11</div></div></div>
+        </div>
+        <div style="height:40px;display:flex;align-items:center;border-top:0.5px solid rgba(16,20,31,0.06);">
+          <div style="width:131px;flex:none;display:flex;align-items:center;">
+            <div style="width:3px;height:16px;border-radius:2px;background:transparent;flex:none;"></div>
+            <div style="width:6px;flex:none;"></div>
+            <div style="width:24px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;flex:none;color:#4A505B;">5</div>
+            <img src="assets/logo_mil.png" style="width:24px;height:24px;object-fit:contain;flex:none;" />
+            <div style="width:6px;flex:none;"></div>
+            <div style="width:68px;font-size:13px;font-weight:500;color:#10141F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">雄鹿</div>
+          </div>
+          <div style="width:195px;flex:none;overflow:hidden;"><div style="display:flex;align-items:center;width:max-content;"><div class="tcell" style="width:42px;font-weight:600;color:#10141F;">5</div><div class="tcell" style="width:42px;color:#4A505B;">29</div><div class="tcell" style="width:42px;font-weight:600;color:#10141F;">14.7%</div><div class="tcell" style="width:42px;color:#4A505B;">15.5</div><div class="tcell" style="width:42px;color:#10141F;">4-13</div></div></div>
+        </div>
+        
+      </div>
+      <div style="font-size:11px;color:#7A808B;margin-top:7px;line-height:15px;">名次与胜差按本赛区内战绩计算</div>
+    </div></div></div></div><div class="tabbar"><div class="tab"><svg viewBox="0 0 24 24"><path d="M3.5 10.2 12 3.4l8.5 6.8v9.1a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>首页</span></div><div class="tab"><svg viewBox="0 0 24 24"><path d="M7 4h10v5.5a5 5 0 0 1-10 0Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 14.5V19m-4 1.5h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>比赛</span></div><div class="tab on"><svg viewBox="0 0 24 24"><path d="M4 20h16 M7.5 16.5v-5m4.5 5V7m4.5 9.5V4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>数据</span></div><div class="tab"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="4" width="6" height="6" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="14" width="6" height="6" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="14" width="6" height="6" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>专区</span></div><div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.8 20c.8-3.5 3.6-5.4 7.2-5.4s6.4 1.9 7.2 5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>我的</span></div></div><div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>

@@ -139,6 +139,7 @@ import com.yiyu.app.data.TeamBrandColors
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ErrorRetryCard
 import com.yiyu.app.ui.components.MatchTeamBadge
+import com.yiyu.app.ui.components.PlayerHeadshotImage
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.components.formatFullDateTime
 import com.yiyu.app.ui.components.formatMonthDayCn
@@ -2242,6 +2243,7 @@ private fun PlayerAvatar(
     fallbackName: String,
     sizeDp: Dp,
     onClick: (() -> Unit)? = null,
+    athleteId: String? = null,
 ) {
     val colors = LiquidTheme.colors
     Box(
@@ -2252,19 +2254,11 @@ private fun PlayerAvatar(
             .then(if (onClick != null) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,role = Role.Button, onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        if (!url.isNullOrBlank()) {
-            AsyncImage(
-                model = url,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-            )
-        } else if (fallbackName.isNotBlank()) {
-            BasicText(
-                fallbackName.take(1),
-                style = TextStyle(color = colors.text3, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
-            )
-        }
+        PlayerHeadshotImage(
+            athleteId = athleteId,
+            url = url,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 
@@ -2390,6 +2384,7 @@ private fun LeadersCompareShell(
                             fallbackName = row.home?.nameText.orEmpty(),
                             sizeDp = 44.dp,
                             onClick = if (row.home?.athleteId?.isNotBlank() == true) ({ onOpenPlayer(row.home!!.athleteId) }) else null,
+                            athleteId = row.home?.athleteId,
                         )
                         if (row.home != null) {
                             Spacer(Modifier.width(10.dp))
@@ -2420,6 +2415,7 @@ private fun LeadersCompareShell(
                             fallbackName = row.away?.nameText.orEmpty(),
                             sizeDp = 44.dp,
                             onClick = if (row.away?.athleteId?.isNotBlank() == true) ({ onOpenPlayer(row.away!!.athleteId) }) else null,
+                            athleteId = row.away?.athleteId,
                         )
                     }
                 }
@@ -3013,7 +3009,7 @@ private fun InjuriesInsightCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(modifier = Modifier.weight(1.25f), verticalAlignment = Alignment.CenterVertically) {
-                        PlayerAvatar(item.headshotUrl, item.athleteName, 30.dp)
+                        PlayerAvatar(item.headshotUrl, item.athleteName, 30.dp, athleteId = item.athleteId)
                         Spacer(Modifier.width(5.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             BasicText(

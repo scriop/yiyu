@@ -1,0 +1,212 @@
+[
+ {
+  "espnId": 1,
+  "key": "nba:ATL",
+  "nameCn": "老鹰",
+  "topicId": "149",
+  "url": "/hawks"
+ },
+ {
+  "espnId": 2,
+  "key": "nba:BOS",
+  "nameCn": "凯尔特人",
+  "topicId": "128",
+  "url": "/celtics"
+ },
+ {
+  "espnId": 3,
+  "key": "nba:NOP",
+  "nameCn": "鹈鹕",
+  "topicId": "144",
+  "url": "/pelicans"
+ },
+ {
+  "espnId": 4,
+  "key": "nba:CHI",
+  "nameCn": "公牛",
+  "topicId": "134",
+  "url": "/bulls"
+ },
+ {
+  "espnId": 5,
+  "key": "nba:CLE",
+  "nameCn": "骑士",
+  "topicId": "125",
+  "url": "/cavaliers"
+ },
+ {
+  "espnId": 6,
+  "key": "nba:DAL",
+  "nameCn": "独行侠",
+  "topicId": "132",
+  "url": "/mavericks"
+ },
+ {
+  "espnId": 7,
+  "key": "nba:DEN",
+  "nameCn": "掘金",
+  "topicId": "148",
+  "url": "/nuggets"
+ },
+ {
+  "espnId": 8,
+  "key": "nba:DET",
+  "nameCn": "活塞",
+  "topicId": "151",
+  "url": "/pistons"
+ },
+ {
+  "espnId": 9,
+  "key": "nba:GSW",
+  "nameCn": "勇士",
+  "topicId": "124",
+  "url": "/warriors"
+ },
+ {
+  "espnId": 10,
+  "key": "nba:HOU",
+  "nameCn": "火箭",
+  "topicId": "123",
+  "url": "/rockets"
+ },
+ {
+  "espnId": 11,
+  "key": "nba:IND",
+  "nameCn": "步行者",
+  "topicId": "138",
+  "url": "/pacers"
+ },
+ {
+  "espnId": 12,
+  "key": "nba:LAC",
+  "nameCn": "快船",
+  "topicId": "130",
+  "url": "/clippers"
+ },
+ {
+  "espnId": 13,
+  "key": "nba:LAL",
+  "nameCn": "湖人",
+  "topicId": "127",
+  "url": "/lakers"
+ },
+ {
+  "espnId": 14,
+  "key": "nba:MIA",
+  "nameCn": "热火",
+  "topicId": "140",
+  "url": "/heat"
+ },
+ {
+  "espnId": 15,
+  "key": "nba:MIL",
+  "nameCn": "雄鹿",
+  "topicId": "145",
+  "url": "/bucks"
+ },
+ {
+  "espnId": 16,
+  "key": "nba:MIN",
+  "nameCn": "森林狼",
+  "topicId": "131",
+  "url": "/timberwolves"
+ },
+ {
+  "espnId": 17,
+  "key": "nba:BKN",
+  "nameCn": "篮网",
+  "topicId": "135",
+  "url": "/nets"
+ },
+ {
+  "espnId": 18,
+  "key": "nba:NYK",
+  "nameCn": "尼克斯",
+  "topicId": "133",
+  "url": "/knicks"
+ },
+ {
+  "espnId": 19,
+  "key": "nba:ORL",
+  "nameCn": "魔术",
+  "topicId": "152",
+  "url": "/magic"
+ },
+ {
+  "espnId": 20,
+  "key": "nba:PHI",
+  "nameCn": "76人",
+  "topicId": "136",
+  "url": "/sixers"
+ },
+ {
+  "espnId": 21,
+  "key": "nba:PHX",
+  "nameCn": "太阳",
+  "topicId": "141",
+  "url": "/suns"
+ },
+ {
+  "espnId": 22,
+  "key": "nba:POR",
+  "nameCn": "开拓者",
+  "topicId": "139",
+  "url": "/blazers"
+ },
+ {
+  "espnId": 23,
+  "key": "nba:SAC",
+  "nameCn": "国王",
+  "topicId": "146",
+  "url": "/kings"
+ },
+ {
+  "espnId": 24,
+  "key": "nba:SAS",
+  "nameCn": "马刺",
+  "topicId": "126",
+  "url": "/spurs"
+ },
+ {
+  "espnId": 25,
+  "key": "nba:OKC",
+  "nameCn": "雷霆",
+  "topicId": "129",
+  "url": "/thunder"
+ },
+ {
+  "espnId": 26,
+  "key": "nba:UTA",
+  "nameCn": "爵士",
+  "topicId": "137",
+  "url": "/jazz"
+ },
+ {
+  "espnId": 27,
+  "key": "nba:WAS",
+  "nameCn": "奇才",
+  "topicId": "143",
+  "url": "/wizards"
+ },
+ {
+  "espnId": 28,
+  "key": "nba:TOR",
+  "nameCn": "猛龙",
+  "topicId": "147",
+  "url": "/raptors"
+ },
+ {
+  "espnId": 29,
+  "key": "nba:MEM",
+  "nameCn": "灰熊",
+  "topicId": "142",
+  "url": "/grizzlies"
+ },
+ {
+  "espnId": 30,
+  "key": "nba:CHA",
+  "nameCn": "黄蜂",
+  "topicId": "150",
+  "url": "/hornets"
+ }
+]

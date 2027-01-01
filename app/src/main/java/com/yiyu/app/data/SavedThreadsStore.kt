@@ -145,4 +145,43 @@ class SavedThreadsStore(private val cache: DiskCache) {
             }
         }
     }
+
+    private fun ensureLoadedSyncLocked() {
+        if (!loadApplied) {
+            val diskList = parseSavedItemsJson(cache.readAnyAge(KEY))
+            val cur = _items.value
+            val fromDisk = if (clearAllBeforeLoad) emptyList() else diskList.filter { it.tid !in removedTidsBeforeLoad }
+            val merged = when {
+                cur.isEmpty() && !clearAllBeforeLoad -> fromDisk
+                else -> {
+                    val memTids = cur.mapTo(HashSet()) { it.tid }
+                    (cur + fromDisk.filter { it.tid !in memTids }).sortedByDescending { it.savedAtMs }.take(MAX)
+                }
+            }
+            _items.value = merged
+            if (merged != diskList) {
+                cache.write(KEY, savedItemsToJson(merged))
+            }
+            startedLoad = true
+            loadApplied = true
+            clearAllBeforeLoad = false
+            removedTidsBeforeLoad.clear()
+        }
+    }
+
+    fun snapshotForBackup(): List<SavedThreadItem> {
+        synchronized(lock) {
+            ensureLoadedSyncLocked()
+            return _items.value
+        }
+    }
+
+    fun importItems(items: List<SavedThreadItem>, replace: Boolean, max: Int = MAX) {
+        synchronized(lock) {
+            ensureLoadedSyncLocked()
+            val next = mergeSavedItems(_items.value, items, replace, max)
+            _items.value = next
+            cache.write(KEY, savedItemsToJson(next))
+        }
+    }
 }

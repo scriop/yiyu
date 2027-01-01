@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -139,15 +140,25 @@ fun MainShell(
     onOpenInjuriesHub: () -> Unit = {},
     onOpenPlayoffSim: () -> Unit = {},
     onOpenReminderHub: () -> Unit = {},
+    onOpenBackupRestore: () -> Unit = {},
+    externalPageRequest: androidx.compose.runtime.MutableState<Int?>? = null,
+    initialPageOverride: Int? = null,
 ) {
     val settings by settingsStore.settings.collectAsStateWithLifecycle()
     val colors = LiquidTheme.colors
     val pagerState = rememberPagerState(
         initialPage = remember {
-            resolveStartupPageIndex(settingsStore.settings.value.startupTab, settingsStore.settings.value.lastMainTab)
+            initialPageOverride ?: resolveStartupPageIndex(settingsStore.settings.value.startupTab, settingsStore.settings.value.lastMainTab)
         },
         pageCount = { 5 },
     )
+    remember {
+        val target = initialPageOverride
+        if (target != null && target in 0..4 && pagerState.currentPage != target) {
+            pagerState.requestScrollToPage(target)
+        }
+        true
+    }
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage to pagerState.isScrollInProgress }
             .distinctUntilChanged()
@@ -213,6 +224,16 @@ fun MainShell(
         reduceMotion = settings.motionReduced,
         position = pagerPosition,
     )
+    val externalPageTarget = externalPageRequest?.value
+    SideEffect {
+        if (externalPageTarget != null) {
+            if (externalPageTarget in 0..4) {
+                bottomLensState.cancelBridge()
+                pagerState.requestScrollToPage(externalPageTarget)
+            }
+            externalPageRequest.value = null
+        }
+    }
 
     fun handleTabClick(index: Int) {
         if (index == pagerState.settledPage && !pagerState.isScrollInProgress) {
@@ -350,6 +371,7 @@ fun MainShell(
                         onOpenDataCleanup = onOpenDataCleanup,
                         onOpenResultReminders = onOpenResultReminders,
                         onOpenReminderHub = onOpenReminderHub,
+                        onOpenBackupRestore = onOpenBackupRestore,
                     )
                 }
             }

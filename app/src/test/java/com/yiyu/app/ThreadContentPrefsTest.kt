@@ -146,7 +146,7 @@ class ThreadContentPrefsTest {
         val bNext = root.indexOf("entry<", bStart + 10)
         val bBlock = root.substring(bStart, if (bNext > bStart) bNext else bStart + 300)
         assertFalse(bBlock.contains("detailExpansion"))
-        assertEquals(15, root.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1)
+        assertEquals(16, root.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1)
         assertTrue(root.contains("entry<UsagePrefsRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion)"))
         assertTrue(root.contains("entry<TradeHubRoute> {"))
 

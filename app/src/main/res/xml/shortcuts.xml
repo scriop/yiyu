@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="match"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_match"
+        android:shortcutShortLabel="@string/shortcut_match_short"
+        android:shortcutLongLabel="@string/shortcut_match_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.yiyu.app"
+            android:targetClass="com.yiyu.app.MainActivity"
+            android:data="yiyu://shortcut/match" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="search"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutShortLabel="@string/shortcut_search_short"
+        android:shortcutLongLabel="@string/shortcut_search_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.yiyu.app"
+            android:targetClass="com.yiyu.app.MainActivity"
+            android:data="yiyu://shortcut/search" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="trade"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_trade"
+        android:shortcutShortLabel="@string/shortcut_trade_short"
+        android:shortcutLongLabel="@string/shortcut_trade_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.yiyu.app"
+            android:targetClass="com.yiyu.app.MainActivity"
+            android:data="yiyu://shortcut/trade" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="injuries"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_injury"
+        android:shortcutShortLabel="@string/shortcut_injuries_short"
+        android:shortcutLongLabel="@string/shortcut_injuries_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.yiyu.app"
+            android:targetClass="com.yiyu.app.MainActivity"
+            android:data="yiyu://shortcut/injuries" />
+    </shortcut>
+</shortcuts>

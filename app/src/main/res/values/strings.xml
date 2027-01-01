@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_match_short">比赛赛程</string>
+    <string name="shortcut_match_long">比赛与赛程</string>
+    <string name="shortcut_search_short">搜索球员</string>
+    <string name="shortcut_search_long">搜索球员</string>
+    <string name="shortcut_trade_short">交易流言</string>
+    <string name="shortcut_trade_long">交易与流言</string>
+    <string name="shortcut_injuries_short">伤病速览</string>
+    <string name="shortcut_injuries_long">伤病速览</string>
+</resources>

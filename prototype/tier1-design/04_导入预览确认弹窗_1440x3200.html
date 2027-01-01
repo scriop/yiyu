@@ -1,0 +1,69 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+
+.bottom-scrim{display:none;}
+.text2{color:#5A6069;}
+</style></head>
+<body><div class="screen"><div class="sb"><span>22:45</span><span style="font-size:10px;letter-spacing:0.5px">5G ▂▄▆ 100%</span></div>
+    <div style="position:absolute;left:0;right:0;top:24px;height:56px;padding:0 16px;display:flex;align-items:center;z-index:30;">
+      <div class="rbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg></div>
+      <div style="position:absolute;left:76px;right:76px;text-align:center;font-size:17px;line-height:22px;font-weight:600;color:#10141F;white-space:nowrap;">本地备份与恢复</div>
+    </div><div style="position:absolute;left:16px;right:16px;top:98px;display:flex;flex-direction:column;gap:12px;">
+<div class="glass-card" style="padding:14px 16px;border-radius:20px;">
+  <div style="font-size:13px;line-height:20px;color:#5A6069;">把关注、收藏与偏好打包成一个本地文件，可保存到系统目录或发送给另一台手机，全程不上传服务器。</div>
+</div>
+<div class="glass-card" style="padding:14px 16px;border-radius:20px;">
+  <div style="font-size:15px;line-height:20px;font-weight:600;margin-bottom:6px;">将备份的内容</div>
+  <div style="height:40px;display:flex;align-items:center;border-bottom:0.5px solid rgba(16,20,31,0.07);"><span style="font-size:14px;color:#10141F;">关注球队与球员</span><span style="margin-left:auto;font-size:13px;color:#5A6069;">1 队 · 2 人</span></div>
+  <div style="height:40px;display:flex;align-items:center;border-bottom:0.5px solid rgba(16,20,31,0.07);"><span style="font-size:14px;color:#10141F;">我的收藏与最近浏览</span><span style="margin-left:auto;font-size:13px;color:#5A6069;">12 帖 · 66 项</span></div>
+  <div style="height:40px;display:flex;align-items:center;border-bottom:0.5px solid rgba(16,20,31,0.07);"><span style="font-size:14px;color:#10141F;">搜索历史与标题屏蔽词</span><span style="margin-left:auto;font-size:13px;color:#5A6069;">本机全部</span></div>
+  <div style="height:40px;display:flex;align-items:center;border-bottom:0.5px solid rgba(16,20,31,0.07);"><span style="font-size:14px;color:#10141F;">开赛 / 完赛 / 交易提醒</span><span style="margin-left:auto;font-size:13px;color:#5A6069;">恢复后自动重排</span></div>
+  <div style="height:40px;display:flex;align-items:center;"><span style="font-size:14px;color:#10141F;">外观主题与联赛显示</span><span style="margin-left:auto;font-size:13px;color:#5A6069;">含液态玻璃设置</span></div>
+</div>
+<div class="glass-card" style="padding:14px 16px;border-radius:20px;">
+  <div style="font-size:15px;font-weight:600;margin-bottom:5px;">导出备份</div>
+  <div style="font-size:12px;line-height:18px;color:#5A6069;margin-bottom:12px;">生成带日期命名的 .json 文件，保存位置由你选择。</div>
+  <div style="height:44px;border-radius:22px;background:#C11010;color:#FFFFFF;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;">导出备份文件</div>
+</div>
+<div class="glass-card" style="padding:14px 16px;border-radius:20px;">
+  <div style="font-size:15px;font-weight:600;margin-bottom:5px;">从备份恢复</div>
+  <div style="font-size:12px;line-height:18px;color:#5A6069;margin-bottom:12px;">选择此前导出的 .json 文件，先预览内容再确认写入。</div>
+  <div style="height:44px;border-radius:22px;background:rgba(118,118,128,0.12);color:#10141F;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;">选择备份文件 (.json)</div>
+</div>
+<div style="font-size:11px;line-height:16px;color:#8E95A2;padding:0 4px;">首次启动免责同意状态、安装包与相册已存图片不包含在备份内。</div>
+</div>
+<div style="position:absolute;left:0;right:0;top:0;bottom:0;background:rgba(20,24,34,0.28);z-index:35;"></div>
+<div style="position:absolute;left:32px;right:32px;top:188px;background:#FAFBFD;border-radius:28px;box-shadow:0 20px 48px rgba(16,24,40,0.22);padding:20px;z-index:40;">
+  <div style="font-size:17px;line-height:22px;font-weight:600;color:#10141F;">确认恢复备份？</div>
+  <div style="background:rgba(118,118,128,0.09);border-radius:16px;padding:10px 12px;margin-top:12px;">
+    <div style="display:flex;justify-content:space-between;font-size:12px;line-height:20px;"><span style="color:#5A6069;">备份时间</span><span style="color:#10141F;font-weight:500;">2026-12-31 20:15</span></div>
+    <div style="display:flex;justify-content:space-between;font-size:12px;line-height:20px;"><span style="color:#5A6069;">App 版本</span><span style="color:#10141F;font-weight:500;">v1.1.1</span></div>
+    <div style="display:flex;justify-content:space-between;font-size:12px;line-height:20px;"><span style="color:#5A6069;">文件内容</span><span style="color:#10141F;font-weight:500;">关注 1队·2人 · 收藏 12帖</span></div>
+  </div>
+  <div style="font-size:13px;font-weight:600;color:#10141F;margin:14px 0 8px;">恢复方式</div>
+  <div style="margin-bottom:8px;border:1px solid #D8DFE8;border-radius:16px;padding:10px 12px;display:flex;align-items:center;background:rgba(255,255,255,0.9);"><div style="margin-right:10px;"><div style="width:20px;height:20px;border-radius:10px;background:#C11010;display:flex;align-items:center;justify-content:center;flex:none;"><div style="width:8px;height:8px;border-radius:4px;background:#FFF;"></div></div></div><div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:600;color:#10141F;">合并去重（推荐）</div><div style="font-size:11.5px;line-height:16px;color:#5A6069;margin-top:2px;">保留本机现有数据，重复项自动合并</div></div></div><div style="border:1px solid #D8DFE8;border-radius:16px;padding:10px 12px;display:flex;align-items:center;background:rgba(255,255,255,0.9);"><div style="margin-right:10px;"><div style="width:20px;height:20px;border-radius:10px;border:1.5px solid #B8C2CF;background:#FFF;flex:none;"></div></div><div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:600;color:#10141F;">完全覆盖</div><div style="font-size:11.5px;line-height:16px;color:#5A6069;margin-top:2px;">清空对应列表后写入备份内容</div></div></div>
+  <div style="display:flex;gap:10px;margin-top:18px;">
+    <div style="flex:1;height:44px;border-radius:22px;background:rgba(118,118,128,0.12);color:#10141F;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;">取消</div>
+    <div style="flex:1;height:44px;border-radius:22px;background:#C11010;color:#FFFFFF;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;">确认恢复</div>
+  </div>
+</div><div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>

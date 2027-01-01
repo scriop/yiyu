@@ -1,0 +1,96 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+
+.sub-top { position:absolute; left:0; right:0; top:24px; height:56px; padding:0 16px; display:flex; align-items:center; z-index:30; background:rgba(242,242,247,0.96); }
+.sub-title { position:absolute; left:72px; right:72px; text-align:center; font-size:17px; line-height:22px; font-weight:600; color:#10141F; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rbtn2 { width:44px; height:44px; border-radius:22px; background:#F9FAFD; border:1px solid #C4D0E2; display:inline-flex; align-items:center; justify-content:center; flex:none; }
+.g20 { background:rgba(255,255,255,0.97); border:0.5px solid #CFD8E4; border-radius:20px; }
+.g26 { background:rgba(255,255,255,0.97); border:0.5px solid #CFD8E4; border-radius:26px; }
+.ell { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hl { height:0.5px; background:rgba(196,208,226,0.75); }
+.cap { font-size:13px; font-weight:500; color:#8A9099; margin:12px 4px 6px; line-height:18px; }
+.foot { font-size:11.5px; line-height:17px; color:#8A9099; margin:6px 6px 0; }
+.sw { width:44px; height:26px; border-radius:13px; background:#C11010; position:relative; flex:none; }
+.sw i { position:absolute; top:2px; left:20px; width:22px; height:22px; border-radius:11px; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,0.18); }
+.ck { width:22px; height:22px; border-radius:11px; background:#C11010; color:#fff; font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; flex:none; }
+.ck.off { background:transparent; border:1.5px solid #B8C2D0; }
+.seg { height:44px; background:rgba(118,118,128,0.13); border-radius:22px; padding:4px; display:flex; }
+.seg-c { flex:1; border-radius:18px; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:500; color:#5A6069; }
+.seg-c.on { background:#F9FAFD; color:#C11010; font-weight:600; box-shadow:0 1px 3px rgba(16,24,32,0.08); }
+
+.bottom-scrim{display:none;}</style></head>
+<body><div class="screen"><div class="sb"><span>22:45</span><span style="font-size:10px;letter-spacing:0.5px">5G ▂▄▆ 100%</span></div><div class="sub-top"><div class="rbtn2"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></div><div class="sub-title">数据清理中心</div><div style="margin-left:auto;"></div></div>
+    <div style="position:absolute;left:16px;right:16px;top:100px;">
+      <div class="g20" style="height:52px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:15px;font-weight:600;">本机缓存总占用</span>
+        <span style="font-size:14px;color:#5A6069;font-variant-numeric:tabular-nums;">142.7 MB</span>
+      </div>
+
+      <div class="cap" style="display:flex;justify-content:space-between;"><span>放心清理</span><span style="font-weight:400;font-size:11px;">默认勾选</span></div>
+      <div class="g20">
+        <div style="min-height:58px;display:flex;align-items:center;padding:8px 14px;gap:10px;">
+      <div class="ck">✓</div>
+      <div style="flex:1;min-width:0;"><div class="ell" style="font-size:14px;font-weight:600;color:#10141F;">图片缓存</div><div class="ell" style="font-size:11px;color:#8A9099;margin-top:2px;">球员头像、球队 logo 与帖子图片</div></div>
+      <span style="font-size:12px;color:#5A6069;font-variant-numeric:tabular-nums;flex:none;margin-left:6px;">64.8 MB</span>
+    </div><div class="hl" style="margin-left:46px;"></div>
+        <div style="min-height:58px;display:flex;align-items:center;padding:8px 14px;gap:10px;">
+      <div class="ck">✓</div>
+      <div style="flex:1;min-width:0;"><div class="ell" style="font-size:14px;font-weight:600;color:#10141F;">比赛数据缓存</div><div class="ell" style="font-size:11px;color:#8A9099;margin-top:2px;">赛程、实时比分与胜率模型数据</div></div>
+      <span style="font-size:12px;color:#5A6069;font-variant-numeric:tabular-nums;flex:none;margin-left:6px;">38.2 MB</span>
+    </div><div class="hl" style="margin-left:46px;"></div>
+        <div style="min-height:58px;display:flex;align-items:center;padding:8px 14px;gap:10px;">
+      <div class="ck">✓</div>
+      <div style="flex:1;min-width:0;"><div class="ell" style="font-size:14px;font-weight:600;color:#10141F;">球员与球队资料缓存</div><div class="ell" style="font-size:11px;color:#8A9099;margin-top:2px;">详情、场均、热图与合同数据</div></div>
+      <span style="font-size:12px;color:#5A6069;font-variant-numeric:tabular-nums;flex:none;margin-left:6px;">21.6 MB</span>
+    </div><div class="hl" style="margin-left:46px;"></div>
+        <div style="min-height:58px;display:flex;align-items:center;padding:8px 14px;gap:10px;">
+      <div class="ck">✓</div>
+      <div style="flex:1;min-width:0;"><div class="ell" style="font-size:14px;font-weight:600;color:#10141F;">帖子与交易页面缓存</div><div class="ell" style="font-size:11px;color:#8A9099;margin-top:2px;">帖子网页、专区列表与交易记录缓存</div></div>
+      <span style="font-size:12px;color:#5A6069;font-variant-numeric:tabular-nums;flex:none;margin-left:6px;">3.8 MB</span>
+    </div>
+        <div style="padding:8px 14px 12px;">
+          <div style="height:44px;border-radius:22px;background:#C11010;color:#fff;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;">清理所选 128.4 MB</div>
+        </div>
+      </div>
+
+      <div class="cap" style="display:flex;justify-content:space-between;"><span>谨慎清理</span><span style="font-weight:400;font-size:11px;">默认不勾选</span></div>
+      <div class="g20">
+        <div style="min-height:58px;display:flex;align-items:center;padding:8px 14px;gap:10px;">
+      <div class="ck off"></div>
+      <div style="flex:1;min-width:0;"><div class="ell" style="font-size:14px;font-weight:600;color:#10141F;">机器翻译缓存</div><div class="ell" style="font-size:11px;color:#8A9099;margin-top:2px;">已译中文缓存，重翻再耗配额</div></div>
+      <span style="font-size:12px;color:#5A6069;font-variant-numeric:tabular-nums;flex:none;margin-left:6px;">4.1 MB</span>
+    </div><div class="hl" style="margin-left:46px;"></div>
+        <div style="min-height:58px;display:flex;align-items:center;padding:8px 14px;gap:10px;">
+      <div class="ck off"></div>
+      <div style="flex:1;min-width:0;"><div class="ell" style="font-size:14px;font-weight:600;color:#10141F;">海报临时分享文件</div><div class="ell" style="font-size:11px;color:#8A9099;margin-top:2px;">分享临时 PNG，不含相册原图</div></div>
+      <span style="font-size:12px;color:#5A6069;font-variant-numeric:tabular-nums;flex:none;margin-left:6px;">10.2 MB</span>
+    </div>
+        <div style="padding:8px 14px 12px;">
+          <div style="height:44px;border-radius:22px;background:rgba(118,118,128,0.12);color:#10141F;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;">清理谨慎项</div>
+        </div>
+      </div>
+
+      <div style="margin:10px 4px 0;padding:10px 12px;border-radius:14px;background:rgba(46,158,91,0.08);font-size:11px;line-height:17px;color:#2B7A4B;">
+        安全保障：所有清理项仅删除对应网络/图片缓存目录，绝不会删除我的收藏、最近浏览、关注、全部提醒设置、屏蔽词、阅读位置与外观偏好；点「谨慎清理」会先弹不可撤销确认框。
+      </div>
+    </div><div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>
