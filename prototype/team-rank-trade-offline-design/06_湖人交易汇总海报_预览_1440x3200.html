@@ -1,0 +1,86 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+
+.ch-bar{margin:0;height:44px;position:absolute;left:16px;right:16px;top:84px;}
+.sub-top{position:absolute;left:0;right:0;top:24px;height:56px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;z-index:30;background:linear-gradient(180deg,rgba(242,242,247,0.98) 0%,rgba(242,242,247,0.95) 75%,rgba(242,242,247,0) 100%);}
+.sub-title{position:absolute;left:50%;transform:translateX(-50%);font-size:17px;line-height:22px;font-weight:600;color:#10141F;white-space:nowrap;}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.seg-track{height:44px;border-radius:22px;background:rgba(118,118,128,0.14);padding:3px;display:flex;align-items:center;}
+.seg-opt{flex:1;height:38px;border-radius:19px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:500;color:#10141F;}
+.seg-opt.on{background:#F9FAFD;color:#10141F;font-weight:600;box-shadow:0 1px 3px rgba(16,24,32,0.10);}
+.drop-cap{height:32px;border-radius:16px;background:#F9FAFD;border:1px solid #C4D0E2;padding:0 10px;display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:#10141F;}
+.mini-seg{height:32px;border-radius:16px;background:rgba(120,120,128,0.12);padding:2px;display:flex;align-items:center;}
+.mini-seg span{height:28px;padding:0 12px;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:500;color:#616975;}
+.mini-seg span.on{background:#F9FAFD;color:#C11010;font-weight:600;box-shadow:0 1px 2px rgba(16,24,32,0.08);border:0.5px solid #E0E5EE;}
+.tcell{height:38px;display:flex;align-items:center;justify-content:center;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none;color:#10141F;}
+.thead{height:34px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:500;color:#616975;white-space:nowrap;flex:none;}
+.fade-r{position:absolute;right:0;top:0;bottom:0;width:22px;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,0.98) 90%);pointer-events:none;}
+.trk-cap{height:34px;border-radius:17px;display:inline-flex;align-items:center;gap:5px;padding:0 11px;font-size:13px;font-weight:500;white-space:nowrap;flex:none;}
+.trk-cap.on{background:#F9FAFD;border:1px solid #C4D0E2;color:#C11010;font-weight:600;}
+.trk-cap.off{background:rgba(120,120,128,0.11);color:#10141F;}
+.hair{height:0.5px;background:rgba(16,24,32,0.10);}
+.bottom-scrim{display:none;}</style></head>
+<body><div class="screen"><div class="sb"><span>22:45</span><span style="font-size:10px;letter-spacing:0.5px">5G ▂▄▆ 100%</span></div><div class="sub-top"><div class="rbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></div><span class="sub-title">交易汇总海报</span><div class="icon-row"><div style="width:44px;height:44px;flex:none;"></div></div></div><div style="position:absolute;left:0;right:0;top:104px;display:flex;flex-direction:column;align-items:center;"><div style="position:relative;width:340px;height:473px;overflow:hidden;border-radius:18px;box-shadow:0 4px 20px rgba(20,28,45,0.08);"><div style="position:absolute;left:0;top:0;width:1080px;height:1504px;background:#F2F2F7;transform:scale(0.3148148148148148);transform-origin:0 0;">
+    <div style="position:absolute;left:36px;top:36px;width:1008px;height:1432px;border-radius:56px;background:#FFFFFF;border:2px solid #E1E6EF;"></div>
+    <div style="position:absolute;left:80px;top:66px;font-size:40px;font-weight:700;color:#10141F;">湖人 · 交易动态汇总</div>
+    <div style="position:absolute;right:80px;top:76px;font-size:27px;color:#616975;">交易截止窗口追踪</div>
+    <img src="assets/logo_lal.png" style="position:absolute;left:80px;top:128px;width:76px;height:76px;border-radius:50%;object-fit:contain;background:#fff;" />
+    <div style="position:absolute;left:172px;top:138px;font-size:44px;font-weight:700;color:#10141F;">洛杉矶湖人</div>
+    <div style="position:absolute;left:172px;top:194px;font-size:25px;color:#616975;">交易达成与 Shams 爆料摘要</div>
+    <div style="position:absolute;right:80px;top:152px;font-size:28px;color:#C11010;font-weight:600;">距截止 42 天</div>
+
+    <div style="position:absolute;left:80px;top:232px;width:920px;height:2px;background:#E5E8EF;"></div>
+
+    <div style="position:absolute;left:80px;top:252px;width:306px;">
+      <div style="font-size:50px;font-weight:700;color:#C11010;line-height:62px;">2 <span style="font-size:26px;font-weight:500;color:#10141F;">笔</span></div>
+      <div style="font-size:25px;color:#616975;margin-top:4px;">交易达成</div></div>
+    <div style="position:absolute;left:387px;top:252px;width:306px;">
+      <div style="font-size:50px;font-weight:700;color:#10141F;line-height:62px;">2 <span style="font-size:26px;font-weight:500;color:#10141F;">条</span></div>
+      <div style="font-size:25px;color:#616975;margin-top:4px;">Shams 爆料</div></div>
+    <div style="position:absolute;left:694px;top:252px;width:306px;">
+      <div style="font-size:50px;font-weight:700;color:#10141F;line-height:62px;">42 <span style="font-size:26px;font-weight:500;color:#10141F;">天</span></div>
+      <div style="font-size:25px;color:#616975;margin-top:4px;">距 2月12日 交易截止</div></div>
+
+    <div style="position:absolute;left:80px;top:390px;width:920px;height:2px;background:#E5E8EF;"></div>
+
+    <div style="position:absolute;left:0;top:426px;width:1080px;height:312px;"><div style="position:absolute;left:80px;top:8px;font-size:25px;color:#616975;">2025年2月2日</div><div style="position:absolute;right:80px;top:8px;font-size:25px;color:#C11010;font-weight:600;">交易达成</div><img src="assets/logo_lal.png" style="position:absolute;left:80px;top:56px;width:64px;height:64px;border-radius:50%;object-fit:contain;background:#fff;" /><div style="position:absolute;left:158px;top:62px;font-size:36px;font-weight:700;line-height:52px;color:#10141F;">湖人 <span style="font-size:26px;font-weight:400;color:#616975;">得到</span></div><img src="assets/logo_dal.png" style="position:absolute;left:936px;top:56px;width:64px;height:64px;border-radius:50%;object-fit:contain;background:#fff;" /><div style="position:absolute;right:158px;top:62px;font-size:36px;font-weight:700;line-height:52px;color:#10141F;"><span style="font-size:26px;font-weight:400;color:#616975;">得到 </span>独行侠</div><div style="position:absolute;left:508px;top:56px;width:64px;height:64px;border-radius:32px;background:#F3F4F8;display:flex;align-items:center;justify-content:center;"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#C11010" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15m0 0l-4-4m4 4l-4 4M20 16H5m0 0l4-4m-4 4l4 4"/></svg></div><div style="position:absolute;left:80px;top:116px;width:390px;text-align:left;font-size:38px;font-weight:600;color:#10141F;line-height:48px;" class="ell">卢卡·东契奇</div><div style="position:absolute;left:610px;top:116px;width:390px;text-align:right;font-size:38px;font-weight:600;color:#10141F;line-height:48px;" class="ell">安东尼·戴维斯</div><div style="position:absolute;left:80px;top:166px;width:390px;text-align:left;font-size:38px;font-weight:600;color:#10141F;line-height:48px;" class="ell">克勒贝尔、莫里斯</div><div style="position:absolute;left:610px;top:166px;width:390px;text-align:right;font-size:38px;font-weight:600;color:#10141F;line-height:48px;" class="ell">克里斯蒂</div><div style="position:absolute;left:80px;top:216px;width:390px;text-align:left;font-size:38px;font-weight:600;color:#10141F;line-height:48px;" class="ell"></div><div style="position:absolute;left:610px;top:216px;width:390px;text-align:right;font-size:32px;font-weight:500;color:#616975;line-height:48px;" class="ell">2029 首轮签 ×1</div><div style="position:absolute;left:80px;top:310px;width:920px;height:2px;background:#E5E8EF;"></div></div>
+    <div style="position:absolute;left:0;top:758px;width:1080px;height:262px;"><div style="position:absolute;left:80px;top:8px;font-size:25px;color:#616975;">2024年12月30日</div><div style="position:absolute;right:80px;top:8px;font-size:25px;color:#C11010;font-weight:600;">交易达成</div><img src="assets/logo_lal.png" style="position:absolute;left:80px;top:56px;width:64px;height:64px;border-radius:50%;object-fit:contain;background:#fff;" /><div style="position:absolute;left:158px;top:62px;font-size:36px;font-weight:700;line-height:52px;color:#10141F;">湖人 <span style="font-size:26px;font-weight:400;color:#616975;">得到</span></div><img src="assets/logo_bkn.png" style="position:absolute;left:936px;top:56px;width:64px;height:64px;border-radius:50%;object-fit:contain;background:#fff;" /><div style="position:absolute;right:158px;top:62px;font-size:36px;font-weight:700;line-height:52px;color:#10141F;"><span style="font-size:26px;font-weight:400;color:#616975;">得到 </span>篮网</div><div style="position:absolute;left:508px;top:56px;width:64px;height:64px;border-radius:32px;background:#F3F4F8;display:flex;align-items:center;justify-content:center;"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#C11010" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15m0 0l-4-4m4 4l-4 4M20 16H5m0 0l4-4m-4 4l4 4"/></svg></div><div style="position:absolute;left:80px;top:116px;width:390px;text-align:left;font-size:38px;font-weight:600;color:#10141F;line-height:48px;" class="ell">芬尼-史密斯</div><div style="position:absolute;left:610px;top:116px;width:390px;text-align:right;font-size:38px;font-weight:600;color:#10141F;line-height:48px;" class="ell">拉塞尔、刘易斯</div><div style="position:absolute;left:80px;top:166px;width:390px;text-align:left;font-size:38px;font-weight:600;color:#10141F;line-height:48px;" class="ell">米尔顿</div><div style="position:absolute;left:610px;top:166px;width:390px;text-align:right;font-size:32px;font-weight:500;color:#616975;line-height:48px;" class="ell">次轮签 ×3</div></div>
+
+    <div style="position:absolute;left:80px;top:1042px;font-size:30px;font-weight:700;color:#10141F;">相关流言与爆料</div>
+    <div style="position:absolute;right:80px;top:1046px;font-size:23px;color:#616975;">Shams Charania · 译文摘要</div>
+
+    <div style="position:absolute;left:80px;top:1090px;width:920px;font-size:33px;line-height:46px;color:#10141F;">
+      <span style="color:#C11010;font-weight:700;">· </span>湖人、独行侠与爵士达成三方交易，东契奇前往洛杉矶，戴维斯转投达拉斯。
+    </div>
+    <div style="position:absolute;left:80px;top:1208px;width:920px;font-size:33px;line-height:46px;color:#10141F;">
+      <span style="color:#C11010;font-weight:700;">· </span>湖人持续评估阵容深度与侧翼补强方案，薪资匹配空间与选秀资产组合成为关注焦点。
+    </div>
+
+    <div style="position:absolute;left:80px;top:1320px;width:920px;font-size:24px;color:#616975;">机器翻译仅供参考 · 以官方公告为准 · 三方交易仅展示主双方筹码</div>
+
+    <div style="position:absolute;left:80px;top:1372px;width:920px;height:2px;background:#E5E8EF;"></div>
+    <img src="assets/brand.png" style="position:absolute;left:80px;top:1398px;width:64px;height:64px;border-radius:14px;" />
+    <div style="position:absolute;left:160px;top:1398px;font-size:34px;font-weight:700;color:#10141F;line-height:40px;">一域 <span style="font-size:26px;font-weight:500;color:#616975;">OneField</span></div>
+    <div style="position:absolute;left:160px;top:1442px;font-size:23px;color:#616975;">不止于比赛</div>
+    <div style="position:absolute;right:80px;top:1416px;font-size:24px;color:#616975;">非官方第三方客户端</div>
+    </div></div><div style="text-align:center;font-size:11px;color:#616975;margin-top:10px;">1080 × 1504 · 本地生成 · 色板跟随当前深浅主题</div></div><div style="position:absolute;left:16px;right:16px;bottom:34px;display:flex;gap:10px;"><div style="flex:1;height:48px;border-radius:24px;background:rgba(118,118,128,0.12);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:500;color:#10141F;">保存图片</div><div style="flex:1;height:48px;border-radius:24px;background:#E81313;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600;color:#FFFFFF;">分享图片</div></div><div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>
