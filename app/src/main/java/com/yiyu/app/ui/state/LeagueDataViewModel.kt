@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.yiyu.app.data.AppRepository
 import com.yiyu.app.data.AthleteSeasonStat
 import com.yiyu.app.data.LeagueStandingRow
+import com.yiyu.app.data.PlayerTeamExtraLogic
 import com.yiyu.app.data.parser.EspnParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -101,6 +102,29 @@ class LeagueDataViewModel(private val repo: AppRepository) : ViewModel() {
     private val soccerCache = HashMap<String, List<LeagueStandingRow>>()
     private val soccerLoadedOnce = mutableSetOf<String>()
     private var soccerJob: Job? = null
+
+    @set:JvmName("setTeamBoardModeInternal")
+    var teamBoardMode by mutableIntStateOf(0)
+        private set
+    var teamBoardYear by mutableIntStateOf(EspnParser.nbaSeasonYearFor(System.currentTimeMillis()))
+        private set
+    var teamBoardType by mutableIntStateOf(2)
+        private set
+    var teamBoardMaps by mutableStateOf<Map<String, Map<String, Double>>>(emptyMap())
+        private set
+    var teamBoardLoadedKey by mutableStateOf("")
+        private set
+    var teamBoardLoading by mutableStateOf(false)
+        private set
+    var teamBoardError by mutableStateOf(false)
+        private set
+    var teamBoardSortKey by mutableStateOf("avgPoints")
+        private set
+    var teamBoardSortAsc by mutableStateOf(false)
+        private set
+    private var teamBoardJob: Job? = null
+    private var teamBoardSeq = 0
+    private var teamBoardLoadingKey = ""
 
     init {
         loadNbaStandings(false)
@@ -227,11 +251,79 @@ class LeagueDataViewModel(private val repo: AppRepository) : ViewModel() {
         loadAthletes(cat.sortKey, false)
     }
 
+    fun setTeamBoardMode(mode: Int) {
+        teamBoardMode = mode.coerceIn(0, 1)
+        if (teamBoardMode == 1) ensureTeamBoardLoaded(false)
+    }
+
+    fun selectTeamBoardYear(y: Int) {
+        val curYear = EspnParser.nbaSeasonYearFor(System.currentTimeMillis())
+        if (y !in (curYear - 9)..curYear || y == teamBoardYear) return
+        teamBoardYear = y
+        ensureTeamBoardLoaded(false)
+    }
+
+    fun selectTeamBoardType(t: Int) {
+        if ((t != 2 && t != 3) || t == teamBoardType) return
+        teamBoardType = t
+        ensureTeamBoardLoaded(false)
+    }
+
+    fun setTeamBoardSort(key: String) {
+        if (key !in PlayerTeamExtraLogic.BYTEAM_BOARD_SORT_KEYS) return
+        if (teamBoardSortKey == key) {
+            teamBoardSortAsc = !teamBoardSortAsc
+        } else {
+            teamBoardSortKey = key
+            teamBoardSortAsc = (key == "avgTurnovers")
+        }
+    }
+
+    fun retryTeamBoard() {
+        ensureTeamBoardLoaded(force = true)
+    }
+
+    fun ensureTeamBoardLoaded(force: Boolean = false) {
+        val yr = teamBoardYear
+        val tp = teamBoardType
+        val key = "${yr}_${tp}"
+        if (!force && teamBoardLoadedKey == key && teamBoardMaps.isNotEmpty()) return
+        if (teamBoardJob?.isActive == true) {
+            if (!force && teamBoardLoadingKey == key) return
+            teamBoardJob?.cancel()
+        }
+        teamBoardLoadingKey = key
+        val seq = ++teamBoardSeq
+        teamBoardLoading = true
+        teamBoardJob = viewModelScope.launch {
+            try {
+                val res = try {
+                    repo.loadTeamByteamMaps(tp, yr, forceRefresh = force)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Exception) {
+                    emptyMap()
+                }
+                if (!isActive || seq != teamBoardSeq || yr != teamBoardYear || tp != teamBoardType) return@launch
+                if (res.isNotEmpty()) {
+                    teamBoardMaps = res
+                    teamBoardLoadedKey = key
+                    teamBoardError = false
+                } else if (!(teamBoardLoadedKey == key && teamBoardMaps.isNotEmpty())) {
+                    teamBoardError = true
+                }
+            } finally {
+                if (seq == teamBoardSeq) teamBoardLoading = false
+            }
+        }
+    }
+
     fun refresh() {
         if (selectedLeague == 0) {
             loadNbaStandings(true)
             loadStandingsDetail(standingsSeason, force = true)
             loadAthletes(activeStatSortKey, true)
+            if (teamBoardMode == 1) ensureTeamBoardLoaded(force = true)
         } else {
             loadSoccerStandings(LeagueTabs.getOrElse(selectedLeague) { LeagueTabs[1] }.second, force = true)
         }

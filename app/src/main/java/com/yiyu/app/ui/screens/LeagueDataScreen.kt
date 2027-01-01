@@ -68,6 +68,8 @@ import com.yiyu.app.data.EspnMatchMapping
 import com.yiyu.app.data.LeagueStandingRow
 import com.yiyu.app.data.NBA_STANDING_COLUMNS_EXTENDED
 import com.yiyu.app.data.NbaStandingsDetailLogic
+import com.yiyu.app.data.PlayerTeamExtraLogic
+import com.yiyu.app.data.TeamDirectory
 import com.yiyu.app.data.PlayoffBracketLogic
 import com.yiyu.app.data.SkeletonMetrics
 import com.yiyu.app.data.formatAthleteStatValue
@@ -87,6 +89,7 @@ import com.yiyu.app.ui.liquidglass.GlassChannelBar
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.LocalMotionReduced
+import com.yiyu.app.ui.liquidglass.LargeSegmentedControl
 import com.yiyu.app.ui.liquidglass.MainTabHeaderBar
 import com.yiyu.app.ui.liquidglass.TopBarIconButton
 import com.yiyu.app.ui.liquidglass.glassCard
@@ -152,6 +155,10 @@ fun LeagueDataContent(
     var leaderBmp by remember { mutableStateOf<Bitmap?>(null) }
     var leaderLoading by remember { mutableStateOf(false) }
     var leaderErr by remember { mutableStateOf(false) }
+
+    LaunchedEffect(vm.selectedLeague, vm.teamBoardMode) {
+        if (vm.selectedLeague == 0 && vm.teamBoardMode == 1) vm.ensureTeamBoardLoaded(false)
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -320,6 +327,16 @@ fun LeagueDataContent(
                 }
             }
 
+            item(key = "ld_board_type_seg", contentType = "seg") {
+                LargeSegmentedControl(
+                    options = listOf("球员榜", "球队榜"),
+                    selectedIndex = vm.teamBoardMode,
+                    onSelected = { vm.setTeamBoardMode(it) },
+                    modifier = Modifier.fillMaxWidth(),
+                    backdrop = null,
+                )
+            }
+            if (vm.teamBoardMode == 0) {
             item(key = "ld_nba_ath_cap", contentType = "cap") {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 6.dp),
@@ -422,6 +439,32 @@ fun LeagueDataContent(
 
             item(key = "ld_nba_note", contentType = "note") {
                 NoteText("球员榜为满足出场资格球员的赛季场均前 20 名。\n东/西部第 1–6 名为季后赛直通区（主色条），第 7–10 名为附加赛区（金色条）。统计仅供参考。")
+            }
+            } else {
+                item(key = "ld_team_board_filter", contentType = "seg") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ExtSeasonDropdown(
+                            selectedYear = vm.teamBoardYear,
+                            onSelect = { vm.selectTeamBoardYear(it) },
+                        )
+                        ExtRegPostSegment(
+                            selectedType = vm.teamBoardType,
+                            onSelect = { vm.selectTeamBoardType(it) },
+                            modifier = Modifier.width(176.dp),
+                            visualHeight = 32.dp,
+                        )
+                    }
+                }
+                item(key = "ld_team_board_table", contentType = "nba_table") {
+                    TeamByteamBoardCard(vm = vm, onOpenTeam = onOpenTeam)
+                }
+                item(key = "ld_team_board_note", contentType = "note") {
+                    NoteText("球队场均数据按联盟出赛场次统计；净胜为场均得失分差值，失误按越低越优排序。数据仅供参考。")
+                }
             }
         } else {
             val cur = LeagueTabs.getOrElse(vm.selectedLeague) { LeagueTabs[1] }
@@ -672,6 +715,203 @@ private fun NbaStandingDataRow(
                     else -> colors.text1
                 }
                 TextCell(vals[i], width = 42.dp, color = color, bold = i == 2, sizeSp = 12)
+            }
+        }
+    }
+}
+
+private val TEAM_BOARD_COLUMNS: List<Pair<String, String>> = listOf(
+    "avgPoints" to "得分",
+    "pointsAgainst" to "失分",
+    "avgPointsDifferential" to "净胜",
+    "fieldGoalPct" to "投篮",
+    "threePointFieldGoalPct" to "三分",
+    "freeThrowPct" to "罚球",
+    "avgRebounds" to "篮板",
+    "avgAssists" to "助攻",
+    "avgSteals" to "抢断",
+    "avgBlocks" to "盖帽",
+    "avgTurnovers" to "失误",
+    "gamesPlayed" to "场次",
+)
+
+private fun tbBoardText(color: Color, sp: Int, lh: Int, weight: FontWeight, tnum: Boolean = false): TextStyle =
+    TextStyle(
+        color = color,
+        fontSize = sp.sp,
+        lineHeight = lh.sp,
+        fontWeight = weight,
+        letterSpacing = 0.sp,
+        lineHeightStyle = LiquidLineHeightStyle,
+        fontFeatureSettings = if (tnum) "tnum" else null,
+    )
+
+private fun standingRowOf(teamId: String, map: Map<String, Double>, rank: Int): LeagueStandingRow {
+    val teamKey = TeamDirectory.keyForNbaEspnTeamId(teamId)
+    val cnName = TeamDirectory.cnNameForKey(teamKey).orEmpty().ifBlank { teamId }
+    val abbr = TeamDirectory.nbaEspnAbbrForTeamId(teamId).orEmpty()
+    val logoUrl = if (abbr.isNotBlank()) TeamDirectory.espnLogoUrlForNbaAbbr(abbr) else null
+    return LeagueStandingRow(
+        teamKey = teamKey,
+        espnTeamId = teamId,
+        nameCn = cnName,
+        nameEn = "",
+        abbr = abbr,
+        logoUrl = logoUrl,
+        groupLabel = "",
+        rank = rank,
+        wins = 0,
+        losses = 0,
+        draws = 0,
+        played = map["gamesPlayed"]?.toInt() ?: 0,
+        winPct = null,
+        gamesBack = null,
+        points = null,
+        goalDiff = null,
+        streak = null,
+    )
+}
+
+@Composable
+private fun TeamByteamBoardCard(vm: LeagueDataViewModel, onOpenTeam: (LeagueStandingRow) -> Unit) {
+    val colors = LiquidTheme.colors
+    val curKey = "${vm.teamBoardYear}_${vm.teamBoardType}"
+    val hasData = vm.teamBoardLoadedKey == curKey && vm.teamBoardMaps.isNotEmpty()
+    val hScroll = rememberScrollState()
+
+    if (!hasData) {
+        if (vm.teamBoardLoading || !vm.teamBoardError) {
+            Column(
+                modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(horizontal = 10.dp, vertical = 10.dp),
+            ) {
+                repeat(8) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(colors.innerFill),
+                    )
+                }
+            }
+        } else {
+            ErrorRetryCard(
+                message = "所选赛季阶段暂无球队数据",
+                onRetry = { vm.retryTeamBoard() },
+            )
+        }
+        return
+    }
+
+    val sortedIds = PlayerTeamExtraLogic.sortByteamTeamIds(vm.teamBoardMaps, vm.teamBoardSortKey, vm.teamBoardSortAsc)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassCard(20.dp)
+            .standingsHorizontalDragGuard(hScroll)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(28.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText("球队场均数据 · 共 ${sortedIds.size} 队", style = tbBoardText(colors.text1, 14, 20, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+            BasicText("点表头切换排序", style = tbBoardText(colors.text3, 11, 13, FontWeight.Normal), maxLines = 1, softWrap = false)
+        }
+        Row(modifier = Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.width(128.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.width(20.dp), contentAlignment = Alignment.Center) {
+                    BasicText("#", style = tbBoardText(colors.text3, 11, 13, FontWeight.Medium), maxLines = 1, softWrap = false)
+                }
+                Spacer(Modifier.width(38.dp))
+                BasicText("球队", style = tbBoardText(colors.text3, 11, 13, FontWeight.Medium), maxLines = 1, softWrap = false)
+            }
+            Row(modifier = Modifier.weight(1f).horizontalScroll(hScroll), verticalAlignment = Alignment.CenterVertically) {
+                TEAM_BOARD_COLUMNS.forEach { (key, label) ->
+                    val active = vm.teamBoardSortKey == key
+                    Box(
+                        modifier = Modifier
+                            .width(51.dp)
+                            .height(44.dp)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                            ) { vm.setTeamBoardSort(key) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = if (active) label + (if (vm.teamBoardSortAsc) " ↑" else " ↓") else label,
+                            style = tbBoardText(if (active) colors.accentText else colors.text3, 11, 13, if (active) FontWeight.SemiBold else FontWeight.Medium),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+            }
+        }
+        Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+
+        sortedIds.forEachIndexed { idx, teamId ->
+            val map = vm.teamBoardMaps[teamId].orEmpty()
+            val espnId = teamId
+            val logoUrl = TeamDirectory.espnLogoUrlForNbaAbbr(TeamDirectory.nbaEspnAbbrForTeamId(teamId)).takeIf { !it.isNullOrBlank() }
+            val cnName = TeamDirectory.cnNameForKey(TeamDirectory.keyForNbaEspnTeamId(teamId)).orEmpty().ifBlank { teamId }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .then(if (idx % 2 == 1) Modifier.background(colors.innerFill) else Modifier)
+                    .then(
+                        if (espnId.isNotBlank()) {
+                            Modifier.clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                            ) { onOpenTeam(standingRowOf(teamId, map, idx + 1)) }
+                        } else {
+                            Modifier
+                        },
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(modifier = Modifier.width(128.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.width(20.dp), contentAlignment = Alignment.Center) {
+                        BasicText(
+                            "${idx + 1}",
+                            style = tbBoardText(if (idx < 3) colors.text1 else colors.text3, 12, 16, if (idx < 3) FontWeight.SemiBold else FontWeight.Normal, tnum = true),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    MatchTeamBadge(logoUrl = logoUrl, teamName = cnName, size = 24.dp)
+                    Spacer(Modifier.width(8.dp))
+                    BasicText(
+                        cnName,
+                        modifier = Modifier.width(70.dp),
+                        style = tbBoardText(colors.text1, 12, 16, FontWeight.Medium),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        softWrap = false,
+                    )
+                }
+                Row(modifier = Modifier.weight(1f).horizontalScroll(hScroll), verticalAlignment = Alignment.CenterVertically) {
+                    TEAM_BOARD_COLUMNS.forEach { (key, _) ->
+                        val active = vm.teamBoardSortKey == key
+                        Box(modifier = Modifier.width(51.dp), contentAlignment = Alignment.Center) {
+                            BasicText(
+                                text = PlayerTeamExtraLogic.formatByteamBoardValue(map, key),
+                                style = tbBoardText(colors.text1, 12, 16, if (active) FontWeight.Bold else FontWeight.Medium, tnum = true),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
+                }
             }
         }
     }

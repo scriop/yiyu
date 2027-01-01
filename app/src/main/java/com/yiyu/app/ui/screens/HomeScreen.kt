@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +56,7 @@ import com.yiyu.app.ui.components.FeedSkeletonCard
 import com.yiyu.app.ui.components.MatchTeamBadge
 import com.yiyu.app.ui.components.PlayerHeadshotImage
 import com.yiyu.app.ui.components.liquidRowPress
+import com.yiyu.app.ui.components.pressScaleFeedback
 import com.yiyu.app.ui.components.pullToRefresh
 import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.liquidglass.solidGlassButton
@@ -62,7 +64,11 @@ import com.yiyu.app.ui.liquidglass.GlassChannelBar
 import com.yiyu.app.ui.liquidglass.MainTabHeaderBar
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.TopBarIconButton
+import com.yiyu.app.ui.navigation.MatchDetailRoute
+import com.yiyu.app.ui.navigation.PlayerDetailRoute
+import com.yiyu.app.ui.navigation.ThreadRoute
 import com.yiyu.app.ui.state.HomeViewModel
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 import kotlinx.coroutines.launch
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 
@@ -82,6 +88,7 @@ fun HomeContent(
     onOpenPlayer: (String) -> Unit = {},
     onOpenFollowHub: () -> Unit = {},
     onOpenMatchDetail: (com.yiyu.app.data.MatchItem) -> Unit = {},
+    matchRouteFor: (com.yiyu.app.data.MatchItem) -> MatchDetailRoute = { MatchDetailRoute.from(it, null) },
 ) {
     val state by vm.ui.collectAsStateWithLifecycle()
     val channels = state.visibleChannels.ifEmpty { AppRepository.HOME_CHANNELS }
@@ -172,11 +179,36 @@ fun HomeContent(
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                                 ) {
                                     items(items = followSched, key = { it.matchId }, contentType = { "follow_match_card" }) { m ->
+                                        val mRoute = matchRouteFor(m)
+                                        val cardSourceColor = run {
+                                            val l1 = LiquidTheme.colors.l1Bg
+                                            val bg = LiquidTheme.colors.bgBase
+                                            val a = l1.alpha.coerceIn(0f, 1f)
+                                            Color(
+                                                red = l1.red * a + bg.red * (1f - a),
+                                                green = l1.green * a + bg.green * (1f - a),
+                                                blue = l1.blue * a + bg.blue * (1f - a),
+                                                alpha = 1f,
+                                            )
+                                        }
                                         Column(
                                             modifier = Modifier
                                                 .width(170.dp)
+                                                .pressScaleFeedback(targetScale = 0.98f, enabled = !motionReduced)
+                                                .navTransitionSource(
+                                                    route = mRoute,
+                                                    cornerRadius = 20.dp,
+                                                    containerColor = cardSourceColor,
+                                                    sourceKey = "follow_match_${m.matchId}",
+                                                )
                                                 .glassCard(20.dp)
-                                                .liquidRowPress(RoundedCornerShape(20.dp), role = Role.Button) { onOpenMatchDetail(m) }
+                                                .clip(RoundedCornerShape(20.dp))
+                                                .clickable(
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                    indication = null,
+                                                    role = Role.Button,
+                                                    onClick = { onOpenMatchDetail(m) },
+                                                )
                                                 .padding(12.dp),
                                         ) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -210,41 +242,74 @@ fun HomeContent(
 
                 if (followPlayers.isNotEmpty()) {
                     item(key = "follow_players_card", contentType = "follow_players") {
-                        Column(modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(vertical = 4.dp)) {
-                            followPlayers.forEachIndexed { idx, st ->
-                                if (idx > 0) {
-                                    Box(modifier = Modifier.fillMaxWidth().padding(start = 66.dp).height(0.5.dp).background(LiquidTheme.colors.hairline))
-                                }
-                                val tagColor = when (st.tagType) {
-                                    0 -> androidx.compose.ui.graphics.Color(0xFF2E9E5B)
-                                    1 -> LiquidTheme.colors.gold
-                                    else -> LiquidTheme.colors.accentText
-                                }
-                                Row(
+                        val playerSourceColor = run {
+                            val l1 = LiquidTheme.colors.l1Bg
+                            val bg = LiquidTheme.colors.bgBase
+                            val a = l1.alpha.coerceIn(0f, 1f)
+                            Color(
+                                red = l1.red * a + bg.red * (1f - a),
+                                green = l1.green * a + bg.green * (1f - a),
+                                blue = l1.blue * a + bg.blue * (1f - a),
+                                alpha = 1f,
+                            )
+                        }
+                        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            followPlayers.forEach { st ->
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(min = 60.dp)
-                                        .liquidRowPress(RoundedCornerShape(0.dp), role = Role.Button) { onOpenPlayer(st.athleteId) }
-                                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
+                                        .then(
+                                            if (st.athleteId.isNotBlank()) {
+                                                Modifier.navTransitionSource(
+                                                    route = PlayerDetailRoute(st.athleteId),
+                                                    cornerRadius = 20.dp,
+                                                    containerColor = playerSourceColor,
+                                                    sourceKey = "follow_player_${st.athleteId}",
+                                                )
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
+                                        .glassCard(20.dp)
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .then(
+                                            if (st.athleteId.isNotBlank()) {
+                                                Modifier.liquidRowPress(RoundedCornerShape(20.dp), role = Role.Button) { onOpenPlayer(st.athleteId) }
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
                                 ) {
-                                    PlayerHeadshotImage(
-                                        athleteId = st.athleteId,
-                                        url = st.headshotUrl,
-                                        modifier = Modifier.size(40.dp).clip(CircleShape),
-                                    )
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        BasicText(st.name, style = TextStyle(color = LiquidTheme.colors.text1, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Spacer(Modifier.height(2.dp))
-                                        BasicText(st.detail, style = TextStyle(color = LiquidTheme.colors.text2, fontSize = 11.sp, fontWeight = FontWeight.Normal, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    val tagColor = when (st.tagType) {
+                                        0 -> Color(0xFF2E9E5B)
+                                        1 -> LiquidTheme.colors.gold
+                                        else -> LiquidTheme.colors.accentText
                                     }
-                                    Spacer(Modifier.width(8.dp))
-                                    Box(
-                                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(tagColor.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 4.dp),
-                                        contentAlignment = Alignment.Center,
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 60.dp)
+                                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        BasicText(st.tag, style = TextStyle(color = tagColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 14.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle), maxLines = 1, softWrap = false)
+                                        PlayerHeadshotImage(
+                                            athleteId = st.athleteId,
+                                            url = st.headshotUrl,
+                                            modifier = Modifier.size(40.dp).clip(CircleShape),
+                                        )
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            BasicText(st.name, style = TextStyle(color = LiquidTheme.colors.text1, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Spacer(Modifier.height(2.dp))
+                                            BasicText(st.detail, style = TextStyle(color = LiquidTheme.colors.text2, fontSize = 11.sp, fontWeight = FontWeight.Normal, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                        Spacer(Modifier.width(8.dp))
+                                        Box(
+                                            modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(tagColor.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 4.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            BasicText(st.tag, style = TextStyle(color = tagColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 14.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle), maxLines = 1, softWrap = false)
+                                        }
                                     }
                                 }
                             }
@@ -269,6 +334,7 @@ fun HomeContent(
                             teamShort = row.teamShort,
                             logoUrl = null,
                             motionReduced = motionReduced,
+                            expansionRoute = ThreadRoute(row.item.tid),
                             onClick = { onOpenThread(row.item.tid) },
                         )
                     }

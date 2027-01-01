@@ -378,7 +378,7 @@ class IterBatch2LogicTest {
         assertTrue(rh.contains("item(key = \"rh_group_pre\"") && rh.contains("item(key = \"rh_group_res\""))
 
         val root = readMain("com/yiyu/app/AppRoot.kt")
-        assertEquals(16, root.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1)
+        assertEquals(17, root.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1)
         assertTrue(root.contains("entry<TradeSimRoute> { TradeSimScreen(repo = repo, onBack = pop) }"))
 
         val pureFiles = listOf(
@@ -434,6 +434,6 @@ class IterBatch2LogicTest {
         assertFalse(gaBlock.contains("首页顶栏展示"))
 
         val root = readMain("com/yiyu/app/AppRoot.kt")
-        assertEquals(16, root.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1)
+        assertEquals(17, root.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1)
     }
 }

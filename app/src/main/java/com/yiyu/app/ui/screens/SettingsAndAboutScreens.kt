@@ -668,7 +668,7 @@ fun DataSourcesScreen(onBack: () -> Unit) {
                     SettingLabel("球队、球员与热区数据")
                     Spacer(Modifier.height(10.dp))
                     BasicText(
-                        "积分排名（含赛区 13 列）、球员与球队场均榜单、逐场日志、伤停与伤病速览、赛后技术统计来自 ESPN 公开接口；虎扑补充中文名与合同明细，并提供 14 区投篮热区、球员基础/进阶与生涯极值、队史与退役球衣公开数据；散点图坐标来自 ESPN。",
+                        "积分排名（含赛区 13 列）、球员与球队场均榜单、逐场日志、伤停与伤病速览、赛后技术统计来自 ESPN 公开接口；虎扑补充中文名与球员个人页的合同明细，并提供 14 区投篮热区、球员基础/进阶与生涯极值、队史与退役球衣公开数据；散点图坐标来自 ESPN。",
                         style = TextStyle(color = colors.text1, fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                     )
                 }
@@ -697,10 +697,10 @@ fun DataSourcesScreen(onBack: () -> Unit) {
                         .glassCard(26.dp)
                         .padding(18.dp),
                 ) {
-                    SettingLabel("交易模拟（薪资与选秀资产）")
+                    SettingLabel("球队薪资与交易模拟台账")
                     Spacer(Modifier.height(10.dp))
                     BasicText(
-                        "按需读取 SalarySwish（salaryswish.com）公开球队台账并缓存：标准/双向人数与薪资、死钱与帽占、工资帽/奢侈税/一土二土空间、硬帽状态、交易特例余额与到期日、未来 7 年选秀权及保护/互换/条件说明。规则公式参考 2023 年 NBA 劳资协议公开条款与 Fanspo 公开规则手册（三档匹配、帽下空间、硬帽与禁聚合、Stepien 规则）。模拟结果仅供娱乐参考，以官方公告为准。",
+                        "按需读取 SalarySwish（salaryswish.com）公开球队合同台账并本地缓存，供球队详情「薪资」页与交易模拟共用：标准/双向合同人数与薪资、死钱与名单帽占、工资帽/奢侈税/一土二土线与空间、硬帽状态、交易特例（TPE）余额与到期日、合同覆盖年限及球员/球队选项标记（P/T），以及未来 7 年选秀权归属、保护与互换条件。两处页面共用同一份台账缓存与同一项更新频率设置（前台按需拉取，默认缓存 12 小时，可选立即更新或 6/12/24 小时有效，不做后台定时唤醒）；球员行跳转详情所用的球员 ID 与球衣号辅助参考 ESPN 公开阵容名单。交易模拟规则公式参考 NBA 劳资协议公开条款与 Fanspo 公开规则手册。台账与模拟结果仅供对照和娱乐参考，以球队官方公告为准。",
                         style = TextStyle(color = colors.text1, fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                     )
                 }

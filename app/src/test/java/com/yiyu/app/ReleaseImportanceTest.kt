@@ -92,7 +92,7 @@ class ReleaseImportanceTest {
         assertEquals(ReleaseImportance.RECOMMENDED, importanceFromId("bad"))
         assertEquals(ReleaseImportance.RECOMMENDED, importanceFromId(null))
 
-        assertEquals(9, BUILT_IN_VERSION_LOGS.size)
+        assertEquals(10, BUILT_IN_VERSION_LOGS.size)
         val validLevels = setOf("major", "recommended", "minor")
         for (e in BUILT_IN_VERSION_LOGS) {
             assertTrue(e.level in validLevels)

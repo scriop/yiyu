@@ -702,6 +702,52 @@ object PlayerTeamExtraLogic {
         return pts - diff
     }
 
+    val BYTEAM_BOARD_SORT_KEYS: Set<String> = setOf(
+        "avgPoints", "pointsAgainst", "avgPointsDifferential", "fieldGoalPct",
+        "threePointFieldGoalPct", "freeThrowPct", "avgRebounds", "avgAssists",
+        "avgSteals", "avgBlocks", "avgTurnovers", "gamesPlayed",
+    )
+
+    fun byteamMetricValue(map: Map<String, Double>, key: String): Double? {
+        if (key == "pointsAgainst") return byteamPointsAgainst(map)
+        return map[key]?.takeIf { !it.isNaN() }
+    }
+
+    fun sortByteamTeamIds(allMaps: Map<String, Map<String, Double>>, sortKey: String, ascending: Boolean): List<String> {
+        val nonNull = ArrayList<Pair<String, Double>>()
+        val nullIds = ArrayList<String>()
+        for ((id, m) in allMaps) {
+            val gp = m["gamesPlayed"] ?: continue
+            if (gp.isNaN() || gp <= 0.0) continue
+            val v = byteamMetricValue(m, sortKey)
+            if (v == null || v.isNaN()) nullIds.add(id) else nonNull.add(id to v)
+        }
+        val valueCmp = if (ascending) {
+            compareBy<Pair<String, Double>> { it.second }
+        } else {
+            compareByDescending<Pair<String, Double>> { it.second }
+        }
+        val sortedNonNull = nonNull.sortedWith(
+            valueCmp
+                .thenByDescending { allMaps[it.first]?.get("avgPoints") ?: Double.NEGATIVE_INFINITY }
+                .thenBy { it.first },
+        ).map { it.first }
+        val sortedNull = nullIds.sortedWith(
+            compareByDescending<String> { allMaps[it]?.get("avgPoints") ?: Double.NEGATIVE_INFINITY }.thenBy { it },
+        )
+        return sortedNonNull + sortedNull
+    }
+
+    fun formatByteamBoardValue(map: Map<String, Double>, key: String): String {
+        val v = byteamMetricValue(map, key) ?: return "—"
+        return when {
+            key.endsWith("Pct") -> formatByteamPct(v)
+            key == "avgPointsDifferential" -> formatSigned1(v)
+            key == "gamesPlayed" -> v.toInt().toString()
+            else -> formatByteamAvg(v)
+        }
+    }
+
     // endregion
 
     // region 历史赛季战绩与统计
@@ -899,6 +945,70 @@ object PlayerTeamExtraLogic {
         }
         return raw.distinctBy { it.athleteId }
     }
+
+    data class TeamSalaryRow(
+        val rowKey: String = "",
+        val athleteId: String = "",
+        val nameEn: String = "",
+        val jersey: String = "",
+        val positionAbbr: String = "",
+        val salary: Long = 0L,
+        val yearsCovered: Int = 0,
+        val optionLabel: String = "",
+        val fromSwish: Boolean = false,
+    )
+
+    private val TRAILING_JR_SUFFIX_RE = Regex("""(jr|ii|iii|iv)$""")
+
+    private fun suffixlessPlayerKey(raw: String): String =
+        PlayerNameDictionary.normalizePlayerKey(raw).replace(TRAILING_JR_SUFFIX_RE, "")
+
+    fun buildTeamSalaryRowsFromSwish(asset: SwTeamAsset, roster: List<RosterSalaryEntry>): List<TeamSalaryRow> {
+        val mainMap = roster.associateBy { PlayerNameDictionary.normalizePlayerKey(it.nameEn) }
+        val subMap = HashMap<String, RosterSalaryEntry>()
+        for ((k, list) in roster.groupBy { suffixlessPlayerKey(it.nameEn) }) {
+            if (k.isNotEmpty() && list.map { it.athleteId }.distinct().size == 1) subMap[k] = list.first()
+        }
+        return asset.players.filter { it.salary > 0L }.sortedByDescending { it.salary }.map { p ->
+            val norm = PlayerNameDictionary.normalizePlayerKey(p.firstLastEn)
+            val matched = mainMap[norm] ?: subMap[suffixlessPlayerKey(p.firstLastEn)]
+            TeamSalaryRow(
+                rowKey = matched?.athleteId?.takeIf { a -> a.isNotBlank() } ?: p.id.ifBlank { norm },
+                athleteId = matched?.athleteId.orEmpty(),
+                nameEn = p.firstLastEn,
+                jersey = matched?.jersey.orEmpty(),
+                positionAbbr = p.positionAbbr.ifBlank { matched?.positionAbbr.orEmpty() },
+                salary = p.salary,
+                yearsCovered = p.yearsCovered,
+                optionLabel = p.optionLabel,
+                fromSwish = true,
+            )
+        }.distinctBy { it.rowKey }
+    }
+
+    fun buildFallbackSalaryRows(roster: List<RosterSalaryEntry>): List<TeamSalaryRow> =
+        roster.filter { (it.salary ?: 0L) > 0L }.sortedByDescending { it.salary ?: 0L }.map { entry ->
+            TeamSalaryRow(
+                rowKey = entry.athleteId.ifBlank { PlayerNameDictionary.normalizePlayerKey(entry.nameEn) },
+                athleteId = entry.athleteId,
+                nameEn = entry.nameEn,
+                jersey = entry.jersey,
+                positionAbbr = entry.positionAbbr,
+                salary = entry.salary ?: 0L,
+                yearsCovered = 0,
+                optionLabel = "",
+                fromSwish = false,
+            )
+        }.distinctBy { it.rowKey }
+
+    fun hardCapLabel(level: Int): String = when (level) {
+        1 -> "第一土豪线硬帽"
+        2 -> "第二土豪线硬帽"
+        else -> "未触发硬帽"
+    }
+
+    fun apronRoomText(line: Long, payroll: Long): String =
+        if (line - payroll >= 0L) "剩 $${formatM(line - payroll)}M" else "超 $${formatM(payroll - line)}M"
 
     // endregion
 

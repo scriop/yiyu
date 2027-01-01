@@ -378,7 +378,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         onOpenAbout = { if (backStack.lastOrNull() !is AboutRoute) backStack.add(AboutRoute) },
                                         onOpenLogin = { backStack.add(LoginRoute) },
                                         onOpenMatchFilter = { if (backStack.lastOrNull() !is TeamFilterRoute) backStack.add(TeamFilterRoute) },
-                                        onOpenPlayer = { pid -> backStack.add(PlayerDetailRoute(pid)) },
+                                        onOpenPlayer = { pid -> if (pid.isNotBlank() && backStack.lastOrNull() !is PlayerDetailRoute) backStack.add(PlayerDetailRoute(pid)) },
                                         onOpenTeam = { r -> backStack.add(TeamDetailRoute(r.espnTeamId, r.nameCn, r.logoUrl)) },
                                         onOpenUsagePrefs = { if (backStack.lastOrNull() !is UsagePrefsRoute) backStack.add(UsagePrefsRoute) },
                                         onOpenTeamRoute = { r -> backStack.add(r) },
@@ -450,7 +450,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                     )
                                 }
 
-                                entry<PlayerDetailRoute> { key ->
+                                entry<PlayerDetailRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion) { key ->
                                     val vm: PlayerDetailViewModel = viewModel(
                                         key = "player_${key.athleteId}",
                                         factory = SimpleVmFactory { PlayerDetailViewModel(repo, key.athleteId) },

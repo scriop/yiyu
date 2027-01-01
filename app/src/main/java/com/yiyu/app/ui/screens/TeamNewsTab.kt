@@ -270,6 +270,7 @@ internal fun TeamNewsCard(
     logoUrl: String?,
     motionReduced: Boolean,
     onClick: () -> Unit,
+    expansionRoute: ThreadRoute? = null,
 ) {
     val colors = LiquidTheme.colors
     val threadSourceColor = run {
@@ -288,7 +289,7 @@ internal fun TeamNewsCard(
         modifier = Modifier
             .pressScaleFeedback(targetScale = 0.98f, enabled = !motionReduced)
             .navTransitionSource(
-                route = ThreadRoute(item.tid, "篮球资讯"),
+                route = expansionRoute ?: ThreadRoute(item.tid, "篮球资讯"),
                 cornerRadius = 16.dp,
                 containerColor = threadSourceColor,
                 sourceKey = "thread_${item.tid}",

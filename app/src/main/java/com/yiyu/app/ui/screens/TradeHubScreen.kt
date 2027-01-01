@@ -117,10 +117,52 @@ import com.yiyu.app.ui.navigation.TeamDetailRoute
 import com.yiyu.app.ui.state.TradeHubViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.graphics.Brush
+import com.yiyu.app.data.TradeRuleEngine
+import com.yiyu.app.poster.TeamTradeSummaryPosterData
+import com.yiyu.app.poster.buildTeamTradeSummaryData
+import com.yiyu.app.poster.renderTeamTradeSummaryPoster
+import com.yiyu.app.ui.components.liquidButtonPress
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+
+@Composable
+private fun TradeQuickChip(
+    label: String,
+    logoUrl: String?,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = LiquidTheme.colors
+    Box(
+        modifier = Modifier.heightIn(min = 44.dp).liquidRowPress(Capsule(), role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .height(34.dp)
+                .then(if (selected) Modifier.solidGlassButton(Capsule()) else Modifier.background(colors.innerFill, Capsule()))
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (!logoUrl.isNullOrBlank()) {
+                MatchTeamBadge(logoUrl = logoUrl, teamName = label, size = 18.dp)
+                Spacer(Modifier.width(6.dp))
+            }
+            BasicText(
+                label,
+                style = thText(if (selected) colors.accentText else colors.text1, 13, 18, if (selected) FontWeight.SemiBold else FontWeight.Medium),
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
+}
 
 private fun thText(
     color: Color,
@@ -166,6 +208,35 @@ fun TradeHubScreen(
     var shLoading by remember { mutableStateOf(false) }
     var shErr by remember { mutableStateOf(false) }
     var shTick by remember { mutableIntStateOf(0) }
+
+    var summarySpec by remember { mutableStateOf<TeamTradeSummaryPosterData?>(null) }
+    var sBmp by remember { mutableStateOf<Bitmap?>(null) }
+    var sLoading by remember { mutableStateOf(false) }
+    var sErr by remember { mutableStateOf(false) }
+    var sTick by remember { mutableIntStateOf(0) }
+
+    var nowTick by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000L)
+            nowTick = System.currentTimeMillis()
+        }
+    }
+    val daysLeft = remember(nowTick) { TradeHubLogic.daysUntilTradeDeadline(nowTick) }
+
+    LaunchedEffect(summarySpec, sTick, colors.isDark) {
+        val spec = summarySpec ?: return@LaunchedEffect
+        try {
+            sBmp = renderTeamTradeSummaryPoster(context, spec, dark = colors.isDark)
+            sErr = false
+            sLoading = false
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            sErr = true
+            sLoading = false
+        }
+    }
 
     LaunchedEffect(shareEntry, shTick) {
         val e = shareEntry
@@ -381,6 +452,151 @@ fun TradeHubScreen(
                 }
             }
 
+            val dl = daysLeft
+            if (dl != null) {
+                item(key = "th_deadline_bar", contentType = "card") {
+                    val parts = TradeRuleEngine.DEADLINE_BJ.split("-")
+                    val dateTxt = "${parts.getOrNull(1)?.toIntOrNull() ?: 0}月${parts.getOrNull(2)?.toIntOrNull() ?: 0}日"
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(50.dp).glassCard(20.dp).padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AppIcon(pathData = AppIcons.Calendar, tint = colors.accentText, size = 17.dp)
+                        Spacer(Modifier.width(8.dp))
+                        BasicText(
+                            "交易截止日 · $dateTxt",
+                            style = thText(colors.text1, 14, 20, FontWeight.SemiBold),
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        if (dl > 0) {
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                BasicText("还剩", style = thText(colors.text3, 12, 16), maxLines = 1, softWrap = false)
+                                Spacer(Modifier.width(4.dp))
+                                BasicText("$dl", style = thText(colors.accentText, 17, 22, FontWeight.Bold).copy(fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false)
+                                Spacer(Modifier.width(2.dp))
+                                BasicText("天", style = thText(colors.accentText, 12, 16, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+                            }
+                        } else {
+                            BasicText("今天截止", style = thText(colors.accentText, 15, 20, FontWeight.Bold), maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+            }
+
+            item(key = "th_team_quick_strip", contentType = "seg") {
+                Box(modifier = Modifier.fillMaxWidth().height(44.dp)) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        contentPadding = PaddingValues(0.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        item(key = "qt_all", contentType = "qt_chip") {
+                            TradeQuickChip(label = "全部", logoUrl = null, selected = ui.teamKeys.isEmpty() && !ui.followOnly, onClick = { vm.clearTeamSelection() })
+                        }
+                        item(key = "qt_follow", contentType = "qt_chip") {
+                            TradeQuickChip(label = "关注", logoUrl = null, selected = ui.followOnly, onClick = { vm.setFollowOnlyQuick(!ui.followOnly) })
+                        }
+                        items(items = TradeHubLogic.quickTrackTeamPool(), key = { it.first }, contentType = { "qt_team_chip" }) { (tk, label, logo) ->
+                            TradeQuickChip(
+                                label = label,
+                                logoUrl = logo,
+                                selected = ui.teamKeys.contains(tk),
+                                onClick = { vm.toggleSingleTeamKey(tk) },
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .width(24.dp)
+                            .height(44.dp)
+                            .background(Brush.horizontalGradient(listOf(colors.bgBase.copy(alpha = 0f), colors.bgBase))),
+                    )
+                }
+            }
+
+            if (ui.teamKeys.size == 1 && !ui.followOnly) {
+                item(key = "th_team_summary_card", contentType = "card") {
+                    val tk = ui.teamKeys.first()
+                    val poolItem = remember(tk) { TradeHubLogic.quickTrackTeamPool().firstOrNull { it.first == tk } }
+                    val teamCn = poolItem?.second ?: TeamDirectory.cnNameForKey(tk).orEmpty()
+                    val teamLogo = poolItem?.third ?: TradeHubLogic.nbaLogoUrlForKey(tk)
+                    val tCount = ui.trades.count { it.entryType == "trade" && tk in listOf(it.teamAKey, it.teamBKey) }
+                    val oCount = ui.trades.count { it.entryType == "official_other" && tk in listOf(it.teamAKey, it.teamBKey) }
+                    val sCount = ui.shams.count { it.entryType == "shams" && tk in it.relatedTeamKeys }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .glassCard(20.dp)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            MatchTeamBadge(logoUrl = teamLogo, teamName = teamCn, size = 28.dp)
+                            Spacer(Modifier.width(8.dp))
+                            BasicText(
+                                "$teamCn · 交易动态汇总",
+                                style = thText(colors.text1, 15, 20, FontWeight.SemiBold),
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                softWrap = false,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier.heightIn(min = 44.dp).liquidButtonPress {
+                                    val spec = buildTeamTradeSummaryData(
+                                        teamKey = tk,
+                                        teamCn = teamCn,
+                                        teamLogoUrl = teamLogo,
+                                        trades = ui.trades,
+                                        shams = ui.shams,
+                                        translations = ui.translations,
+                                        daysLeft = daysLeft,
+                                    )
+                                    if (spec == null) {
+                                        LiquidToastBus.show("当前暂无该队可汇总的海报条目")
+                                    } else {
+                                        sBmp = null
+                                        sErr = false
+                                        sLoading = true
+                                        sTick++
+                                        summarySpec = spec
+                                    }
+                                },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    modifier = Modifier.height(32.dp).solidGlassButton(Capsule()).padding(horizontal = 12.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    BasicText("生成海报", style = thText(colors.accentText, 12, 16, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        BasicText(
+                            "交易达成 $tCount 笔 · Shams 爆料 $sCount 条 · 官方变动 $oCount 条",
+                            style = thText(colors.text1, 12, 16, FontWeight.Medium),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        BasicText(
+                            "统计已加载全部类型 · 下方列表随上方分段筛选",
+                            style = thText(colors.text3, 11, 13),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            softWrap = false,
+                        )
+                    }
+                }
+            }
+
             val allEmpty = ui.trades.isEmpty() && ui.shams.isEmpty()
             val bothFailed = ui.txFailed && ui.shamsFailed && allEmpty
             if ((ui.txFailed || ui.shamsFailed) && !bothFailed) {
@@ -530,6 +746,23 @@ fun TradeHubScreen(
                 shTick++
             },
             onDismiss = { shareEntry = null },
+        )
+    }
+
+    summarySpec?.let { sp ->
+        PosterPreviewDialog(
+            title = "球队交易汇总海报",
+            bitmap = sBmp,
+            loading = sLoading,
+            error = sErr,
+            fileNameHint = "${sp.teamCn}_交易汇总海报",
+            onRetry = {
+                sBmp = null
+                sErr = false
+                sLoading = true
+                sTick++
+            },
+            onDismiss = { summarySpec = null },
         )
     }
 

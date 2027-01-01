@@ -14,6 +14,9 @@ data class SwPlayer(
     val firstLastEn: String = "",
     val salary: Long = 0L,
     val originSlug: String = "",
+    val yearsCovered: Int = 0,
+    val optionLabel: String = "",
+    val positionAbbr: String = "",
 )
 
 @Serializable
@@ -52,6 +55,10 @@ data class SwTeamAsset(
 )
 
 object SalarySwishParser {
+    private val SAL_RE = Regex("""\$([\d,]+)""")
+    private val P_OPT_RE = Regex("""^P(?=\s|\$)""")
+    private val T_OPT_RE = Regex("""^T(?=\s|\$)""")
+
     private val SLUG_BY_KEY: Map<String, String> = mapOf(
         "nba:ATL" to "hawks", "nba:BOS" to "celtics", "nba:BKN" to "nets", "nba:CHA" to "hornets",
         "nba:CHI" to "bulls", "nba:CLE" to "cavaliers", "nba:DAL" to "mavericks", "nba:DEN" to "nuggets",
@@ -133,11 +140,36 @@ object SalarySwishParser {
             } else {
                 rawName
             }
-            val salMatch = Regex("""\$([\d,]+)""").find(tds[seasonIdx].text()) ?: continue
+            val salMatch = SAL_RE.find(tds[seasonIdx].text()) ?: continue
             val salary = salMatch.groupValues[1].replace(",", "").toLongOrNull() ?: continue
             if (salary <= 0L) continue
+            val posAbbr = tds.getOrNull(4)?.text()?.trim()?.substringBefore(',')?.trim().orEmpty().take(4)
+            var covered = 0
+            var lastIdx = -1
+            for (i in seasonIdx until tds.size) {
+                val amt = SAL_RE.find(tds[i].text())?.groupValues?.get(1)?.replace(",", "")?.toLongOrNull() ?: 0L
+                if (amt <= 0L) break
+                covered++
+                lastIdx = i
+            }
+            val lastCellText = if (lastIdx >= seasonIdx) tds[lastIdx].text().trim() else ""
+            val optLabel = when {
+                P_OPT_RE.containsMatchIn(lastCellText) -> "球员选项"
+                T_OPT_RE.containsMatchIn(lastCellText) -> "球队选项"
+                else -> ""
+            }
             val cleanId = firstLast.filter { it.isLetterOrDigit() }.lowercase(Locale.US)
-            parsedPlayers.add(SwPlayer(id = "sw_${slug}_$cleanId", firstLastEn = firstLast, salary = salary, originSlug = slug))
+            parsedPlayers.add(
+                SwPlayer(
+                    id = "sw_${slug}_$cleanId",
+                    firstLastEn = firstLast,
+                    salary = salary,
+                    originSlug = slug,
+                    yearsCovered = covered,
+                    optionLabel = optLabel,
+                    positionAbbr = posAbbr,
+                ),
+            )
         }
         val cleanPlayers = parsedPlayers.distinctBy { it.id }
         val minPlayers = if (declaredN in 1..9) declaredN else 10

@@ -2,43 +2,46 @@ package com.yiyu.app.data
 
 import java.io.File
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 
 class DiskCache(private val dir: File, private val maxFiles: Int = 100) {
+    companion object {
+        private val dirLocks = ConcurrentHashMap<String, Any>()
+    }
+
+    private val lock: Any = dirLocks.getOrPut(dir.absoluteFile.path) { Any() }
 
     init {
         if (!dir.exists()) dir.mkdirs()
     }
 
-    @Synchronized
-    fun read(key: String, maxAgeMs: Long, nowMs: Long = System.currentTimeMillis()): String? {
-        val entry = readEntry(key) ?: return null
-        return if (nowMs - entry.first <= maxAgeMs) entry.second else null
+    fun read(key: String, maxAgeMs: Long, nowMs: Long = System.currentTimeMillis()): String? = synchronized(lock) {
+        val entry = readEntry(key) ?: return@synchronized null
+        return@synchronized if (nowMs - entry.first <= maxAgeMs) entry.second else null
     }
 
-    @Synchronized
-    fun readAnyAge(key: String): String? = readEntry(key)?.second
+    fun readAnyAge(key: String): String? = synchronized(lock) { readEntry(key)?.second }
 
-    @Synchronized
     fun write(key: String, body: String, nowMs: Long = System.currentTimeMillis()) {
-        runCatching {
-            if (!dir.exists()) dir.mkdirs()
-            val target = fileFor(key)
-            val tmp = File(dir, target.name + ".tmp")
-            tmp.writeText("$nowMs\n$body", Charsets.UTF_8)
-            if (!tmp.renameTo(target)) {
-                target.delete()
+        synchronized(lock) {
+            runCatching {
+                if (!dir.exists()) dir.mkdirs()
+                val target = fileFor(key)
+                val tmp = File(dir, target.name + ".tmp")
+                tmp.writeText("$nowMs\n$body", Charsets.UTF_8)
                 if (!tmp.renameTo(target)) {
                     target.writeText("$nowMs\n$body", Charsets.UTF_8)
-                    tmp.delete()
+                    runCatching { tmp.delete() }
                 }
+                prune()
             }
-            prune()
         }
     }
 
-    @Synchronized
     fun clear() {
-        dir.listFiles()?.forEach { it.delete() }
+        synchronized(lock) {
+            dir.listFiles()?.forEach { it.delete() }
+        }
     }
 
     private fun readEntry(key: String): Pair<Long, String>? {

@@ -351,7 +351,7 @@ class Tier1BackupNicknameShortcutTest {
         assertFalse(manifest.contains("USE_EXACT_ALARM"))
 
         val appRoot = readProjectFile("app/src/main/java/com/yiyu/app/AppRoot.kt")
-        assertEquals(16, appRoot.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1)
+        assertEquals(17, appRoot.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1)
         assertTrue(appRoot.contains("entry<BackupRestoreRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion)"))
         val injIdx = appRoot.indexOf("entry<InjuriesHubRoute> {")
         assertTrue(injIdx >= 0)

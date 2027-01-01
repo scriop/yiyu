@@ -19,6 +19,7 @@ import com.yiyu.app.data.NbaPlayerSeasonAverages
 import com.yiyu.app.data.NbaRosterPlayer
 import com.yiyu.app.data.PlayerTeamExtraLogic
 import com.yiyu.app.data.ShotPoint
+import com.yiyu.app.data.SwTeamAsset
 import com.yiyu.app.data.TeamHistoryLiveLogic
 import com.yiyu.app.data.TeamNewsLogic
 import com.yiyu.app.data.parser.EspnParser
@@ -849,15 +850,14 @@ class TeamDetailViewModel(
     private var thReqSeq = 0
     private var thJob: Job? = null
 
-    var tsEntries by mutableStateOf<List<PlayerTeamExtraLogic.RosterSalaryEntry>>(emptyList())
+    var tsRows by mutableStateOf<List<PlayerTeamExtraLogic.TeamSalaryRow>>(emptyList())
+        private set
+    var tsSalaryAsset by mutableStateOf<SwTeamAsset?>(null)
+        private set
+    var tsFallbackPending by mutableStateOf<List<PlayerTeamExtraLogic.RosterSalaryEntry>>(emptyList())
         private set
     var tsLoading by mutableStateOf(false)
         private set
-    var tsYearsRemaining by mutableStateOf<Map<String, Int>>(emptyMap())
-        private set
-    var tsHupuSalaryIds by mutableStateOf<Set<String>>(emptySet())
-        private set
-    private var tsHupuTriedYear by mutableIntStateOf(-1)
     private var tsLoadedYear by mutableIntStateOf(-1)
     private var tsReqSeq = 0
     private var tsJob: Job? = null
@@ -1210,70 +1210,53 @@ class TeamDetailViewModel(
     }
 
     fun ensureTeamSalaryLoaded(force: Boolean = false) {
-        if (!force && tsLoadedYear == currentSeasonYear && tsEntries.isNotEmpty() && tsJob?.isActive != true) return
+        if (tsJob?.isActive == true) return
         val seq = ++tsReqSeq
-        tsJob?.cancel()
         val year = currentSeasonYear
         tsLoading = true
         tsJob = viewModelScope.launch {
             try {
-                val entries = runCatching {
-                    repo.loadTeamSalaryRosterEntries(espnTeamId, year, forceRefresh = force)
-                }.getOrDefault(emptyList())
+                val cached = repo.peekSalarySwishTeamAsset(espnTeamId)
+                if (cached != null && seq == tsReqSeq) {
+                    tsSalaryAsset = cached
+                    tsRows = PlayerTeamExtraLogic.buildTeamSalaryRowsFromSwish(cached, emptyList())
+                    tsFallbackPending = emptyList()
+                }
+                val pair = coroutineScope {
+                    val assetDef = async {
+                        try {
+                            repo.fetchSalarySwishTeamAsset(espnTeamId, resolvedTeamKey(), forceRefresh = force)
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (e: Exception) {
+                            cached
+                        }
+                    }
+                    val rosterDef = async {
+                        try {
+                            repo.loadTeamSalaryRosterEntries(espnTeamId, year, forceRefresh = force)
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (e: Exception) {
+                            emptyList()
+                        }
+                    }
+                    Pair(assetDef.await(), rosterDef.await())
+                }
                 if (!isActive || seq != tsReqSeq) return@launch
-                if (!force && tsLoadedYear == year && tsEntries.isNotEmpty()) {
-                    // 复用已含虎扑补充的 tsEntries，不把补过的行重置回缺失
-                } else if (entries.isNotEmpty()) {
-                    tsEntries = entries
-                }
-                if (force || tsHupuTriedYear != year) {
-                    val missingRows = tsEntries.filter { (it.salary ?: 0L) <= 0L && it.athleteId.isNotBlank() }
-                    val newHupuIds = mutableSetOf<String>()
-                    val hupuYears = mutableMapOf<String, Int>()
-                    for (batch in missingRows.chunked(4)) {
-                        if (!isActive || seq != tsReqSeq) return@launch
-                        val part = coroutineScope {
-                            batch.map { entry ->
-                                async {
-                                    val cs = runCatching {
-                                        repo.loadHupuPlayerContracts(entry.athleteId, entry.nameEn, nameCn, year, force)
-                                    }.getOrDefault(emptyList())
-                                    Pair(entry.athleteId, cs.firstOrNull { it.year == year && it.salary > 0L })
-                                }
-                            }.awaitAll()
-                        }
-                        if (!isActive || seq != tsReqSeq) return@launch
-                        for ((id, c) in part) {
-                            if (c != null) {
-                                newHupuIds.add(id)
-                                tsEntries = tsEntries.map { e -> if (e.athleteId == id) e.copy(salary = c.salary) else e }
-                                c.yearsRemaining?.takeIf { it > 0 }?.let { hupuYears[id] = it }
-                            }
-                        }
-                    }
-                    tsHupuSalaryIds = newHupuIds
-                    if (hupuYears.isNotEmpty()) tsYearsRemaining = tsYearsRemaining + hupuYears
-                    tsHupuTriedYear = year
-                }
-                val withSalaryIds = tsEntries.filter { (it.salary ?: 0L) > 0L && !tsYearsRemaining.containsKey(it.athleteId) }.map { it.athleteId }.distinct()
-                for (batch in withSalaryIds.chunked(4)) {
-                    if (!isActive || seq != tsReqSeq) break
-                    val part = coroutineScope {
-                        batch.map { id ->
-                            async {
-                                val yr = runCatching {
-                                    repo.loadContractYearsRemaining(id, year, forceRefresh = force)
-                                }.getOrNull()
-                                Pair(id, yr)
-                            }
-                        }.awaitAll()
-                    }
-                    if (!isActive || seq != tsReqSeq) break
-                    val add = part.mapNotNull { (id, yr) -> if (yr != null) id to yr else null }.toMap()
-                    if (add.isNotEmpty()) tsYearsRemaining = tsYearsRemaining + add
+                val asset = pair.first
+                val roster = pair.second
+                if (asset != null) {
+                    tsSalaryAsset = asset
+                    tsRows = PlayerTeamExtraLogic.buildTeamSalaryRowsFromSwish(asset, roster)
+                    tsFallbackPending = emptyList()
+                } else {
+                    tsSalaryAsset = null
+                    tsRows = PlayerTeamExtraLogic.buildFallbackSalaryRows(roster)
+                    tsFallbackPending = roster.filter { (it.salary ?: 0L) <= 0L }
                 }
             } finally {
-                if (isActive && seq == tsReqSeq) {
+                if (seq == tsReqSeq) {
                     tsLoading = false
                     tsLoadedYear = year
                 }

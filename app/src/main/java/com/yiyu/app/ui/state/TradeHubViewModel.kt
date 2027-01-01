@@ -269,6 +269,26 @@ class TradeHubViewModel(
         startTranslations()
     }
 
+    fun toggleSingleTeamKey(k: String) {
+        _ui.update { cur ->
+            if (!cur.followOnly && cur.teamKeys == setOf(k)) cur.copy(teamKeys = emptySet())
+            else cur.copy(teamKeys = setOf(k), followOnly = false)
+        }
+        startTranslations()
+    }
+
+    fun clearTeamSelection() {
+        _ui.update { it.copy(teamKeys = emptySet(), followOnly = false) }
+        startTranslations()
+    }
+
+    fun setFollowOnlyQuick(b: Boolean) {
+        _ui.update { cur ->
+            cur.copy(followOnly = b, teamKeys = if (b) emptySet() else cur.teamKeys)
+        }
+        startTranslations()
+    }
+
     fun toggleTeamKey(k: String) {
         val cur = _ui.value
         val nextKeys = if (k in cur.teamKeys) cur.teamKeys - k else cur.teamKeys + k

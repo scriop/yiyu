@@ -54,6 +54,9 @@ class AppRepository(
     private val cookieStore: CookieStore = LocalCookieStore(context),
 ) {
     private val appContext = context.applicationContext
+    @Volatile
+    var lastNetSuccessAtMs: Long = 0L
+        private set
     val settingsStore = SettingsStore(appContext)
     private val diskCache = DiskCache(java.io.File(appContext.cacheDir, "hujrs_disk_cache_v2"), maxFiles = 300)
     private val matchDataCache = DiskCache(java.io.File(appContext.cacheDir, "match_data_cache"), maxFiles = 600)
@@ -218,7 +221,10 @@ class AppRepository(
                     val bodyText = if (resp.isSuccessful) resp.body?.string() else null
                     Triple(code, resp.isSuccessful, bodyText)
                 }
-                if (outcome.second) return@withContext outcome.third
+                if (outcome.second) {
+                    lastNetSuccessAtMs = System.currentTimeMillis()
+                    return@withContext outcome.third
+                }
                 if (!isHupu && (outcome.first == 403 || outcome.first == 429) && attempt == 0) {
                     kotlinx.coroutines.delay(600L)
                     continue

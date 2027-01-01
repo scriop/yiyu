@@ -109,6 +109,47 @@ object TradeHubLogic {
         return "https://a.espncdn.com/i/teamlogos/nba/500/$slug.png"
     }
 
+    fun daysUntilTradeDeadline(nowMs: Long, deadlineDate: String = TradeRuleEngine.DEADLINE_BJ): Int? {
+        val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).apply {
+            timeZone = TimeZone.getTimeZone("Asia/Shanghai")
+            isLenient = false
+        }
+        val todayStr = dayFmt.format(Date(nowMs))
+        val todayStart = runCatching { dayFmt.parse(todayStr)?.time }.getOrNull() ?: return null
+        val deadlineStart = runCatching { dayFmt.parse(deadlineDate)?.time }.getOrNull() ?: return null
+        val days = (deadlineStart - todayStart) / 86_400_000L
+        return if (days < 0L) null else days.toInt()
+    }
+
+    fun tradeDeadlineLabel(daysLeft: Int?): String = when (daysLeft) {
+        null -> ""
+        0 -> "今天截止"
+        else -> "还剩 $daysLeft 天"
+    }
+
+    private val QUICK_TEAM_KEYS: List<String> = listOf(
+        "nba:ATL", "nba:BOS", "nba:BKN", "nba:CHA", "nba:CHI", "nba:CLE", "nba:DAL", "nba:DEN",
+        "nba:DET", "nba:GSW", "nba:HOU", "nba:IND", "nba:LAC", "nba:LAL", "nba:MEM", "nba:MIA",
+        "nba:MIL", "nba:MIN", "nba:NOP", "nba:NYK", "nba:OKC", "nba:ORL", "nba:PHI", "nba:PHX",
+        "nba:POR", "nba:SAC", "nba:SAS", "nba:TOR", "nba:UTA", "nba:WAS",
+    )
+
+    private val QUICK_SHORT_CN: Map<String, String> = mapOf(
+        "nba:ATL" to "老鹰", "nba:BOS" to "凯尔特人", "nba:BKN" to "篮网", "nba:CHA" to "黄蜂",
+        "nba:CHI" to "公牛", "nba:CLE" to "骑士", "nba:DAL" to "独行侠", "nba:DEN" to "掘金",
+        "nba:DET" to "活塞", "nba:GSW" to "勇士", "nba:HOU" to "火箭", "nba:IND" to "步行者",
+        "nba:LAC" to "快船", "nba:LAL" to "湖人", "nba:MEM" to "灰熊", "nba:MIA" to "热火",
+        "nba:MIL" to "雄鹿", "nba:MIN" to "森林狼", "nba:NOP" to "鹈鹕", "nba:NYK" to "尼克斯",
+        "nba:OKC" to "雷霆", "nba:ORL" to "魔术", "nba:PHI" to "76人", "nba:PHX" to "太阳",
+        "nba:POR" to "开拓者", "nba:SAC" to "国王", "nba:SAS" to "马刺", "nba:TOR" to "猛龙",
+        "nba:UTA" to "爵士", "nba:WAS" to "奇才",
+    )
+
+    fun quickTrackTeamPool(): List<Triple<String, String, String?>> =
+        QUICK_TEAM_KEYS.map { k ->
+            Triple(k, QUICK_SHORT_CN[k] ?: TeamDirectory.cnNameForKey(k).orEmpty(), nbaLogoUrlForKey(k))
+        }
+
     fun nbaTeamKeyForName(raw: String): String? {
         val s = raw.trim()
         if (s.isBlank()) return null

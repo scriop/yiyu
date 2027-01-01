@@ -50,6 +50,28 @@ fun resolveCurrentLogEntry(
 
 val BUILT_IN_VERSION_LOGS: List<AppVersionLogEntry> = listOf(
     AppVersionLogEntry(
+        version = "1.1.4",
+        date = "2027-01-01",
+        groups = listOf(
+            "新增" to listOf(
+                "数据页 NBA 新增「球员榜 / 球队榜」切换，球队榜提供 12 列场均数据宽表并支持点表头排序",
+                "「交易与流言」新增交易截止倒计时条与球队快切胶囊，单选球队可查看动态汇总并生成汇总海报",
+                "主壳新增断网离线轻提示胶囊，在有本地缓存的页面断网时显示缓存时间并支持一键重试",
+            ),
+            "优化" to listOf(
+                "球队详情「薪资」页改用 SalarySwish 台账并与交易模拟共用缓存与更新频率，补全死钱、一土二土空间、硬帽、TPE 与剩余年限及选项标签",
+                "首页「关注」频道三类卡片与普通频道顶部关注赛程小卡支持一镜到底展开与收回",
+                "「关于 → 数据来源」同步更新球队薪资台账共用说明与球员个人页合同明细范围",
+            ),
+            "修复" to listOf(
+                "修复快速连续收藏或取消收藏帖子时本地缓存重复整块写盘造成的卡顿与延迟",
+                "修复快速连点球员卡片可能重复压入两层球员详情的问题",
+            ),
+        ),
+        level = "recommended",
+        headline = "薪资台账对齐交易模拟，新增球队榜与交易汇总海报",
+    ),
+    AppVersionLogEntry(
         version = "1.1.3",
         date = "2027-01-01",
         groups = listOf(

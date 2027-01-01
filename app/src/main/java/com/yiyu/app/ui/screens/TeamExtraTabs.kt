@@ -68,6 +68,7 @@ import com.yiyu.app.data.TeamHistoryLiveLogic
 import com.yiyu.app.data.PlayerTeamExtraLogic
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
+import com.yiyu.app.ui.components.formatFullDateTime
 import com.yiyu.app.ui.components.liquidRowPress
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.LocalMotionReduced
@@ -655,7 +656,9 @@ fun TeamSalaryTab(
             Column(modifier = Modifier.fillMaxWidth()) {
                 TeamSalaryOverviewCard(vm = vm)
                 SectionFooter(
-                    if (PlayerTeamExtraLogic.isOfficialCapSeason(curYear)) {
+                    if (vm.tsSalaryAsset != null) {
+                        "总薪资含死钱、不含双向合同与未签约占位；土豪线与硬帽状态供对照参考。"
+                    } else if (PlayerTeamExtraLogic.isOfficialCapSeason(curYear)) {
                         "工资帽与奢侈税线采用 2026-27 赛季官方公布值；帽税状态按已披露合同总额对照计算。"
                     } else {
                         "工资帽与奢侈税线回退按 2026-27 赛季口径估算，帽税状态仅供对照参考。"
@@ -667,11 +670,9 @@ fun TeamSalaryTab(
             Column(modifier = Modifier.fillMaxWidth()) {
                 TeamSalaryPlayersCard(vm = vm, onOpenPlayer = onOpenPlayer)
                 SectionFooter(
-                    if (vm.tsHupuSalaryIds.isNotEmpty()) {
-                        "薪资优先取 ESPN 当季披露合同，缺失赛季由虎扑合同记录补充（行内标「虎扑补充」），补充部分计入总薪资；合同待更新球员仍未计入。"
-                    } else {
-                        "按 ESPN 已披露当季基础年薪汇总估算，不含奖金与特例；合同待更新球员未计入总薪资。"
-                    },
+                    vm.tsSalaryAsset?.let { a ->
+                        "标准合同按年薪降序，剩余年限含当季与选项年；最后更新 ${formatFullDateTime(a.fetchedAtMs)}，以球队正式公告为准。"
+                    } ?: "按已披露当季基础年薪汇总估算，不含奖金与特例；合同待更新球员未计入总薪资。",
                 )
             }
         }
@@ -682,8 +683,10 @@ fun TeamSalaryTab(
 private fun TeamSalaryOverviewCard(vm: TeamDetailViewModel) {
     val colors = LiquidTheme.colors
     val curYear = vm.currentSeasonYear
-    val (cap, taxLine) = PlayerTeamExtraLogic.salaryCapLinesForSeason(curYear)
-    val total = vm.tsEntries.filter { (it.salary ?: 0L) > 0L }.sumOf { it.salary ?: 0L }
+    val asset = vm.tsSalaryAsset
+    val cap = asset?.capLine?.takeIf { it > 0L } ?: PlayerTeamExtraLogic.salaryCapLinesForSeason(curYear).first
+    val taxLine = asset?.taxLine?.takeIf { it > 0L } ?: PlayerTeamExtraLogic.salaryCapLinesForSeason(curYear).second
+    val total = asset?.basePayroll?.takeIf { it > 0L } ?: vm.tsRows.sumOf { it.salary }
     val space = cap - total
 
     Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(16.dp)) {
@@ -693,7 +696,7 @@ private fun TeamSalaryOverviewCard(vm: TeamDetailViewModel) {
         }
         Spacer(Modifier.height(12.dp))
 
-        if (vm.tsLoading && vm.tsEntries.isEmpty()) {
+        if (vm.tsLoading && vm.tsRows.isEmpty()) {
             Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(colors.innerFill).padding(14.dp)) {
                 ExtSkeletonBar(240.dp, 44.dp)
                 Spacer(Modifier.height(16.dp))
@@ -714,7 +717,13 @@ private fun TeamSalaryOverviewCard(vm: TeamDetailViewModel) {
                 Spacer(Modifier.height(4.dp))
                 BasicText("$${PlayerTeamExtraLogic.formatM(total)}M", style = extTextStyle(colors.text1, 17, 22, FontWeight.Bold, tnum = true), maxLines = 1, softWrap = false)
                 Spacer(Modifier.height(3.dp))
-                BasicText(" ", style = extTextStyle(colors.text3, 11, 13), maxLines = 1)
+                BasicText(
+                    if (asset != null && asset.deadCapHit > 0L) "死钱 ${PlayerTeamExtraLogic.formatM(asset.deadCapHit)}M" else " ",
+                    style = extTextStyle(colors.text3, 11, 13),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
+                )
             }
             Column(modifier = Modifier.weight(1f)) {
                 BasicText("薪资空间", style = extTextStyle(colors.text3, 11, 13), maxLines = 1, softWrap = false)
@@ -745,7 +754,7 @@ private fun TeamSalaryOverviewCard(vm: TeamDetailViewModel) {
         }
 
         Spacer(Modifier.height(16.dp))
-        val denom = taxLine * 1.15f
+        val denom = maxOf(taxLine * 1.15f, (asset?.secondApron ?: 0L).toFloat() * 1.03f)
         val frac = (total.toFloat() / denom).coerceIn(0f, 1f)
         val capFrac = (cap.toFloat() / denom).coerceIn(0f, 1f)
         val taxFrac = (taxLine.toFloat() / denom).coerceIn(0f, 1f)
@@ -753,7 +762,7 @@ private fun TeamSalaryOverviewCard(vm: TeamDetailViewModel) {
         Box(modifier = Modifier.fillMaxWidth().height(16.dp)) {
             Box(modifier = Modifier.fillMaxWidth(capFrac).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
                 BasicText(
-                    "工资帽 164.96M",
+                    "工资帽 ${PlayerTeamExtraLogic.formatM(cap)}M",
                     style = extTextStyle(colors.text3, 11, 13, tnum = true),
                     maxLines = 1,
                     softWrap = false,
@@ -780,13 +789,19 @@ private fun TeamSalaryOverviewCard(vm: TeamDetailViewModel) {
                 val w = size.width
                 drawLine(colors.text3, Offset(w * capFrac, 0f), Offset(w * capFrac, size.height), strokeWidth = 2.dp.toPx())
                 drawLine(colors.text3, Offset(w * taxFrac, 0f), Offset(w * taxFrac, size.height), strokeWidth = 2.dp.toPx())
+                if (asset != null) {
+                    val a1Frac = (asset.firstApron.toFloat() / denom).coerceIn(0f, 1f)
+                    val a2Frac = (asset.secondApron.toFloat() / denom).coerceIn(0f, 1f)
+                    drawLine(colors.text2, Offset(w * a1Frac, 0f), Offset(w * a1Frac, size.height), strokeWidth = 1.5.dp.toPx())
+                    drawLine(colors.text2, Offset(w * a2Frac, 0f), Offset(w * a2Frac, size.height), strokeWidth = 1.5.dp.toPx())
+                }
             }
         }
         Spacer(Modifier.height(4.dp))
         Box(modifier = Modifier.fillMaxWidth().height(16.dp)) {
             Box(modifier = Modifier.fillMaxWidth(taxFrac).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
                 BasicText(
-                    "奢侈税线 200.43M",
+                    "奢侈税线 ${PlayerTeamExtraLogic.formatM(taxLine)}M",
                     style = extTextStyle(colors.accentText, 11, 13, FontWeight.Medium, tnum = true),
                     maxLines = 1,
                     softWrap = false,
@@ -795,25 +810,85 @@ private fun TeamSalaryOverviewCard(vm: TeamDetailViewModel) {
             }
         }
         Spacer(Modifier.height(10.dp))
-        BasicText(PlayerTeamExtraLogic.salaryCapStatusSummary(total, curYear), style = extTextStyle(colors.text2, 12, 16))
+        if (asset == null) {
+            BasicText(PlayerTeamExtraLogic.salaryCapStatusSummary(total, curYear), style = extTextStyle(colors.text2, 12, 16))
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.innerFill)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        BasicText("一土空间", style = extTextStyle(colors.text3, 11, 13), maxLines = 1, softWrap = false)
+                        Spacer(Modifier.height(4.dp))
+                        BasicText(
+                            PlayerTeamExtraLogic.apronRoomText(asset.firstApron, total),
+                            style = extTextStyle(if (asset.firstApron >= total) colors.text1 else colors.accentText, 13, 18, FontWeight.SemiBold, tnum = true),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        BasicText("二土空间", style = extTextStyle(colors.text3, 11, 13), maxLines = 1, softWrap = false)
+                        Spacer(Modifier.height(4.dp))
+                        BasicText(
+                            PlayerTeamExtraLogic.apronRoomText(asset.secondApron, total),
+                            style = extTextStyle(if (asset.secondApron >= total) colors.text1 else colors.accentText, 13, 18, FontWeight.SemiBold, tnum = true),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    BasicText("硬帽状态", style = extTextStyle(colors.text2, 12, 16), modifier = Modifier.weight(1f), maxLines = 1, softWrap = false)
+                    Spacer(Modifier.width(8.dp))
+                    Box(modifier = Modifier.solidGlassButton(Capsule()).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                        BasicText(PlayerTeamExtraLogic.hardCapLabel(asset.hardCapLevel), style = extTextStyle(colors.accentText, 11, 14, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+                    }
+                }
+                if (asset.tpeLines.isNotEmpty()) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            BasicText("交易特例（TPE）", style = extTextStyle(colors.text2, 12, 16), modifier = Modifier.weight(1f), maxLines = 1, softWrap = false)
+                            BasicText("未到期 · 最多列 3 条", style = extTextStyle(colors.text3, 11, 13), maxLines = 1, softWrap = false)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        asset.tpeLines.take(3).forEachIndexed { i, line ->
+                            if (i > 0) Spacer(Modifier.height(4.dp))
+                            BasicText(line, style = extTextStyle(colors.text1, 13, 18), maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun TeamSalaryPlayersCard(vm: TeamDetailViewModel, onOpenPlayer: (String) -> Unit) {
     val colors = LiquidTheme.colors
-    val total = vm.tsEntries.filter { (it.salary ?: 0L) > 0L }.sumOf { it.salary ?: 0L }
-    val disclosed = vm.tsEntries.filter { (it.salary ?: 0L) > 0L }.sortedByDescending { it.salary ?: 0L }
-    val pending = vm.tsEntries.filter { it.salary == null || (it.salary ?: 0L) <= 0L }
+    val rows = vm.tsRows
+    val asset = vm.tsSalaryAsset
+    val shareDenom = asset?.rosterCapHit?.takeIf { it > 0L } ?: rows.sumOf { it.salary }
 
     Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(16.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             BasicText("球员合同薪资", style = extTextStyle(colors.text1, 17, 22, FontWeight.SemiBold), modifier = Modifier.weight(1f), maxLines = 1, softWrap = false)
-            BasicText("按年薪降序", style = extTextStyle(colors.text3, 12, 16), maxLines = 1, softWrap = false)
+            Spacer(Modifier.width(8.dp))
+            BasicText(
+                if (asset != null) "标准合同 ${rows.size} 人 · 双向 ${asset.twoWayCount} 人" else "按年薪降序",
+                style = extTextStyle(colors.text3, 12, 16),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
+            )
         }
         Spacer(Modifier.height(8.dp))
 
-        if (vm.tsLoading && vm.tsEntries.isEmpty()) {
+        if (vm.tsLoading && rows.isEmpty()) {
             repeat(8) {
                 Row(modifier = Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(colors.innerFill))
@@ -829,7 +904,7 @@ private fun TeamSalaryPlayersCard(vm: TeamDetailViewModel, onOpenPlayer: (String
             return@Column
         }
 
-        if (disclosed.isEmpty() && pending.isEmpty()) {
+        if (rows.isEmpty() && vm.tsFallbackPending.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(14.dp)).background(colors.innerFill),
                 contentAlignment = Alignment.Center,
@@ -843,37 +918,35 @@ private fun TeamSalaryPlayersCard(vm: TeamDetailViewModel, onOpenPlayer: (String
             return@Column
         }
 
-        disclosed.forEachIndexed { idx, entry ->
-            val salary = entry.salary ?: 0L
-            val share = if (total > 0L) salary.toDouble() * 100.0 / total.toDouble() else 0.0
-            val yr = vm.tsYearsRemaining[entry.athleteId]
-            val isHupuRow = entry.athleteId in vm.tsHupuSalaryIds
+        rows.forEachIndexed { idx, entry ->
+            val salary = entry.salary
+            val share = if (shareDenom > 0L) salary * 100.0 / shareDenom.toDouble() else 0.0
             val sub = buildString {
-                append(entry.positionAbbr)
-                if (yr != null && yr > 0) append(" · 剩余 $yr 年")
-                if (isHupuRow) append(" · 虎扑补充")
+                append(entry.positionAbbr.ifBlank { "合同" })
+                if (entry.yearsCovered > 0) append(" · 剩余 ${entry.yearsCovered} 年")
+                if (entry.optionLabel.isNotBlank()) append(" · ${entry.optionLabel}")
+            }
+            val rowModifier = if (entry.athleteId.isNotBlank()) {
+                Modifier
+                    .fillMaxWidth()
+                    .height(58.dp)
+                    .liquidRowPress(RoundedCornerShape(10.dp), role = Role.Button) { onOpenPlayer(entry.athleteId) }
+            } else {
+                Modifier.fillMaxWidth().height(58.dp)
             }
             Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(58.dp)
-                        .liquidRowPress(RoundedCornerShape(10.dp), role = Role.Button) {
-                            if (entry.athleteId.isNotBlank()) onOpenPlayer(entry.athleteId)
-                        },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(colors.innerFill),
                         contentAlignment = Alignment.Center,
                     ) {
-                        BasicText(entry.jersey.ifBlank { "—" }, style = extTextStyle(colors.text2, 13, 18, FontWeight.SemiBold, tnum = true), maxLines = 1, softWrap = false)
+                        BasicText(entry.jersey.ifBlank { entry.positionAbbr.ifBlank { "—" } }, style = extTextStyle(colors.text2, 13, 18, FontWeight.SemiBold, tnum = true), maxLines = 1, softWrap = false)
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         BasicText(vm.playerDisplayName(entry.nameEn), style = extTextStyle(colors.text1, 15, 20, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
                         Spacer(Modifier.height(2.dp))
-                        BasicText(sub, style = extTextStyle(colors.text3, 12, 16, tnum = true), maxLines = 1, softWrap = false)
+                        BasicText(sub, style = extTextStyle(colors.text3, 12, 16, tnum = true), maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
                     }
                     Spacer(Modifier.width(8.dp))
                     Column(horizontalAlignment = Alignment.End) {
@@ -882,13 +955,14 @@ private fun TeamSalaryPlayersCard(vm: TeamDetailViewModel, onOpenPlayer: (String
                         BasicText(String.format(Locale.US, "占 %.1f%%", share), style = extTextStyle(colors.text3, 11, 13, tnum = true), maxLines = 1, softWrap = false)
                     }
                 }
-                if (idx < disclosed.size - 1 || pending.isNotEmpty()) {
+                if (idx < rows.size - 1 || (vm.tsSalaryAsset == null && vm.tsFallbackPending.isNotEmpty())) {
                     Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
                 }
             }
         }
 
-        if (pending.isNotEmpty()) {
+        if (vm.tsSalaryAsset == null && vm.tsFallbackPending.isNotEmpty()) {
+            val pending = vm.tsFallbackPending
             Spacer(Modifier.height(4.dp))
             Box(Modifier.fillMaxWidth().height(32.dp), contentAlignment = Alignment.CenterStart) {
                 BasicText("合同待更新", style = extTextStyle(colors.text2, 13, 18, FontWeight.SemiBold), maxLines = 1, softWrap = false)

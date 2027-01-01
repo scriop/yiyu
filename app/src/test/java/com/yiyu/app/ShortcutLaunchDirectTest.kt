@@ -76,7 +76,7 @@ class ShortcutLaunchDirectTest {
             .substringBefore("LaunchedEffect(settings.disclaimerAccepted)")
         assertFalse(hotSeg.contains("backStack.add("))
         assertFalse(hotSeg.contains("while (backStack.size > 1)"))
-        assertEquals(16, root.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1)
+        assertEquals(17, root.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1)
 
         val shell = readProjectFile("app/src/main/java/com/yiyu/app/ui/MainShell.kt")
         assertTrue(shell.contains("initialPageOverride ?: resolveStartupPageIndex("))

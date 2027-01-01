@@ -38,6 +38,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,6 +47,18 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.kyant.shapes.Capsule
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.yiyu.app.data.AppRepository
@@ -63,6 +78,7 @@ import com.yiyu.app.data.LeagueDisplayLogic
 import com.yiyu.app.data.LEAGUE_MAIN_PATHS
 import com.yiyu.app.data.MatchFilterLogic
 import com.yiyu.app.data.MatchStatus
+import com.yiyu.app.data.OfflineBannerLogic
 import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.data.decodeRecentEntries
 import com.yiyu.app.data.decodeBlockedThreadKeywords
@@ -88,6 +104,7 @@ import com.yiyu.app.ui.liquidglass.currentVisualPos
 import com.yiyu.app.ui.liquidglass.liquidBottomBarBottomPadding
 import com.yiyu.app.ui.liquidglass.rememberLiquidLensBarState
 import com.yiyu.app.ui.liquidglass.shouldAnimatePagerAdjacent
+import com.yiyu.app.ui.liquidglass.solidGlassButton
 import com.yiyu.app.ui.navigation.MatchDetailRoute
 import com.yiyu.app.ui.screens.DataTopChrome
 import com.yiyu.app.ui.screens.HomeContent
@@ -108,6 +125,7 @@ import com.yiyu.app.ui.state.TradeHubViewModel
 import com.yiyu.app.ui.state.ZoneViewModel
 import com.yiyu.app.data.TradeHubLogic
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 import kotlin.math.roundToInt
 
 @Composable
@@ -193,6 +211,7 @@ fun MainShell(
     }
     val homeUi by homeVm.ui.collectAsStateWithLifecycle()
     val matchUi by matchVm.ui.collectAsStateWithLifecycle()
+    val zoneUi by zoneVm.ui.collectAsStateWithLifecycle()
     val reportBase = remember(matchUi.allMatches, matchUi.selectedDay, matchUi.sportFilter, matchUi.filterTeamKeys, matchUi.leagueVisiblePaths, matchUi.showCbaMatches, matchUi.showOtherLeagueMatches) {
         MatchFilterLogic.filterMatches(matchUi.allMatches, matchUi.selectedDay, matchUi.sportFilter)
             .filter { MatchFilterLogic.matchesTeamFilter(it, matchUi.filterTeamKeys) }
@@ -273,6 +292,62 @@ fun MainShell(
         }
     }
 
+    val context = LocalContext.current
+    val cm = remember { context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager }
+    var netOnline by remember { mutableStateOf(isNetValidated(cm)) }
+    DisposableEffect(cm) {
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) {
+                netOnline = isNetValidated(cm)
+            }
+
+            override fun onLost(network: android.net.Network) {
+                netOnline = isNetValidated(cm)
+            }
+
+            override fun onCapabilitiesChanged(network: android.net.Network, networkCapabilities: NetworkCapabilities) {
+                netOnline = isNetValidated(cm)
+            }
+        }
+        runCatching { cm.registerDefaultNetworkCallback(cb) }
+        onDispose {
+            runCatching { cm.unregisterNetworkCallback(cb) }
+        }
+    }
+    val refreshCurrentMainTab: () -> Unit = {
+        when (pagerState.currentPage) {
+            0 -> homeVm.pullRefresh(homeUi.selectedIndex)
+            1 -> matchVm.load(force = true)
+            2 -> dataVm.refresh()
+            3 -> zoneVm.load(true)
+            else -> Unit
+        }
+    }
+    var firstNetEffect by remember { mutableStateOf(true) }
+    LaunchedEffect(netOnline) {
+        if (firstNetEffect) {
+            firstNetEffect = false
+        } else if (netOnline) {
+            refreshCurrentMainTab()
+        }
+    }
+    val hasOfflineCache: Boolean = when (pagerState.currentPage) {
+        0 -> {
+            val chs = homeUi.visibleChannels.ifEmpty { AppRepository.HOME_CHANNELS }
+            val curCh = chs.getOrElse(homeUi.selectedIndex) { chs.first() }
+            val page = homeUi.pages[curCh.id]
+            if (curCh.id == AppRepository.HOME_FOLLOW_CHANNEL_ID) page != null else (page?.items?.isNotEmpty() == true)
+        }
+        1 -> matchUi.allMatches.isNotEmpty()
+        2 -> if (dataVm.selectedLeague == 0) {
+            dataVm.nbaStandings.isNotEmpty() || dataVm.standingsDetailRows.isNotEmpty() || dataVm.athleteStats.isNotEmpty()
+        } else {
+            dataVm.soccerStandings.isNotEmpty()
+        }
+        3 -> zoneUi.categories.isNotEmpty()
+        else -> false
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -315,7 +390,8 @@ fun MainShell(
                             blockedKeywords = decodeBlockedThreadKeywords(settings.blockedThreadKeywordsJson),
                             onOpenPlayer = onOpenPlayer,
                             onOpenFollowHub = onOpenFollowHub,
-                            onOpenMatchDetail = { m -> onOpenMatch(MatchDetailRoute.from(m, null)) },
+                            onOpenMatchDetail = { m -> onOpenMatch(MatchDetailRoute.from(m, matchUi.espnMap[m.matchId])) },
+                            matchRouteFor = { m -> MatchDetailRoute.from(m, matchUi.espnMap[m.matchId]) },
                         )
                     }
                     1 -> MatchContent(
@@ -470,8 +546,83 @@ fun MainShell(
                 lensState = bottomLensState,
             )
         }
+
+        val msg = OfflineBannerLogic.offlineBannerMessage(netOnline, hasOfflineCache, repo.lastNetSuccessAtMs)
+        var displayMsg by remember { mutableStateOf("") }
+        SideEffect { if (msg.isNotEmpty()) displayMsg = msg }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = liquidBottomBarBottomPadding() + 62.dp + 10.dp),
+        ) {
+            AnimatedVisibility(
+                visible = msg.isNotEmpty(),
+                enter = if (settings.motionReduced) EnterTransition.None else fadeIn(tween(180)),
+                exit = if (settings.motionReduced) ExitTransition.None else fadeOut(tween(150)),
+            ) {
+                Box(modifier = Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
+                    Row(
+                        modifier = Modifier
+                            .height(34.dp)
+                            .solidGlassButton(Capsule())
+                            .padding(start = 12.dp, end = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(modifier = Modifier.size(8.dp).background(colors.accentText, CircleShape))
+                        Spacer(Modifier.width(6.dp))
+                        BasicText(
+                            displayMsg,
+                            style = TextStyle(
+                                color = colors.text1,
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.Medium,
+                                letterSpacing = 0.sp,
+                                lineHeightStyle = LiquidLineHeightStyle,
+                            ),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = 8.dp)
+                                .width(0.5.dp)
+                                .height(16.dp)
+                                .background(colors.hairline),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .liquidButtonPress {
+                                    if (!isNetValidated(cm)) LiquidToastBus.show("仍处于离线状态，请检查网络连接")
+                                    refreshCurrentMainTab()
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicText(
+                                "重试",
+                                style = TextStyle(
+                                    color = colors.accentText,
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.sp,
+                                    lineHeightStyle = LiquidLineHeightStyle,
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 4.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
+
+private fun isNetValidated(cm: ConnectivityManager): Boolean =
+    cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
 
 @Composable
 private fun FavScheduleStrip(
@@ -514,16 +665,34 @@ private fun FavScheduleStrip(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             matches.forEach { m ->
+                val mRoute = MatchDetailRoute.from(m, espnMap[m.matchId])
+                val cardSourceColor = run {
+                    val l1 = colors.l1Bg
+                    val bg = colors.bgBase
+                    val a = l1.alpha.coerceIn(0f, 1f)
+                    Color(
+                        red = l1.red * a + bg.red * (1f - a),
+                        green = l1.green * a + bg.green * (1f - a),
+                        blue = l1.blue * a + bg.blue * (1f - a),
+                        alpha = 1f,
+                    )
+                }
                 Column(
                     modifier = Modifier
                         .width(174.dp)
+                        .pressScaleFeedback(targetScale = 0.98f, enabled = !motionReduced)
+                        .navTransitionSource(
+                            route = mRoute,
+                            cornerRadius = 20.dp,
+                            containerColor = cardSourceColor,
+                            sourceKey = "home_fav_match_${m.matchId}",
+                        )
                         .glassCard(20.dp)
-                        .pressScaleFeedback(targetScale = 0.96f, enabled = !motionReduced)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             role = Role.Button,
-                            onClick = { onOpenMatch(MatchDetailRoute.from(m, espnMap[m.matchId])) },
+                            onClick = { onOpenMatch(mRoute) },
                         )
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {

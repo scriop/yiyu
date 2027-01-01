@@ -178,7 +178,7 @@ class PlayoffBracketLogicTest {
         val nextEntry = appRoot.indexOf("entry<", psIdx + 10)
         assertTrue(nextEntry > psIdx)
         assertFalse(appRoot.substring(psIdx, nextEntry).contains("detailExpansion"))
-        assertEquals(16, appRoot.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1)
+        assertEquals(17, appRoot.split("transition = if (reduceMotion) NavTransitions.None else detailExpansion").size - 1)
 
         val ld = readMain("com/yiyu/app/ui/screens/LeagueDataScreen.kt")
         assertTrue(ld.contains("ld_nba_playoff_sim_entry"))
