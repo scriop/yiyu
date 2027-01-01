@@ -313,6 +313,9 @@ fun MainShell(
                                 }
                             } else null,
                             blockedKeywords = decodeBlockedThreadKeywords(settings.blockedThreadKeywordsJson),
+                            onOpenPlayer = onOpenPlayer,
+                            onOpenFollowHub = onOpenFollowHub,
+                            onOpenMatchDetail = { m -> onOpenMatch(MatchDetailRoute.from(m, null)) },
                         )
                     }
                     1 -> MatchContent(

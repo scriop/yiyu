@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -28,6 +29,8 @@ import com.yiyu.app.BuildConfig
 import com.yiyu.app.data.AppVersionLogEntry
 import com.yiyu.app.data.BUILT_IN_VERSION_LOGS
 import com.yiyu.app.data.resolveCurrentLogEntry
+import com.yiyu.app.data.update.ReleaseImportance
+import com.yiyu.app.data.update.importanceFromId
 import com.yiyu.app.ui.components.SubPageScaffold
 import com.yiyu.app.ui.liquidglass.LargeSegmentedControl
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
@@ -157,6 +160,33 @@ private fun VersionLogCard(
                 text = "安装版本 v$installedVersionName · 对应最近发布日志",
                 style = vlogStyle(colors.text3, 12, 16),
                 modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        val levelImp = importanceFromId(entry.level)
+        val (levelBg, levelFg) = when (levelImp) {
+            ReleaseImportance.MAJOR -> Pair(colors.accentFill, Color.White)
+            ReleaseImportance.RECOMMENDED -> Pair(colors.innerFill, colors.accentText)
+            ReleaseImportance.MINOR -> Pair(colors.innerFill, colors.text3)
+        }
+        Box(
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(levelBg)
+                .padding(horizontal = 9.dp, vertical = 3.dp),
+        ) {
+            BasicText(
+                text = levelImp.badgeLabel,
+                style = vlogStyle(levelFg, 11, 14, FontWeight.SemiBold),
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+        if (entry.headline.isNotBlank()) {
+            BasicText(
+                text = entry.headline,
+                modifier = Modifier.padding(top = 6.dp),
+                style = vlogStyle(colors.text1, 13, 18, FontWeight.Medium),
             )
         }
         entry.groups.forEach { (groupName, lines) ->

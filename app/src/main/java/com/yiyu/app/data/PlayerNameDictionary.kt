@@ -41,6 +41,7 @@ class PlayerNameDictionary(
                 .replace('–', '·')
                 .replace('—', '·')
                 .trim()
+                .replace("塔特姆", "塔图姆")
 
         private fun entryFromHref(href: String, text: String): Pair<String, String>? {
             val slug = SLUG_REGEX_PRIMARY.find(href)?.groupValues?.get(1)
@@ -132,7 +133,7 @@ class PlayerNameDictionary(
         ensureLoadedFromDisk()
         val key = normalizePlayerKey(englishName)
         if (key.isEmpty()) return null
-        map[key]?.let { return it }
+        map[key]?.let { return it.replace("塔特姆", "塔图姆") }
 
         val m = TRAILING_SUFFIX_REGEX.find(englishName.trim()) ?: return null
         val shortKey = normalizePlayerKey(m.groupValues[1])
@@ -140,7 +141,7 @@ class PlayerNameDictionary(
         val candidates = LinkedHashSet<String>()
         map[shortKey]?.let { candidates.add(it) }
         for (s in SUFFIXES) map[shortKey + s]?.let { candidates.add(it) }
-        return if (candidates.size == 1) candidates.first() else null
+        return (if (candidates.size == 1) candidates.first() else null)?.replace("塔特姆", "塔图姆")
     }
 
     fun mergeFromEntries(entries: Map<String, String>) {

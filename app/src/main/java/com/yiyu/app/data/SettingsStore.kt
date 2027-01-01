@@ -22,6 +22,8 @@ private val settingsJson = Json { ignoreUnknownKeys = true }
 fun normalizeThemeMode(raw: String?): String =
     if (raw in VALID_THEME_MODES) raw!! else DEFAULT_THEME_MODE
 
+fun normalizeTradeAssetRefreshHours(v: Int): Int = if (v in setOf(0, 6, 12, 24)) v else 12
+
 fun normalizeStartupTab(raw: String?): String = if (raw in VALID_STARTUP_TABS) raw!! else "home"
 
 fun normalizeLastMainTab(raw: String?): String = if (raw in VALID_LAST_MAIN_TABS) raw!! else "home"
@@ -32,14 +34,18 @@ fun normalizeLastMatchSport(raw: String?): String = if (raw in VALID_MATCH_LAST_
 
 fun normalizeLeadMinutes(v: Int): Int = if (v in VALID_LEAD_MINUTES) v else 15
 
-fun parseVisibleHomeChannelIds(raw: String, allIds: List<String>): List<String> {
-    if (raw.isBlank()) return allIds
+fun parseVisibleHomeChannelIds(
+    raw: String,
+    allIds: List<String>,
+    defaultIds: List<String> = allIds.filterNot { it == "follow" },
+): List<String> {
+    if (raw.isBlank()) return defaultIds
     val seen = LinkedHashSet<String>()
     for (part in raw.split(',')) {
         val t = part.trim()
         if (t.isNotEmpty() && t in allIds) seen.add(t)
     }
-    return if (seen.isEmpty()) allIds else seen.toList()
+    return if (seen.isEmpty()) defaultIds else seen.toList()
 }
 
 fun resolveHomeDefaultChannelId(defaultId: String, visibleIds: List<String>): String =
@@ -159,6 +165,13 @@ data class AppSettings(
     val threadReadProgressJson: String = "",
     val recordThreadReadPosition: Boolean = true,
     val searchHistoryJson: String = "",
+    val shamsAlertEnabled: Boolean = false,
+    val shamsAlertSeenJson: String = "",
+    val shamsAlertPendingJson: String = "",
+    val shamsQuietEnabled: Boolean = false,
+    val shamsQuietStartMin: Int = 1380,
+    val shamsQuietEndMin: Int = 480,
+    val tradeAssetRefreshHours: Int = 12,
 )
 
 class SettingsStore(context: Context) {
@@ -206,6 +219,13 @@ class SettingsStore(context: Context) {
         blockedThreadKeywordsJson = prefs.getString("blockedThreadKeywordsJson", "") ?: "",
         threadReadProgressJson = prefs.getString("threadReadProgressJson", "") ?: "",
         searchHistoryJson = prefs.getString("searchHistoryJson", "") ?: "",
+        shamsAlertEnabled = prefs.getBoolean("shamsAlertEnabled", false),
+        shamsAlertSeenJson = prefs.getString("shamsAlertSeenJson", "") ?: "",
+        shamsAlertPendingJson = prefs.getString("shamsAlertPendingJson", "") ?: "",
+        shamsQuietEnabled = prefs.getBoolean("shamsQuietEnabled", false),
+        shamsQuietStartMin = prefs.getInt("shamsQuietStartMin", 1380),
+        shamsQuietEndMin = prefs.getInt("shamsQuietEndMin", 480),
+        tradeAssetRefreshHours = prefs.getInt("tradeAssetRefreshHours", 12),
         recordThreadReadPosition = prefs.getBoolean("recordThreadReadPosition", true),
     )
 
@@ -252,6 +272,13 @@ class SettingsStore(context: Context) {
             .putString("threadReadProgressJson", next.threadReadProgressJson)
             .putBoolean("recordThreadReadPosition", next.recordThreadReadPosition)
             .putString("searchHistoryJson", next.searchHistoryJson)
+            .putBoolean("shamsAlertEnabled", next.shamsAlertEnabled)
+            .putString("shamsAlertSeenJson", next.shamsAlertSeenJson)
+            .putString("shamsAlertPendingJson", next.shamsAlertPendingJson)
+            .putBoolean("shamsQuietEnabled", next.shamsQuietEnabled)
+            .putInt("shamsQuietStartMin", next.shamsQuietStartMin)
+            .putInt("shamsQuietEndMin", next.shamsQuietEndMin)
+            .putInt("tradeAssetRefreshHours", next.tradeAssetRefreshHours)
             .apply()
     }
 
@@ -281,6 +308,18 @@ class SettingsStore(context: Context) {
     fun setTradeAlertEnabled(enabled: Boolean) = update { it.copy(tradeAlertEnabled = enabled) }
     fun setTradeAlertSeenJson(value: String) = update { it.copy(tradeAlertSeenJson = value) }
     fun setTradeAlertLastCheckMs(value: Long) = update { it.copy(tradeAlertLastCheckMs = value) }
+    fun setShamsAlertEnabled(v: Boolean) = update { it.copy(shamsAlertEnabled = v) }
+    fun setShamsAlertSeenJson(v: String) = update { it.copy(shamsAlertSeenJson = v) }
+    fun setShamsAlertPendingJson(v: String) = update { it.copy(shamsAlertPendingJson = v) }
+    fun setShamsQuiet(enabled: Boolean, startMin: Int, endMin: Int) = update {
+        it.copy(
+            shamsQuietEnabled = enabled,
+            shamsQuietStartMin = startMin.coerceIn(0, 1439),
+            shamsQuietEndMin = endMin.coerceIn(0, 1439),
+        )
+    }
+    fun setTradeAssetRefreshHours(hours: Int) = update { it.copy(tradeAssetRefreshHours = normalizeTradeAssetRefreshHours(hours)) }
+
     fun setRemindPermGuideShown(shown: Boolean = true) = update { it.copy(remindPermGuideShown = shown) }
 
     fun addBlockedThreadKeyword(rawWord: String): Boolean {

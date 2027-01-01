@@ -48,9 +48,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yiyu.app.BuildConfig
+import com.yiyu.app.data.update.ReleaseImportance
 import com.yiyu.app.data.update.RemoteRelease
 import com.yiyu.app.data.update.UpdateNotesFade
 import com.yiyu.app.data.update.formatReleaseNotes
+import com.yiyu.app.data.update.parseReleaseNotes
 import com.yiyu.app.data.update.versionLabelOfTag
 import com.yiyu.app.ui.liquidglass.LiquidGlassTheme
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
@@ -236,6 +238,7 @@ fun UpdateDialogCardContent(
             ) { },
     ) {
         Column(modifier = Modifier.padding(horizontal = 8.dp)) {
+        val parsedNotes = remember(release.body) { parseReleaseNotes(release.body) }
         BasicText(
             text = "发现新版本 v${versionLabelOfTag(release.tag)}",
             modifier = Modifier
@@ -252,9 +255,55 @@ fun UpdateDialogCardContent(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        val badgeBg = when (parsedNotes.importance) {
+            ReleaseImportance.MAJOR -> colors.accentFill
+            else -> colors.innerFill
+        }
+        val badgeFg = when (parsedNotes.importance) {
+            ReleaseImportance.MAJOR -> Color.White
+            ReleaseImportance.RECOMMENDED -> colors.accentText
+            ReleaseImportance.MINOR -> colors.text3
+        }
+        Box(
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(badgeBg, RoundedCornerShape(12.dp))
+                .padding(horizontal = 9.dp, vertical = 3.dp),
+        ) {
+            BasicText(
+                text = parsedNotes.importance.badgeLabel,
+                style = TextStyle(
+                    color = badgeFg,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.sp,
+                    lineHeightStyle = LiquidLineHeightStyle,
+                ),
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+        if (parsedNotes.headline.isNotBlank()) {
+            BasicText(
+                text = parsedNotes.headline,
+                modifier = Modifier.padding(top = 8.dp),
+                style = TextStyle(
+                    color = colors.text1,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.sp,
+                    lineHeightStyle = LiquidLineHeightStyle,
+                ),
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         BasicText(
             text = "当前版本 v${BuildConfig.VERSION_NAME}",
-            modifier = Modifier.padding(top = 4.dp),
+            modifier = Modifier.padding(top = 8.dp),
             style = TextStyle(
                 color = colors.text2,
                 fontSize = 13.sp,
@@ -275,7 +324,7 @@ fun UpdateDialogCardContent(
                 .verticalScroll(notesScroll),
         ) {
             BasicText(
-                text = formatReleaseNotes(release.body),
+                text = formatReleaseNotes(parsedNotes.cleanNotes),
                 style = TextStyle(
                     color = colors.text1,
                     fontSize = 13.sp,

@@ -18,15 +18,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +52,7 @@ import com.yiyu.app.data.SavedThreadItem
 import com.yiyu.app.data.SavedThreadsStore
 import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.data.decodeThreadReadProgress
+import com.yiyu.app.data.filterAndSortSavedThreads
 import com.yiyu.app.data.pageForThread
 import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
@@ -61,6 +65,7 @@ import com.yiyu.app.ui.components.liquidButtonPress
 import com.yiyu.app.ui.components.liquidRowPress
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
+import com.yiyu.app.ui.liquidglass.glassCapsule
 import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.liquidglass.solidGlassButton
 import com.yiyu.app.ui.navigation.ThreadRoute
@@ -96,6 +101,16 @@ fun SavedThreadsScreen(
     val setEditing: (Boolean) -> Unit = { next ->
         editing = next
         if (!next) selectedTids = emptySet()
+    }
+    var queryText by rememberSaveable { mutableStateOf("") }
+    var selectedBoard by rememberSaveable { mutableStateOf("") }
+    var byLights by rememberSaveable { mutableStateOf(false) }
+    val filtered = remember(items, queryText, selectedBoard, byLights) {
+        filterAndSortSavedThreads(items, queryText, selectedBoard, byLights)
+    }
+    val boardCounts = remember(items) {
+        items.groupingBy { it.boardName }.eachCount().filterKeys { it.isNotBlank() }
+            .entries.sortedByDescending { it.value }.take(8)
     }
 
     LaunchedEffect(items) {
@@ -273,7 +288,130 @@ fun SavedThreadsScreen(
                     }
                 }
             } else {
-                items(items = items, key = { it.tid }, contentType = { "saved_item" }) { e: SavedThreadItem ->
+                item(key = "saved_search_box", contentType = "saved_search_box") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 44.dp)
+                            .clip(Capsule())
+                            .background(colors.innerFill)
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BasicTextField(
+                            value = queryText,
+                            onValueChange = { queryText = it },
+                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                            textStyle = savedText(colors.text1, 14, 20),
+                            singleLine = true,
+                            decorationBox = { inner ->
+                                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                                    if (queryText.isEmpty()) {
+                                        BasicText("搜索收藏标题或作者", style = savedText(colors.text3, 14, 20), maxLines = 1)
+                                    }
+                                    inner()
+                                }
+                            },
+                        )
+                        if (queryText.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = { queryText = "" }),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                BasicText("×", style = savedText(colors.text2, 16, 20, FontWeight.Medium), maxLines = 1)
+                            }
+                        }
+                    }
+                }
+                item(key = "saved_filter_bar", contentType = "saved_filter_bar") {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            item(key = "saved_board_all", contentType = "board_chip") {
+                                Box(
+                                    modifier = Modifier.heightIn(min = 44.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = { selectedBoard = "" }),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    val active = selectedBoard.isEmpty() || selectedBoard == "全部"
+                                    Box(
+                                        modifier = Modifier
+                                            .height(32.dp)
+                                            .then(
+                                                if (active) Modifier.solidGlassButton(Capsule())
+                                                else Modifier.glassCapsule(backdrop = null),
+                                            )
+                                            .padding(horizontal = 12.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        BasicText("全部 ${items.size}", style = savedText(if (active) colors.accentText else colors.text1, 12, 16, if (active) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1, softWrap = false)
+                                    }
+                                }
+                            }
+                            items(items = boardCounts, key = { it.key }, contentType = { "board_chip" }) { (b, _) ->
+                                Box(
+                                    modifier = Modifier.heightIn(min = 44.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = { selectedBoard = b }),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    val active = selectedBoard == b
+                                    Box(
+                                        modifier = Modifier
+                                            .height(32.dp)
+                                            .then(
+                                                if (active) Modifier.solidGlassButton(Capsule())
+                                                else Modifier.glassCapsule(backdrop = null),
+                                            )
+                                            .padding(horizontal = 12.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        BasicText(b, style = savedText(if (active) colors.accentText else colors.text1, 12, 16, if (active) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1, softWrap = false)
+                                    }
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            BasicText("共 ${filtered.size} 条", style = savedText(colors.text3, 12, 16))
+                            Row(
+                                modifier = Modifier.clip(RoundedCornerShape(15.dp)).background(colors.innerFill).padding(2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                listOf(false to "最近收藏", true to "点亮最多").forEach { (sortVal, label) ->
+                                    val active = byLights == sortVal
+                                    Box(
+                                        modifier = Modifier
+                                            .heightIn(min = 36.dp)
+                                            .clip(RoundedCornerShape(15.dp))
+                                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = { byLights = sortVal }),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .height(30.dp)
+                                                .then(if (active) Modifier.solidGlassButton(RoundedCornerShape(15.dp)) else Modifier)
+                                                .padding(horizontal = 10.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            BasicText(label, style = savedText(if (active) colors.accentText else colors.text2, 12, 16, if (active) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1, softWrap = false)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (filtered.isEmpty()) {
+                    item(key = "saved_no_match", contentType = "saved_no_match") {
+                        Box(modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(24.dp), contentAlignment = Alignment.Center) {
+                            BasicText("无匹配收藏", style = savedText(colors.text2, 14, 20))
+                        }
+                    }
+                }
+                items(items = filtered, key = { it.tid }, contentType = { "saved_item" }) { e: SavedThreadItem ->
                     val isSel = e.tid in selectedTids
                     Row(
                         modifier = Modifier

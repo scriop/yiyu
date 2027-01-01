@@ -277,11 +277,15 @@ fun TeamDetailScreen(
         val scheduleMonths = remember(filteredSchedule) {
             TeamDetailLogic.groupScheduleByMonth(filteredSchedule)
         }
+        val futureStrength = remember(vm.schedule, vm.espnTeamId, vm.leagueStandings) {
+            TeamDetailLogic.futureScheduleStrength(vm.schedule, vm.espnTeamId, vm.leagueStandings)
+        }
+        val strengthOffset = if (futureStrength.count > 0) 1 else 0
 
-        LaunchedEffect(selectedVenue, scheduleMonths.isNotEmpty()) {
+        LaunchedEffect(selectedVenue, scheduleMonths.isNotEmpty(), strengthOffset) {
             if (scheduleMonths.isNotEmpty()) {
                 val idx = scheduleMonths.indexOfFirst { it.monthKey == TeamDetailLogic.currentBjMonthKey() }.coerceAtLeast(0)
-                scListState.scrollToItem(idx)
+                scListState.scrollToItem(idx + strengthOffset)
             }
         }
 
@@ -310,7 +314,7 @@ fun TeamDetailScreen(
 
             if (vm.selectedTab == 1) {
                 val density = LocalDensity.current
-                val currentMonthIdx = scListState.firstVisibleItemIndex.coerceIn(0, (scheduleMonths.size - 1).coerceAtLeast(0))
+                val currentMonthIdx = (scListState.firstVisibleItemIndex - strengthOffset).coerceIn(0, (scheduleMonths.size - 1).coerceAtLeast(0))
                 ScheduleToolsBar(
                     selectedVenue = selectedVenue,
                     onVenueChange = { selectedVenue = it },
@@ -319,7 +323,7 @@ fun TeamDetailScreen(
                     motionReduced = motionReduced,
                     onMonthClick = { idx ->
                         scope.launch {
-                            if (motionReduced) scListState.scrollToItem(idx) else scListState.animateScrollToItem(idx)
+                            if (motionReduced) scListState.scrollToItem(idx + strengthOffset) else scListState.animateScrollToItem(idx + strengthOffset)
                         }
                     },
                     onBackToToday = {
@@ -328,7 +332,7 @@ fun TeamDetailScreen(
                             val (monthIdx, gameIdx) = pos
                             val offsetPx = with(density) { (TeamDetailLogic.scheduleItemRowOffsetDp(gameIdx) - 10f).dp.roundToPx().coerceAtLeast(0) }
                             scope.launch {
-                                if (motionReduced) scListState.scrollToItem(monthIdx, scrollOffset = offsetPx) else scListState.animateScrollToItem(monthIdx, scrollOffset = offsetPx)
+                                if (motionReduced) scListState.scrollToItem(monthIdx + strengthOffset, scrollOffset = offsetPx) else scListState.animateScrollToItem(monthIdx + strengthOffset, scrollOffset = offsetPx)
                             }
                         }
                     },
@@ -349,6 +353,7 @@ fun TeamDetailScreen(
                     1 -> TeamScheduleTab(
                         vm = vm,
                         months = scheduleMonths,
+                        futureStrength = futureStrength,
                         listState = scListState,
                         contentPadding = commonListPadding,
                         onOpenMatch = onOpenMatch,
@@ -887,6 +892,7 @@ private fun TeamScheduleTab(
     listState: LazyListState,
     contentPadding: PaddingValues,
     onOpenMatch: (MatchDetailRoute) -> Unit,
+    futureStrength: TeamDetailLogic.FutureScheduleStrength = TeamDetailLogic.FutureScheduleStrength(0, null, 0, 0, 0, emptyList()),
 ) {
     val colors = LiquidTheme.colors
     LazyColumn(
@@ -899,6 +905,57 @@ private fun TeamScheduleTab(
             item(key = "sc_empty", contentType = "empty") {
                 if (vm.loading) SimpleMessageCard("正在加载球队赛程…")
                 else ErrorRetryCard(message = "暂无赛程数据", onRetry = { vm.refresh() })
+            }
+        }
+        if (months.isNotEmpty() && futureStrength.count > 0) {
+            item(key = "sc_future_strength", contentType = "strength") {
+                Column(modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(16.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        BasicText("未来赛程强度", style = tdStyle(colors.text1, 15, 20, FontWeight.SemiBold))
+                        BasicText("未来 ${futureStrength.count} 场", style = tdStyle(colors.text2, 12, 16))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            val pctText = futureStrength.avgOppWinPct?.let { String.format(java.util.Locale.US, "%.1f%%", it) } ?: "—"
+                            BasicText(pctText, style = tdStyle(colors.text1, 18, 24, FontWeight.Bold), maxLines = 1, softWrap = false)
+                            Spacer(Modifier.height(2.dp))
+                            BasicText("对手平均胜率", style = tdStyle(colors.text3, 11, 16), maxLines = 1, softWrap = false)
+                        }
+                        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            BasicText("${futureStrength.homeCount}主 · ${futureStrength.awayCount}客", style = tdStyle(colors.text1, 16, 22, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+                            Spacer(Modifier.height(2.dp))
+                            BasicText("主客分布", style = tdStyle(colors.text3, 11, 16), maxLines = 1, softWrap = false)
+                        }
+                        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            BasicText("${futureStrength.b2bCount} 组", style = tdStyle(colors.accentText, 18, 24, FontWeight.Bold), maxLines = 1, softWrap = false)
+                            Spacer(Modifier.height(2.dp))
+                            BasicText("背靠背", style = tdStyle(colors.text3, 11, 16), maxLines = 1, softWrap = false)
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Box(modifier = Modifier.fillMaxWidth().height(0.5.dp).background(colors.hairline))
+                    if (futureStrength.b2bLines.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.CenterStart) {
+                            BasicText("未来 ${futureStrength.count} 场暂无背靠背", style = tdStyle(colors.text2, 12, 16))
+                        }
+                    } else {
+                        futureStrength.b2bLines.forEach { line ->
+                            Row(modifier = Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.Top) {
+                                Box(
+                                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(colors.innerFill).padding(horizontal = 7.dp, vertical = 3.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    BasicText("背靠背", style = tdStyle(colors.text2, 11, 14, FontWeight.Medium), maxLines = 1, softWrap = false)
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                BasicText(line, style = tdStyle(colors.text1, 12, 18), modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    BasicText("按当前赛程与对手胜率计算，背靠背按北京时间日期判定", style = tdStyle(colors.text3, 11, 16))
+                }
             }
         }
         months.forEach { m ->

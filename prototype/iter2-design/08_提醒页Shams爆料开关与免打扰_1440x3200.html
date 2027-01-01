@@ -1,0 +1,76 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+
+.bottom-scrim { z-index:5; }
+.sub-top { position:absolute; left:0; right:0; top:24px; height:56px; padding:0 16px; display:flex; align-items:center; justify-content:space-between; z-index:30; background:linear-gradient(180deg, rgba(242,242,247,0.98) 0%, rgba(242,242,247,0.94) 80%, rgba(242,242,247,0.0) 100%); }
+.sub-top .st-title { position:absolute; left:108px; right:108px; text-align:center; font-size:17px; line-height:22px; font-weight:600; color:#10141F; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.page { position:absolute; left:16px; right:16px; top:100px; }
+.cap { font-size:13px; line-height:18px; font-weight:600; color:#5A6069; margin:0 0 8px 4px; display:flex; justify-content:space-between; align-items:center; }
+.ell { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.inner { background:rgba(118,118,128,0.09); }
+.hair { height:0.5px; background:rgba(16,20,31,0.08); }
+.milk { background:#F9FAFD; border:1px solid #C4D0E2; }
+.tnum { font-variant-numeric:tabular-nums; }
+
+.bottom-scrim{display:none;}</style></head>
+<body><div class="screen"><div class="sb"><span>22:45</span><span style="font-size:10px;letter-spacing:0.5px">5G ▂▄▆ 100%</span></div><div class="sub-top">
+      <div class="rbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none;"><path d="M15 4.5 7.5 12l7.5 7.5"/></svg></div>
+      <div class="st-title">提醒</div>
+      <div style="min-width:44px;display:flex;justify-content:flex-end;flex:none;"></div>
+    </div>
+<div class="page">
+  <div class="cap">开赛提醒</div>
+  <div style="display:flex;flex-direction:column;gap:8px;">
+    <div class="glass-card" style="border-radius:20px;"><div style="height:52px;padding:0 16px;display:flex;align-items:center;border-bottom:0.5px solid rgba(16,20,31,0.07);"><span style="font-size:17px;color:#10141F;flex:1;min-width:0;" class="ell">已设开赛提醒</span><span style="font-size:16px;color:#5A6069;margin-left:8px;white-space:nowrap;">2 项</span><div style="margin-left:6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8E95A2" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none;"><path d="M9 5.5 15.5 12 9 18.5"/></svg></div></div></div>
+    <div class="glass-card" style="border-radius:20px;"><div style="height:52px;padding:0 16px;display:flex;align-items:center;border-bottom:0.5px solid rgba(16,20,31,0.07);"><span style="font-size:17px;color:#10141F;flex:1;min-width:0;" class="ell">默认提前提醒</span><span style="font-size:16px;color:#5A6069;margin-left:8px;white-space:nowrap;">15 分钟</span><div style="margin-left:6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8E95A2" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none;"><path d="M9 5.5 15.5 12 9 18.5"/></svg></div></div></div>
+  </div>
+
+  <div class="cap" style="margin-top:16px;">完赛提醒</div>
+  <div class="glass-card" style="border-radius:20px;"><div style="height:52px;padding:0 16px;display:flex;align-items:center;border-bottom:0.5px solid rgba(16,20,31,0.07);"><span style="font-size:17px;color:#10141F;flex:1;min-width:0;" class="ell">已设完赛提醒</span><span style="font-size:16px;color:#5A6069;margin-left:8px;white-space:nowrap;">1 项</span><div style="margin-left:6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8E95A2" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none;"><path d="M9 5.5 15.5 12 9 18.5"/></svg></div></div></div>
+
+  <div class="cap" style="margin-top:16px;">交易与流言提醒</div>
+  <div class="glass-card" style="border-radius:20px;">
+    
+    <div style="min-height:64px;padding:9px 16px;display:flex;align-items:center;box-sizing:border-box;border-bottom:0.5px solid rgba(16,20,31,0.07);">
+      <div style="flex:1;min-width:0;padding-right:10px;">
+        <div style="font-size:16px;line-height:22px;font-weight:500;color:#10141F;">交易达成通知</div>
+        <div style="font-size:11px;line-height:15px;color:#616975;margin-top:2px;">官方交易与 Shams 确认交易 · 约 20 分钟检查一次</div>
+      </div>
+      <div style="width:44px;height:26px;border-radius:13px;background:#C11010;position:relative;flex:none;"><div style="position:absolute;left:20px;top:2px;width:22px;height:22px;border-radius:11px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,0.12);"></div></div>
+    </div>
+    
+    <div style="min-height:64px;padding:9px 16px;display:flex;align-items:center;box-sizing:border-box;border-bottom:0.5px solid rgba(16,20,31,0.07);">
+      <div style="flex:1;min-width:0;padding-right:10px;">
+        <div style="font-size:16px;line-height:22px;font-weight:500;color:#10141F;">Shams 爆料提醒</div>
+        <div style="font-size:11px;line-height:15px;color:#616975;margin-top:2px;">仅推 Shams 一手爆料（不含官方签约与裁减）</div>
+      </div>
+      <div style="width:44px;height:26px;border-radius:13px;background:#C11010;position:relative;flex:none;"><div style="position:absolute;left:20px;top:2px;width:22px;height:22px;border-radius:11px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,0.12);"></div></div>
+    </div>
+    <div style="height:56px;padding:0 16px;display:flex;align-items:center;">
+      <span style="font-size:16px;color:#10141F;font-weight:500;">免打扰时段</span>
+      <span style="margin-left:auto;font-size:15px;color:#5A6069;" class="tnum">23:00 – 08:00</span>
+      <div style="margin-left:6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8E95A2" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none;"><path d="M9 5.5 15.5 12 9 18.5"/></svg></div>
+    </div>
+  </div>
+  <div style="margin:8px 4px 0;font-size:12px;line-height:18px;color:#616975;">Shams 爆料提醒默认关闭，与交易达成复用同一次后台定时检查，不增加唤醒次数。免打扰只作用于 Shams 爆料（次日 08:00 汇总补发一条），不影响交易达成、开赛与完赛通知。</div>
+</div><div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>

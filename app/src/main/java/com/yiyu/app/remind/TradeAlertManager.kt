@@ -17,7 +17,10 @@ import androidx.core.content.ContextCompat
 import com.yiyu.app.HuJrsApp
 import com.yiyu.app.MainActivity
 import com.yiyu.app.R
+import com.yiyu.app.data.AppSettings
 import com.yiyu.app.data.SettingsStore
+import com.yiyu.app.data.ShamsAlertLogic
+import com.yiyu.app.data.ShamsPendingItem
 import com.yiyu.app.data.TradeHubEntry
 import com.yiyu.app.data.TradeHubLogic
 import com.yiyu.app.ui.liquidglass.AccentPresets
@@ -34,11 +37,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 object TradeAlertManager {
     const val ACTION_POLL = "com.yiyu.app.action.TRADE_ALERT_POLL"
     const val CHANNEL_ID = "trade_alert"
+    const val SHAMS_CHANNEL_ID = "shams_alert"
     const val EXTRA_OPEN_TRADE_TAB = "open_trade_hub_tab"
 
     private const val REQ_CODE = 88120
     private const val MERGED_NOTIFY_ID = 0x7A17
     private const val MERGED_REQ_CODE = 0x7A18
+    private const val SHAMS_NOTIFY_ID = 0x5A17
+    private const val SHAMS_REQ_CODE = 0x5A18
 
     private val checkMutex = Mutex()
 
@@ -79,18 +85,35 @@ object TradeAlertManager {
                         NotificationChannel(CHANNEL_ID, "交易达成", NotificationManager.IMPORTANCE_HIGH),
                     )
                 }
+                if (nm.getNotificationChannel(SHAMS_CHANNEL_ID) == null) {
+                    nm.createNotificationChannel(
+                        NotificationChannel(SHAMS_CHANNEL_ID, "Shams 爆料", NotificationManager.IMPORTANCE_DEFAULT),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun anyAlertEnabled(s: AppSettings): Boolean = s.tradeAlertEnabled || s.shamsAlertEnabled
+
+    private fun syncSharedAlarm(context: Context) {
+        val store = (context.applicationContext as HuJrsApp).repository.settingsStore
+        if (anyAlertEnabled(store.settings.value)) {
+            if (!hasScheduled(context)) {
+                scheduleNext(context, System.currentTimeMillis() + TradeAlertLogic.POLL_INTERVAL_MS)
+            }
+        } else {
+            runCatching {
+                val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                am.cancel(buildPollPi(context))
+                buildPollPi(context).cancel()
             }
         }
     }
 
     fun cancel(context: Context, store: SettingsStore) {
         store.setTradeAlertEnabled(false)
-        runCatching {
-            val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            val pi = buildPollPi(context)
-            am.cancel(pi)
-            pi.cancel()
-        }
+        syncSharedAlarm(context)
     }
 
     private fun canNotifyNow(context: Context): Boolean {
@@ -110,7 +133,7 @@ object TradeAlertManager {
             val appContext = context.applicationContext
             val repo = (appContext as HuJrsApp).repository
             val store = repo.settingsStore
-            if (!forceEnableCheck && !store.settings.value.tradeAlertEnabled) return false
+            if (!forceEnableCheck && !anyAlertEnabled(store.settings.value)) return false
 
             val pair = withTimeoutOrNull(22_000L) {
                 coroutineScope {
@@ -137,18 +160,39 @@ object TradeAlertManager {
             } ?: return false
             val (txList, shList) = pair
             if (txList == null && shList == null) return false
-            val list = TradeHubLogic.mergeTradeSources(txList ?: emptyList(), shList ?: emptyList()) { en ->
+            val mergedPair = TradeHubLogic.mergeTradeSources(txList ?: emptyList(), shList ?: emptyList()) { en ->
                 runCatching { repo.playerCnFor(en) }.getOrNull()
-            }.first
-            // shortcut: 极端反序（官方已先推、1~3 天后 Shams 才发同交易）Shams 卡 trd_ id 与官方 tx_ id 不同可能重推一次，统一指纹后升级
+            }
+            val list = mergedPair.first
+            val shamsList = mergedPair.second
             val now = System.currentTimeMillis()
             val seenBefore = TradeAlertLogic.decodeSeen(store.settings.value.tradeAlertSeenJson)
             val isBaseline = isBaselineIfEmpty && seenBefore.isEmpty()
             val (toNotify, nextSeen) = TradeAlertLogic.computeNewTrades(list, seenBefore, now, isBaseline)
 
             store.setTradeAlertSeenJson(TradeAlertLogic.encodeSeen(nextSeen))
+            if (store.settings.value.tradeAlertEnabled) {
+                dispatchNotifications(appContext, store, toNotify)
+            }
+
+            if (store.settings.value.shamsAlertEnabled) {
+                val shSeen = TradeAlertLogic.decodeSeen(store.settings.value.shamsAlertSeenJson)
+                val pendingNow = ShamsAlertLogic.decodePending(store.settings.value.shamsAlertPendingJson)
+                val quietNow = ShamsAlertLogic.isQuietNow(
+                    now,
+                    store.settings.value.shamsQuietEnabled,
+                    store.settings.value.shamsQuietStartMin,
+                    store.settings.value.shamsQuietEndMin,
+                )
+                val res = ShamsAlertLogic.computeShamsUpdate(shamsList, shSeen, pendingNow, now, quietNow)
+                store.setShamsAlertSeenJson(TradeAlertLogic.encodeSeen(res.nextSeenIds))
+                store.setShamsAlertPendingJson(ShamsAlertLogic.encodePending(res.nextPending))
+                if (res.toDeliver.isNotEmpty() && canNotifyNow(appContext)) {
+                    dispatchShamsNotifications(appContext, store, res.toDeliver)
+                }
+            }
+
             store.setTradeAlertLastCheckMs(now)
-            dispatchNotifications(appContext, store, toNotify)
             return true
         } catch (ce: CancellationException) {
             throw ce
@@ -260,6 +304,53 @@ object TradeAlertManager {
         }
     }
 
+    private fun dispatchShamsNotifications(
+        context: Context,
+        store: SettingsStore,
+        list: List<ShamsPendingItem>,
+    ) {
+        if (list.isEmpty()) return
+        ensureChannel(context)
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val accentColorInt = AccentPresets.getOrNull(store.settings.value.accentIndex)?.hexLong?.toInt()
+            ?: 0xFFF04444.toInt()
+        val contentIntent = PendingIntent.getActivity(
+            context,
+            SHAMS_REQ_CODE,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra(EXTRA_OPEN_TRADE_TAB, 2)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val first = list.first()
+        val title: String
+        val contentText: String
+        val bigText: String
+        if (list.size == 1) {
+            title = "Shams 爆料"
+            contentText = first.titleCn
+            bigText = first.raw
+        } else {
+            title = "Shams 爆料摘要 · ${list.size} 条"
+            contentText = list.take(2).joinToString("、") { it.titleCn }
+            val lines = list.take(4).joinToString("\n") { "${it.titleCn}：${it.raw.take(90)}" }
+            bigText = lines + "\n点击查看全部 Shams 爆料"
+        }
+        val builder = NotificationCompat.Builder(context, SHAMS_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification_small)
+            .setColor(accentColorInt)
+            .setContentIntent(contentIntent)
+            .setShowWhen(false)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_SOCIAL)
+            .setContentTitle(title)
+            .setContentText(contentText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
+        runCatching { nm.notify(SHAMS_NOTIFY_ID, builder.build()) }
+    }
+
     suspend fun enableTradeAlert(context: Context) {
         val appContext = context.applicationContext
         val store = (appContext as HuJrsApp).repository.settingsStore
@@ -275,17 +366,38 @@ object TradeAlertManager {
         cancel(appContext, store)
     }
 
+    suspend fun enableShamsAlert(context: Context) {
+        val appContext = context.applicationContext
+        val store = (appContext as HuJrsApp).repository.settingsStore
+        store.setShamsAlertEnabled(true)
+        ensureChannel(appContext)
+        checkNow(appContext, isBaselineIfEmpty = true, forceEnableCheck = true)
+        scheduleNext(appContext, System.currentTimeMillis() + TradeAlertLogic.POLL_INTERVAL_MS)
+    }
+
+    fun disableShamsAlert(context: Context) {
+        val appContext = context.applicationContext
+        val store = (appContext as HuJrsApp).repository.settingsStore
+        store.setShamsAlertEnabled(false)
+        store.setShamsAlertPendingJson("")
+        runCatching {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel(SHAMS_NOTIFY_ID)
+        }
+        syncSharedAlarm(context)
+    }
+
     fun onPollAlarm(context: Context, pendingResult: BroadcastReceiver.PendingResult) {
         val appContext = context.applicationContext
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             val store = (appContext as HuJrsApp).repository.settingsStore
             try {
-                if (store.settings.value.tradeAlertEnabled) {
+                if (store.settings.value.tradeAlertEnabled || store.settings.value.shamsAlertEnabled) {
                     checkNow(appContext, isBaselineIfEmpty = false, forceEnableCheck = false)
                 }
             } finally {
                 runCatching {
-                    if (store.settings.value.tradeAlertEnabled) {
+                    if (store.settings.value.tradeAlertEnabled || store.settings.value.shamsAlertEnabled) {
                         scheduleNext(appContext, System.currentTimeMillis() + TradeAlertLogic.POLL_INTERVAL_MS)
                     }
                 }
@@ -295,7 +407,7 @@ object TradeAlertManager {
     }
 
     fun ensureScheduledOnAppStart(context: Context, store: SettingsStore) {
-        if (store.settings.value.tradeAlertEnabled && !hasScheduled(context)) {
+        if ((store.settings.value.tradeAlertEnabled || store.settings.value.shamsAlertEnabled) && !hasScheduled(context)) {
             scheduleNext(context, System.currentTimeMillis() + TradeAlertLogic.POLL_INTERVAL_MS)
         }
     }

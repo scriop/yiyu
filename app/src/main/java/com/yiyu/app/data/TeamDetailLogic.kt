@@ -170,4 +170,93 @@ object TeamDetailLogic {
         }.coerceIn(0, 6)
         return bjFormat("M月d日 ", ms) + DOW_CN[dowIdx]
     }
+
+    data class FutureScheduleStrength(
+        val count: Int,
+        val avgOppWinPct: Double?,
+        val homeCount: Int,
+        val awayCount: Int,
+        val b2bCount: Int,
+        val b2bLines: List<String>,
+    )
+
+    fun futureScheduleStrength(
+        schedule: List<EspnEvent>,
+        espnTeamId: String,
+        standings: List<LeagueStandingRow>,
+        nowMs: Long = System.currentTimeMillis(),
+        limit: Int = 10,
+    ): FutureScheduleStrength {
+        if (espnTeamId.isBlank() || limit <= 0) return FutureScheduleStrength(0, null, 0, 0, 0, emptyList())
+        val games = schedule.asSequence()
+            .filter { e ->
+                e.startTimeMs > nowMs &&
+                    (e.statusState == "pre" || EspnMatchMapping.toStatus(e.statusName, e.statusState) == MatchStatus.NOT_STARTED) &&
+                    (e.homeTeamId == espnTeamId || e.awayTeamId == espnTeamId)
+            }
+            .sortedBy { it.startTimeMs }
+            .take(limit)
+            .toList()
+        if (games.isEmpty()) return FutureScheduleStrength(0, null, 0, 0, 0, emptyList())
+
+        val standingsById = standings.associateBy { it.espnTeamId }
+        val oppPcts = ArrayList<Double>()
+        for (g in games) {
+            val oppId = if (g.homeTeamId == espnTeamId) g.awayTeamId else g.homeTeamId
+            val row = standingsById[oppId] ?: continue
+            val total = row.wins + row.losses
+            if (total > 0) oppPcts.add(row.wins.toDouble() / total.toDouble())
+        }
+        val avgPct = if (oppPcts.isEmpty()) null else oppPcts.average() * 100.0
+        val homeCount = games.count { it.homeTeamId == espnTeamId }
+
+        val zone = TimeZone.getTimeZone("Asia/Shanghai")
+        val daySdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = zone }
+        val byDay = LinkedHashMap<String, EspnEvent>()
+        for (g in games) {
+            val dk = daySdf.format(Date(g.startTimeMs))
+            if (!byDay.containsKey(dk)) byDay[dk] = g
+        }
+        val entries = byDay.values.toList()
+        val segments = ArrayList<List<EspnEvent>>()
+        var cur = ArrayList<EspnEvent>()
+        var prevDayMs: Long? = null
+        for (e in entries) {
+            val key = daySdf.format(Date(e.startTimeMs))
+            val dayMs = daySdf.parse(key)?.time ?: e.startTimeMs
+            val prev = prevDayMs
+            if (prev != null && (dayMs - prev) / 86_400_000L == 1L) {
+                cur.add(e)
+            } else {
+                if (cur.isNotEmpty()) segments.add(cur)
+                cur = arrayListOf(e)
+            }
+            prevDayMs = dayMs
+        }
+        if (cur.isNotEmpty()) segments.add(cur)
+
+        val b2bSegments = segments.filter { it.size >= 2 }
+        val lines = b2bSegments.map { seg ->
+            val first = seg.first()
+            val last = seg.last()
+            val fOpp = if (first.homeTeamId == espnTeamId) first.awayName else first.homeName
+            val fKey = if (first.homeTeamId == espnTeamId) first.awayKey else first.homeKey
+            val lOpp = if (last.homeTeamId == espnTeamId) last.awayName else last.homeName
+            val lKey = if (last.homeTeamId == espnTeamId) last.awayKey else last.homeKey
+            val fVenue = if (first.homeTeamId == espnTeamId) "主场" else "客场"
+            val lVenue = if (last.homeTeamId == espnTeamId) "主场" else "客场"
+            val fText = "${bjFormat("M月d日", first.startTimeMs)} $fVenue" + "对" + teamShortCn(fOpp, fKey).take(4)
+            val lText = "${bjFormat("M月d日", last.startTimeMs)} $lVenue" + "对" + teamShortCn(lOpp, lKey).take(4)
+            if (seg.size == 2) "$fText → $lText" else "$fText → $lText（共${seg.size}场）"
+        }
+        return FutureScheduleStrength(
+            count = games.size,
+            avgOppWinPct = avgPct,
+            homeCount = homeCount,
+            awayCount = games.size - homeCount,
+            b2bCount = b2bSegments.size,
+            b2bLines = lines,
+        )
+    }
 }
+

@@ -1,6 +1,8 @@
 package com.yiyu.app.ui.state
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -20,6 +22,11 @@ import com.yiyu.app.data.MatchEspnOverlay
 import com.yiyu.app.data.MatchFilterLogic
 import com.yiyu.app.data.MatchItem
 import com.yiyu.app.data.MatchStatus
+import com.yiyu.app.data.NbaInjuryPlayerItem
+import com.yiyu.app.data.TeamDirectory
+import com.yiyu.app.data.TeamNewsLogic
+import com.yiyu.app.data.decodeRecentEntries
+import com.yiyu.app.data.selectFavStripMatchesByNames
 import com.yiyu.app.data.MatchSportFilter
 import com.yiyu.app.data.PregameProb
 import com.yiyu.app.data.TeamRecentGame
@@ -39,8 +46,10 @@ import com.yiyu.app.data.resolveDefaultSport
 import com.yiyu.app.data.sportFilterToKey
 import com.yiyu.app.ui.components.LiquidToastBus
 import com.yiyu.app.ui.navigation.MatchDetailRoute
+import com.yiyu.app.data.RecentEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -76,6 +85,21 @@ data class HomeUiState(
     val visibleChannels: List<HomeChannel> = AppRepository.HOME_CHANNELS,
 )
 
+data class FollowPlayerStatus(
+    val athleteId: String,
+    val name: String,
+    val headshotUrl: String?,
+    val tag: String,
+    val tagType: Int,
+    val detail: String,
+)
+
+data class FollowNewsRow(
+    val teamAbbr: String,
+    val teamShort: String,
+    val item: FeedItem,
+)
+
 class HomeViewModel(private val repo: AppRepository) : ViewModel() {
     private val _ui = MutableStateFlow(HomeUiState())
     val ui: StateFlow<HomeUiState> = _ui.asStateFlow()
@@ -84,36 +108,6 @@ class HomeViewModel(private val repo: AppRepository) : ViewModel() {
     val scrollTopEvents: SharedFlow<String> = _scrollTopEvents.asSharedFlow()
 
     private val jobs = HashMap<String, Job>()
-
-    init {
-        var firstEmission = true
-        viewModelScope.launch {
-            repo.settingsStore.settings
-                .distinctUntilChangedBy { it.homeVisibleChannelIds to it.homeDefaultChannelId }
-                .collect { s ->
-                    val allIds = AppRepository.HOME_CHANNELS.map { it.id }
-                    val visible = parseVisibleHomeChannelIds(s.homeVisibleChannelIds, allIds)
-                        .mapNotNull { id -> AppRepository.HOME_CHANNELS.firstOrNull { it.id == id } }
-                        .ifEmpty { AppRepository.HOME_CHANNELS }
-                    if (firstEmission) {
-                        val defId = resolveHomeDefaultChannelId(s.homeDefaultChannelId, visible.map { it.id })
-                        val initIdx = visible.indexOfFirst { it.id == defId }.coerceAtLeast(0)
-                        _ui.value = _ui.value.copy(visibleChannels = visible, selectedIndex = initIdx)
-                        ensureLoaded(initIdx)
-                        firstEmission = false
-                    } else {
-                        val prevId = curChannels().getOrNull(_ui.value.selectedIndex)?.id
-                        val newIdx = visible.indexOfFirst { it.id == prevId }
-                        val resolvedIdx = if (newIdx >= 0) newIdx else 0
-                        if (_ui.value.visibleChannels != visible || _ui.value.selectedIndex != resolvedIdx) {
-                            _ui.value = _ui.value.copy(visibleChannels = visible, selectedIndex = resolvedIdx)
-                            ensureLoaded(resolvedIdx)
-                        }
-                    }
-                }
-        }
-    }
-
     private fun curChannels(): List<HomeChannel> = _ui.value.visibleChannels.ifEmpty { AppRepository.HOME_CHANNELS }
 
     private fun updatePage(channelId: String, transform: (FeedPageUiState) -> FeedPageUiState) {
@@ -150,7 +144,189 @@ class HomeViewModel(private val repo: AppRepository) : ViewModel() {
         loadChannel(id, pull = true)
     }
 
+    var followTeamsSchedule by mutableStateOf<List<MatchItem>>(emptyList())
+        private set
+    var followPlayerStatuses by mutableStateOf<List<FollowPlayerStatus>>(emptyList())
+        private set
+    var followNews by mutableStateOf<List<FollowNewsRow>>(emptyList())
+        private set
+    var followTeamCount by mutableIntStateOf(0)
+        private set
+    var followNewsLoadingMore by mutableStateOf(false)
+        private set
+    var followNewsHasNext by mutableStateOf(true)
+        private set
+    private var followJob: Job? = null
+    private var followMoreJob: Job? = null
+    private val followNewsTeams = LinkedHashMap<String, RecentEntry>()
+    private val followNewsNextPage = HashMap<String, Int>()
+    private val followNewsDone = HashSet<String>()
+    private val followNewsSeenTids = HashSet<String>()
+    private var followNewsFailStreak = 0
+    private var followMoreFailAtMs = 0L
+
+    private suspend fun fetchFollowNewsPage(entry: RecentEntry, page: Int, forceRefresh: Boolean): Pair<List<FollowNewsRow>, Boolean>? {
+        val kw = TeamNewsLogic.teamNewsKeyword(entry.id) ?: entry.name
+        val abbr = TeamDirectory.keyForInLeague("basketball/nba", entry.name)?.substringAfter(':').orEmpty()
+        val res = try {
+            repo.loadTeamNewsPage(kw, "createtime", page, forceRefresh)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        val rows = res.first.filter { it.tid.isNotBlank() }.map { FollowNewsRow(teamAbbr = abbr, teamShort = entry.name, item = it) }
+        return rows to res.second
+    }
+
+    private fun sortedFollowNews(list: List<FollowNewsRow>): List<FollowNewsRow> {
+        val now = System.currentTimeMillis()
+        return list.distinctBy { it.item.tid }.sortedByDescending { TeamNewsLogic.relativeTimeToMs(it.item.timeText, now) }
+    }
+
+    fun loadMoreFollowNews() {
+        if (followNewsLoadingMore || !followNewsHasNext || followNewsTeams.isEmpty()) return
+        if (followJob?.isActive == true) return
+        if (System.currentTimeMillis() - followMoreFailAtMs < 4_000L) return
+        followMoreJob?.cancel()
+        followMoreJob = viewModelScope.launch {
+            followNewsLoadingMore = true
+            try {
+                val remaining = followNewsTeams.filterKeys { it !in followNewsDone }
+                if (remaining.isEmpty()) {
+                    followNewsHasNext = false
+                    return@launch
+                }
+                val results = ArrayList<Triple<String, Int, Pair<List<FollowNewsRow>, Boolean>?>>()
+                for (chunk in remaining.entries.chunked(4)) {
+                    if (!isActive) return@launch
+                    val part = coroutineScope {
+                        chunk.map { (k, entry) ->
+                            async {
+                                val p = (followNewsNextPage[k] ?: 1).coerceIn(1, 50)
+                                Triple(k, p, fetchFollowNewsPage(entry, p, false))
+                            }
+                        }.awaitAll()
+                    }
+                    results.addAll(part)
+                }
+                if (!isActive) return@launch
+                val fresh = ArrayList<FollowNewsRow>()
+                var okCount = 0
+                for ((k, p, res) in results) {
+                    if (res == null) continue
+                    okCount++
+                    var added = 0
+                    for (r in res.first) {
+                        if (followNewsSeenTids.add(r.item.tid)) {
+                            fresh.add(r)
+                            added++
+                        }
+                    }
+                    val nextP = p + 1
+                    followNewsNextPage[k] = nextP
+                    if (!res.second || added == 0 || nextP > 50) followNewsDone.add(k)
+                }
+                if (okCount == 0 && results.isNotEmpty()) {
+                    followNewsFailStreak++
+                    followMoreFailAtMs = System.currentTimeMillis()
+                } else {
+                    followNewsFailStreak = 0
+                }
+                if (fresh.isNotEmpty()) followNews = sortedFollowNews(followNews + fresh)
+                followNewsHasNext = followNewsFailStreak < 2 && followNewsDone.size < followNewsTeams.size
+            } finally {
+                followNewsLoadingMore = false
+            }
+        }
+    }
+
+    private fun loadFollowChannel(pull: Boolean) {
+        followJob?.cancel()
+        followMoreJob?.cancel()
+        followNewsLoadingMore = false
+        followNewsTeams.clear()
+        followNewsNextPage.clear()
+        followNewsDone.clear()
+        followNewsSeenTids.clear()
+        followNewsFailStreak = 0
+        followNewsHasNext = false
+        followJob = viewModelScope.launch {
+            val cid = AppRepository.HOME_FOLLOW_CHANNEL_ID
+            val hadAny = followTeamsSchedule.isNotEmpty() || followPlayerStatuses.isNotEmpty() || followNews.isNotEmpty()
+            updatePage(cid) {
+                it.copy(
+                    refreshing = pull,
+                    initialLoading = if (pull || hadAny) false else true,
+                    error = null,
+                )
+            }
+            val st = repo.settingsStore.settings.value
+            val teamEntries = runCatching { decodeRecentEntries(st.followedTeamsJson) }.getOrDefault(emptyList())
+            val playerEntries = runCatching { decodeRecentEntries(st.followedPlayersJson) }.getOrDefault(emptyList()).take(8)
+            val names = teamEntries.map { it.name }.filter { it.isNotBlank() }.toSet()
+
+            val allMatches = runCatching { repo.loadAllMatches(false).getOrNull().orEmpty() }.getOrDefault(emptyList())
+            val sched = selectFavStripMatchesByNames(allMatches, names, System.currentTimeMillis(), limit = 6)
+
+            val groups = runCatching { repo.loadNbaInjuriesHub(forceRefresh = pull).getOrNull() }.getOrNull().orEmpty()
+            val injMap = HashMap<String, NbaInjuryPlayerItem>()
+            for (g in groups) {
+                for (it in g.players) {
+                    if (it.athleteId.isNotBlank() && !injMap.containsKey(it.athleteId)) injMap[it.athleteId] = it
+                }
+            }
+            val statuses = playerEntries.map { entry ->
+                val inj = injMap[entry.id]
+                when {
+                    inj == null -> FollowPlayerStatus(entry.id, entry.name, entry.logoUrl, "可出战", 0, "近期未列入伤病名单")
+                    inj.groupKey == "out" -> FollowPlayerStatus(entry.id, entry.name, entry.logoUrl, "缺阵", 2, inj.detailLine.ifBlank { inj.statusLabel })
+                    else -> {
+                        val tag = inj.statusLabel.ifBlank { "每日观察" }
+                        FollowPlayerStatus(entry.id, entry.name, entry.logoUrl, tag, 1, inj.detailLine.ifBlank { inj.statusLabel })
+                    }
+                }
+            }
+
+            val teamMap = LinkedHashMap<String, RecentEntry>()
+            for (entry in teamEntries) {
+                val k = entry.id.ifBlank { entry.name }
+                if (k.isNotBlank()) teamMap[k] = entry
+            }
+            followNewsTeams.clear()
+            followNewsTeams.putAll(teamMap)
+            val firstRows = ArrayList<FollowNewsRow>()
+            var firstOk = 0
+            for (chunk in teamMap.entries.chunked(4)) {
+                if (!isActive) return@launch
+                val part = coroutineScope {
+                    chunk.map { (k, entry) ->
+                        async { k to fetchFollowNewsPage(entry, 1, pull) }
+                    }.awaitAll()
+                }
+                for ((k, res) in part) {
+                    if (res == null) continue
+                    firstOk++
+                    for (r in res.first) {
+                        if (followNewsSeenTids.add(r.item.tid)) firstRows.add(r)
+                    }
+                    val nextP = 2
+                    followNewsNextPage[k] = nextP
+                    if (!res.second || res.first.isEmpty()) followNewsDone.add(k)
+                }
+            }
+            if (!isActive) return@launch
+            followTeamsSchedule = sched
+            followPlayerStatuses = statuses
+            followNews = sortedFollowNews(firstRows)
+            followNewsHasNext = teamMap.isNotEmpty() && followNewsDone.size < teamMap.size
+            followTeamCount = teamEntries.size
+            updatePage(cid) { it.copy(refreshing = false, initialLoading = false, error = null) }
+        }
+    }
+
     private fun loadChannel(channelId: String, pull: Boolean) {
+        if (channelId == AppRepository.HOME_FOLLOW_CHANNEL_ID) { loadFollowChannel(pull); return }
         jobs[channelId]?.cancel()
         jobs[channelId] = viewModelScope.launch {
             if (!pull) {
@@ -190,6 +366,35 @@ class HomeViewModel(private val repo: AppRepository) : ViewModel() {
             }
         }
     }
+
+    init {
+        var firstEmission = true
+        viewModelScope.launch {
+            repo.settingsStore.settings
+                .distinctUntilChangedBy { it.homeVisibleChannelIds to it.homeDefaultChannelId }
+                .collect { s ->
+                    val allIds = AppRepository.HOME_CHANNELS.map { it.id }
+                    val visible = parseVisibleHomeChannelIds(s.homeVisibleChannelIds, allIds)
+                        .mapNotNull { id -> AppRepository.HOME_CHANNELS.firstOrNull { it.id == id } }
+                        .ifEmpty { AppRepository.HOME_CHANNELS }
+                    if (firstEmission) {
+                        val defId = resolveHomeDefaultChannelId(s.homeDefaultChannelId, visible.map { it.id })
+                        val initIdx = visible.indexOfFirst { it.id == defId }.coerceAtLeast(0)
+                        _ui.value = _ui.value.copy(visibleChannels = visible, selectedIndex = initIdx)
+                        ensureLoaded(initIdx)
+                        firstEmission = false
+                    } else {
+                        val prevId = curChannels().getOrNull(_ui.value.selectedIndex)?.id
+                        val newIdx = visible.indexOfFirst { it.id == prevId }
+                        val resolvedIdx = if (newIdx >= 0) newIdx else 0
+                        if (_ui.value.visibleChannels != visible || _ui.value.selectedIndex != resolvedIdx) {
+                            _ui.value = _ui.value.copy(visibleChannels = visible, selectedIndex = resolvedIdx)
+                            ensureLoaded(resolvedIdx)
+                        }
+                    }
+                }
+        }
+    }
 }
 
 data class ZoneUiState(
@@ -212,10 +417,12 @@ fun pickFavTopics(cats: List<BoardCategory>): List<BoardTopic> {
         if (t !in out) out.add(t)
     }
     return out.take(4)
+
 }
 
 fun favShortLabel(t: BoardTopic): String =
     t.name.removeSuffix("专区").removeSuffix("主干道").take(6)
+
 
 class ZoneViewModel(private val repo: AppRepository) : ViewModel() {
     private val _ui = MutableStateFlow(ZoneUiState())

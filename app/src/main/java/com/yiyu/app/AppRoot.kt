@@ -59,6 +59,8 @@ import com.yiyu.app.ui.navigation.LeagueDisplayPrefsRoute
 import com.yiyu.app.ui.navigation.MatchRemindersRoute
 import com.yiyu.app.ui.navigation.MatchResultRemindersRoute
 import com.yiyu.app.ui.navigation.TradeHubRoute
+import com.yiyu.app.ui.navigation.TradeSimRoute
+import com.yiyu.app.ui.screens.TradeSimScreen
 import com.yiyu.app.ui.navigation.ReminderHubRoute
 import com.yiyu.app.ui.navigation.MatchReportRoute
 import com.yiyu.app.ui.navigation.RecentHistoryRoute
@@ -320,10 +322,10 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                         launch { ResultReminderCheckRunner.runForegroundCheck(context.applicationContext, manual = false) }
                         val st = repo.settingsStore.settings.value
                         val now = System.currentTimeMillis()
-                        if (st.tradeAlertEnabled && now - st.tradeAlertLastCheckMs >= 5 * 60_000L) {
+                        if ((st.tradeAlertEnabled || st.shamsAlertEnabled) && now - st.tradeAlertLastCheckMs >= 5 * 60_000L) {
                             launch {
                                 TradeAlertManager.checkNow(context.applicationContext, isBaselineIfEmpty = false, forceEnableCheck = false)
-                                if (repo.settingsStore.settings.value.tradeAlertEnabled) {
+                                if (repo.settingsStore.settings.value.tradeAlertEnabled || repo.settingsStore.settings.value.shamsAlertEnabled) {
                                     TradeAlertManager.scheduleNext(context.applicationContext, System.currentTimeMillis() + TradeAlertLogic.POLL_INTERVAL_MS)
                                 }
                             }
@@ -564,6 +566,7 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         onOpenSportPicker = { backStack.add(UsageOptionRoute("matchSport")) },
                                         motionReduced = reduceMotion,
                                         onOpenBlockedKeywords = { if (backStack.lastOrNull() !is BlockedKeywordsRoute) backStack.add(BlockedKeywordsRoute) },
+                                        onOpenHomeChannels = { if (backStack.lastOrNull() !is HomeChannelsRoute) backStack.add(HomeChannelsRoute) },
                                     )
                                 }
 
@@ -628,8 +631,11 @@ fun AppRoot(repo: AppRepository, externalMatchRoute: State<MatchDetailRoute?>? =
                                         settingsStore = repo.settingsStore,
                                         onBack = pop,
                                         onOpenTeam = { r -> backStack.add(r) },
+                                        onOpenTradeSim = { if (backStack.lastOrNull() !is TradeSimRoute) backStack.add(TradeSimRoute) },
                                     )
                                 }
+
+                                entry<TradeSimRoute> { TradeSimScreen(repo = repo, onBack = pop) }
 
                                 entry<ReminderHubRoute>(transition = if (reduceMotion) NavTransitions.None else detailExpansion) {
                                     ReminderHubScreen(

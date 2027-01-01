@@ -67,6 +67,9 @@ class SavedThreadsStore(private val cache: DiskCache) {
     private var clearAllBeforeLoad = false
     private val removedTidsBeforeLoad = HashSet<String>()
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val persistLock = Any()
+    private var stateGen = 0L
+    private var lastPersistedGen = 0L
 
     fun ensureLoaded() {
         synchronized(lock) {
@@ -137,10 +140,21 @@ class SavedThreadsStore(private val cache: DiskCache) {
     }
 
     private fun persistAsync() {
+        synchronized(lock) {
+            stateGen++
+        }
         ioScope.launch {
-            synchronized(lock) {
-                if (loadApplied) {
-                    cache.write(KEY, savedItemsToJson(_items.value))
+            synchronized(persistLock) {
+                val snapshot: List<SavedThreadItem>? = synchronized(lock) {
+                    if (!loadApplied || stateGen == lastPersistedGen) {
+                        null
+                    } else {
+                        lastPersistedGen = stateGen
+                        _items.value
+                    }
+                }
+                if (snapshot != null) {
+                    cache.write(KEY, savedItemsToJson(snapshot))
                 }
             }
         }

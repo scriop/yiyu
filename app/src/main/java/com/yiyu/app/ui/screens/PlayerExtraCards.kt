@@ -1,5 +1,11 @@
 package com.yiyu.app.ui.screens
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -55,6 +64,7 @@ import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.ColoredScoreText
 import com.yiyu.app.ui.components.liquidRowPress
 import com.yiyu.app.ui.liquidglass.LiquidTheme
+import com.yiyu.app.ui.liquidglass.LocalMotionReduced
 import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.liquidglass.solidGlassButton
 import com.yiyu.app.ui.navigation.MatchDetailRoute
@@ -113,13 +123,34 @@ internal fun ExtSeasonDropdown(
     val colors = LiquidTheme.colors
     val density = LocalDensity.current
     var menuOpen by remember { mutableStateOf(false) }
+    var popupMounted by remember { mutableStateOf(false) }
+    val menuProgress = remember { Animatable(0f) }
+    val dropdownReduceMotion = LocalMotionReduced.current
     val curYear = remember { EspnParser.nbaSeasonYearFor(System.currentTimeMillis()) }
     val years = remember(curYear) { (0 until 10).map { curYear - it } }
+
+    LaunchedEffect(popupMounted, menuOpen, dropdownReduceMotion) {
+        if (!popupMounted) return@LaunchedEffect
+        if (menuOpen) {
+            if (dropdownReduceMotion) menuProgress.snapTo(1f)
+            else menuProgress.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
+        } else {
+            if (dropdownReduceMotion) menuProgress.snapTo(0f)
+            else menuProgress.animateTo(0f, tween(160, easing = FastOutLinearInEasing))
+            menuProgress.snapTo(0f)
+            popupMounted = false
+        }
+    }
 
     Box(
         modifier = modifier
             .heightIn(min = 44.dp)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { menuOpen = !menuOpen },
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
+                if (menuOpen) menuOpen = false else {
+                    popupMounted = true
+                    menuOpen = true
+                }
+            },
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(
@@ -138,10 +169,16 @@ internal fun ExtSeasonDropdown(
                     softWrap = false,
                 )
                 Spacer(Modifier.width(4.dp))
-                BasicText("▾", style = extTextStyle(colors.text3, 11, 13), maxLines = 1, softWrap = false)
+                BasicText(
+                    "▾",
+                    style = extTextStyle(colors.text3, 11, 13),
+                    modifier = Modifier.graphicsLayer { rotationZ = -180f * menuProgress.value },
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         }
-        if (menuOpen) {
+        if (popupMounted) {
             Popup(
                 alignment = Alignment.TopEnd,
                 offset = IntOffset(0, with(density) { 44.dp.roundToPx() }),
@@ -151,6 +188,14 @@ internal fun ExtSeasonDropdown(
                 Column(
                     modifier = Modifier
                         .width(116.dp)
+                        .graphicsLayer {
+                            val p = menuProgress.value
+                            alpha = p
+                            scaleX = 0.88f + 0.12f * p
+                            scaleY = 0.78f + 0.22f * p
+                            translationY = (1f - p) * (-8.dp.toPx())
+                            transformOrigin = TransformOrigin(1f, 0f)
+                        }
                         .shadow(10.dp, RoundedCornerShape(32.dp))
                         .clip(RoundedCornerShape(32.dp))
                         .background(colors.l1Bg.copy(alpha = 1f))
@@ -794,7 +839,13 @@ fun PlayerBasicStatsCard(vm: PlayerDetailViewModel, motionReduced: Boolean) {
     val hasData = PlayerTeamExtraLogic.hasValidHupuQuota(vm.dataBasic)
     val extraList = vm.dataBasic.filter { it.name !in coreNames && it.name !in pctNames && it.quota.isNotBlank() && it.quota.trim() != "-" }
 
-    Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(16.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(animationSpec = if (motionReduced) snap() else tween(220, easing = FastOutSlowInEasing))
+            .glassCard(26.dp)
+            .padding(16.dp),
+    ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             BasicText("基础数据", style = extTextStyle(colors.text1, 17, 22, FontWeight.SemiBold), modifier = Modifier.weight(1f), maxLines = 1, softWrap = false)
             BasicText("${vm.dataYear - 1}-${vm.dataYear} · $stageText", style = extTextStyle(colors.text3, 11, 13, tnum = true), maxLines = 1, softWrap = false)
@@ -803,7 +854,7 @@ fun PlayerBasicStatsCard(vm: PlayerDetailViewModel, motionReduced: Boolean) {
 
         when {
             vm.dataLoading && !hasData -> ExtStatSkeletonGrid()
-            !hasData -> ExtStatEmptyPanel("该赛季该阶段暂无基础数据")
+            !hasData -> ExtStatEmptyPanel("该赛季该阶段暂无基础数据", onRetry = { vm.retryDataStats() })
             else -> {
                 ExtThreeColGrid(coreSpecs.size) { idx, mod ->
                     val (key, label) = coreSpecs[idx]
@@ -878,7 +929,13 @@ fun PlayerAdvancedStatsCard(vm: PlayerDetailViewModel, motionReduced: Boolean) {
     val extraList = vm.dataAdvanced.filter { it.name !in coreSet && it.quota.isNotBlank() && it.quota.trim() != "-" }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(16.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .animateContentSize(animationSpec = if (motionReduced) snap() else tween(220, easing = FastOutSlowInEasing))
+                .glassCard(26.dp)
+                .padding(16.dp),
+        ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 BasicText("进阶数据", style = extTextStyle(colors.text1, 17, 22, FontWeight.SemiBold), modifier = Modifier.weight(1f), maxLines = 1, softWrap = false)
                 BasicText("${vm.dataYear - 1}-${vm.dataYear} · $stageText", style = extTextStyle(colors.text3, 11, 13, tnum = true), maxLines = 1, softWrap = false)
@@ -887,7 +944,7 @@ fun PlayerAdvancedStatsCard(vm: PlayerDetailViewModel, motionReduced: Boolean) {
 
             when {
                 vm.dataLoading && !hasData -> ExtStatSkeletonGrid()
-                !hasData -> ExtStatEmptyPanel("该赛季该阶段暂无进阶数据")
+                !hasData -> ExtStatEmptyPanel("该赛季该阶段暂无进阶数据", onRetry = { vm.retryDataStats() })
                 else -> {
                     ExtThreeColGrid(coreKeys.size) { idx, mod ->
                         val key = coreKeys[idx]
@@ -1032,7 +1089,7 @@ fun PlayerCareerMaxCard(vm: PlayerDetailViewModel, motionReduced: Boolean) {
 
         when {
             vm.careerLoading && !hasData -> ExtStatSkeletonGrid()
-            !hasData -> ExtStatEmptyPanel("该阶段暂无生涯最高数据")
+            !hasData -> ExtStatEmptyPanel("该阶段暂无生涯最高数据", onRetry = { vm.ensureCareerTabLoaded(force = true) })
             else -> {
                 ExtThreeColGrid(coreSpecs.size) { idx, mod ->
                     val (key, label) = coreSpecs[idx]
@@ -1092,7 +1149,7 @@ fun PlayerCareerTotalCard(vm: PlayerDetailViewModel, motionReduced: Boolean) {
 
         when {
             vm.careerLoading && !hasData -> ExtStatSkeletonGrid()
-            !hasData -> ExtStatEmptyPanel("该阶段暂无生涯总数数据")
+            !hasData -> ExtStatEmptyPanel("该阶段暂无生涯总数数据", onRetry = { vm.ensureCareerTabLoaded(force = true) })
             else -> {
                 ExtThreeColGrid(coreSpecs.size) { idx, mod ->
                     val (key, label) = coreSpecs[idx]

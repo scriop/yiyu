@@ -44,6 +44,8 @@ import com.yiyu.app.poster.buildPosterLeaders
 import com.yiyu.app.poster.buildPosterSeasonMetrics
 import com.yiyu.app.poster.buildPosterProb
 import com.yiyu.app.poster.buildPosterStatRows
+import com.yiyu.app.poster.buildPosterTurningEvents
+import com.yiyu.app.data.WinProbTurningLogic
 import com.yiyu.app.poster.buildPlayerSingleData
 import com.yiyu.app.poster.renderPlayerSinglePoster
 import com.yiyu.app.poster.renderMatchPoster
@@ -454,6 +456,7 @@ fun MatchDetailScreen(
                     injuries = if (isNotStarted) buildPosterInjuries(s?.injuries.orEmpty(), starIdsOf(s?.homeLeaders), starIdsOf(s?.awayLeaders)) else null,
                     leaders = if (!isNotStarted) buildPosterLeaders(s?.homeLeaders, s?.awayLeaders, s?.injuries.orEmpty()) else emptyList(),
                     stats = if (!isNotStarted) buildPosterStatRows(s?.teamStats.orEmpty()) else emptyList(),
+                    turningEvents = if (!isNotStarted) buildPosterTurningEvents(s?.points.orEmpty(), m.away.name, m.home.name) else emptyList(),
                 )
                 val result = renderMatchPoster(context, spec, dark = colors.isDark)
                 shareBitmap = result
@@ -1335,6 +1338,7 @@ private fun WinProbReplayCard(
     motionReduced: Boolean = false,
 ) {
     val colors = LiquidTheme.colors
+    val turningPoints = remember(points) { WinProbTurningLogic.findTurningPoints(points) }
     val pt = points[index.coerceIn(0, points.lastIndex)]
     val homePct = pt.homePct
     val awayPct = 100.0 - homePct
@@ -1399,6 +1403,7 @@ private fun WinProbReplayCard(
                 textColor = colors.text1,
                 labelColor = colors.text3,
                 onSeekFraction = { frac -> onSeekMinute(frac * maxOf(48.0, points.lastOrNull()?.minute ?: 48.0)) },
+                turningIndices = turningPoints.map { it.targetIndex },
             )
         }
 
@@ -1492,6 +1497,61 @@ private fun WinProbReplayCard(
             }
         }
 
+        if (match.status != MatchStatus.NOT_STARTED && turningPoints.isNotEmpty()) {
+            Box(modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(0.5.dp).background(colors.hairline))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText("转折点", style = TextStyle(color = colors.text2, fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
+                BasicText("点击胶囊回放该时刻", style = TextStyle(color = colors.text3, fontSize = 11.sp, fontWeight = FontWeight.Normal, lineHeight = 13.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle))
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                turningPoints.forEach { tp ->
+                    val selectedTp = index == tp.targetIndex
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 44.dp)
+                            .pressScaleFeedback(0.94f, !motionReduced)
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = { onSelectIndex(tp.targetIndex) }),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(32.dp)
+                                .then(
+                                    if (selectedTp) Modifier.solidGlassButton(RoundedCornerShape(16.dp))
+                                    else Modifier.solidGlassButton(RoundedCornerShape(16.dp), fillColor = colors.innerFill),
+                                )
+                                .padding(horizontal = 3.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicText(
+                                text = tp.label,
+                                style = TextStyle(
+                                    color = if (selectedTp) colors.accentText else colors.text1,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (selectedTp) FontWeight.SemiBold else FontWeight.Medium,
+                                    lineHeight = 16.sp,
+                                    letterSpacing = 0.sp,
+                                    lineHeightStyle = LiquidLineHeightStyle,
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1528,6 +1588,7 @@ private fun WinProbCurveCanvas(
     textColor: Color,
     labelColor: Color,
     onSeekFraction: (Float) -> Unit,
+    turningIndices: List<Int> = emptyList(),
 ) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val labelPaint = remember(labelColor.toArgb()) {
@@ -1539,6 +1600,14 @@ private fun WinProbCurveCanvas(
     labelPaint.color = labelColor.toArgb()
 
     val seekCb by rememberUpdatedState(onSeekFraction)
+    val turnPaints = remember(accent, density) {
+        listOf(
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; style = android.graphics.Paint.Style.FILL },
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = accent.toArgb(); style = android.graphics.Paint.Style.STROKE; strokeWidth = with(density) { 2.dp.toPx() } },
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = accent.toArgb(); style = android.graphics.Paint.Style.FILL },
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; style = android.graphics.Paint.Style.STROKE; strokeWidth = with(density) { 2.dp.toPx() } },
+        )
+    }
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
@@ -1661,6 +1730,22 @@ private fun WinProbCurveCanvas(
             drawCircle(color = accent, radius = 4.5.dp.toPx(), center = Offset(cx, yOf(cur.homePct)))
             drawCircle(color = Color.White, radius = 4.5.dp.toPx(), center = Offset(cx, yOf(cur.homePct)), style = Stroke(1.8.dp.toPx()))
             drawCircle(color = awayBlue, radius = 4.dp.toPx(), center = Offset(cx, yOf(100.0 - cur.homePct)))
+        }
+
+        if (turningIndices.isNotEmpty()) {
+            val ncTurn = drawContext.canvas.nativeCanvas
+            for (ti in turningIndices.distinct()) {
+                val tp = points.getOrNull(ti) ?: continue
+                val tx = xOf(tp.minute)
+                val ty = yOf(tp.homePct)
+                if (ti == index) {
+                    ncTurn.drawCircle(tx, ty, 6.dp.toPx(), turnPaints[2])
+                    ncTurn.drawCircle(tx, ty, 6.dp.toPx(), turnPaints[3])
+                } else {
+                    ncTurn.drawCircle(tx, ty, 4.dp.toPx(), turnPaints[0])
+                    ncTurn.drawCircle(tx, ty, 4.dp.toPx(), turnPaints[1])
+                }
+            }
         }
 
         val nc = drawContext.canvas.nativeCanvas

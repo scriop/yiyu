@@ -57,14 +57,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yiyu.app.BuildConfig
 import com.yiyu.app.R
-import com.yiyu.app.data.AppRepository
 import com.yiyu.app.data.LEAGUE_MAIN_PATHS
 import com.yiyu.app.data.SavedThreadsStore
 import com.yiyu.app.data.SettingsStore
 import com.yiyu.app.data.decodeRecentEntries
 import com.yiyu.app.data.decodeRecentThreads
 import com.yiyu.app.data.parseLeagueOrderAndVisible
-import com.yiyu.app.data.parseVisibleHomeChannelIds
 import com.yiyu.app.remind.MatchReminderManager
 import com.yiyu.app.remind.MatchResultReminderManager
 import com.yiyu.app.ui.components.AppIcon
@@ -79,7 +77,6 @@ import com.yiyu.app.ui.navigation.BackupRestoreRoute
 import com.yiyu.app.ui.navigation.DataCleanupRoute
 import com.yiyu.app.ui.navigation.AppearanceRoute
 import com.yiyu.app.ui.navigation.FollowHubRoute
-import com.yiyu.app.ui.navigation.HomeChannelsRoute
 import com.yiyu.app.ui.navigation.LeagueDisplayPrefsRoute
 import com.yiyu.app.ui.navigation.RecentHistoryRoute
 import com.yiyu.app.ui.navigation.ReminderHubRoute
@@ -204,11 +201,6 @@ fun MeContent(
     } else {
         "${visLeagues.size} 个联赛"
     }
-    val homeVisibleCount = parseVisibleHomeChannelIds(
-        settings?.homeVisibleChannelIds ?: "",
-        AppRepository.HOME_CHANNELS.map { it.id },
-    ).size
-
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
@@ -357,13 +349,6 @@ fun MeContent(
                             .glassCard(20.dp),
                     ) {
                         MeNavRow("外观与液态玻璃", themeLabel, false, onOpenAppearance)
-                    }
-                    Column(
-                        modifier = Modifier.fillMaxWidth()
-                            .navTransitionSource(route = HomeChannelsRoute, cornerRadius = 20.dp, containerColor = meSourceColor, sourceKey = "me_home_channels")
-                            .glassCard(20.dp),
-                    ) {
-                        MeNavRow("首页顶栏展示", "${homeVisibleCount} 个频道", false, onOpenHomeChannels)
                     }
                 }
             }

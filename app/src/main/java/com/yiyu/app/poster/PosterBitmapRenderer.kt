@@ -46,6 +46,7 @@ data class MatchPosterDrawSpec(
     val injuries: PosterInjurySection? = null,
     val leaders: List<PosterLeaderRow> = emptyList(),
     val seasonStats: List<PosterSeasonMetric> = emptyList(),
+    val turningEvents: List<PosterTurningEvent> = emptyList(),
 )
 
 internal val TF_BOLD: Typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -338,6 +339,7 @@ suspend fun renderMatchPoster(context: Context, spec: MatchPosterDrawSpec, dark:
         injAwayCount = spec.injuries?.awayRows?.size ?: 0,
         leaderCount = spec.leaders.size,
         teamCount = spec.seasonStats.size,
+        turnCount = spec.turningEvents.size,
     )
     val bmp = Bitmap.createBitmap(L.canvasWidth, L.canvasHeight, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bmp)
@@ -514,6 +516,37 @@ suspend fun renderMatchPoster(context: Context, spec: MatchPosterDrawSpec, dark:
             val noteStr = "场均失分越低越好；命中率按 100% 刻度显示，其余按双方数值比例划分"
             fitSize(noteP, noteStr, barW, 23f, 18f)
             drawCenterY(canvas, noteStr, xL, (lastBarBottom + 30).toFloat(), noteP, Paint.Align.LEFT)
+        }
+    }
+
+    // turnBox (本场转折点)
+    L.turnBox?.let { b ->
+        if (spec.turningEvents.isNotEmpty()) {
+            drawRound(canvas, b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), 36f, paint(pc.INNER, 10f, TF_NORMAL))
+            val xL = (b.left + 32).toFloat()
+            val xR = (b.right - 32).toFloat()
+            drawCenterY(canvas, "本场转折点", xL, (b.top + 46).toFloat(), paint(pc.INK, 32f, TF_BOLD), Paint.Align.LEFT)
+            drawCenterY(canvas, "主胜概率", xR, (b.top + 46).toFloat(), paint(pc.SUB, 24f, TF_NORMAL), Paint.Align.RIGHT)
+            spec.turningEvents.forEachIndexed { i, ev ->
+                val rowTop = b.top + 88 + i * 92
+                val cy = (rowTop + 46).toFloat()
+                if (i > 0) drawHair(canvas, xL, xR, rowTop.toFloat(), pc.ROW_LINE)
+                val tagPaint = paint(pc.RED, 24f, TF_BOLD)
+                fitSize(tagPaint, ev.timeTag, 170f, 24f, 20f)
+                val pillW = (tagPaint.measureText(ev.timeTag) + 36f).coerceIn(120f, 200f)
+                drawRound(canvas, xL, cy - 23f, xL + pillW, cy + 23f, 23f, paint(pc.PILL, 10f, TF_NORMAL))
+                drawCenterY(canvas, ev.timeTag, xL + pillW / 2f, cy, tagPaint, Paint.Align.CENTER)
+
+                val wpPaint = paint(pc.SUB, 28f, TF_BOLD, Paint.Align.RIGHT)
+                fitSize(wpPaint, "${ev.homeWpBefore}%→${ev.homeWpAfter}%", 260f, 28f, 22f)
+                drawCenterY(canvas, "${ev.homeWpBefore}%→${ev.homeWpAfter}%", xR, cy, wpPaint, Paint.Align.RIGHT)
+
+                val descPaint = paint(pc.INK, 28f, TF_MEDIUM, Paint.Align.LEFT)
+                val descStart = xL + pillW + 22f
+                val descMaxW = (xR - wpPaint.measureText("${ev.homeWpBefore}%→${ev.homeWpAfter}%") - 24f - descStart).coerceAtLeast(80f)
+                fitSize(descPaint, ev.desc, descMaxW, 28f, 26f)
+                drawCenterY(canvas, ev.desc, descStart, cy, descPaint, Paint.Align.LEFT)
+            }
         }
     }
 

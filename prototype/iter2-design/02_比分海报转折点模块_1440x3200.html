@@ -1,0 +1,132 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+
+.bottom-scrim { z-index:5; }
+.sub-top { position:absolute; left:0; right:0; top:24px; height:56px; padding:0 16px; display:flex; align-items:center; justify-content:space-between; z-index:30; background:linear-gradient(180deg, rgba(242,242,247,0.98) 0%, rgba(242,242,247,0.94) 80%, rgba(242,242,247,0.0) 100%); }
+.sub-top .st-title { position:absolute; left:108px; right:108px; text-align:center; font-size:17px; line-height:22px; font-weight:600; color:#10141F; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.page { position:absolute; left:16px; right:16px; top:100px; }
+.cap { font-size:13px; line-height:18px; font-weight:600; color:#5A6069; margin:0 0 8px 4px; display:flex; justify-content:space-between; align-items:center; }
+.ell { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.inner { background:rgba(118,118,128,0.09); }
+.hair { height:0.5px; background:rgba(16,20,31,0.08); }
+.milk { background:#F9FAFD; border:1px solid #C4D0E2; }
+.tnum { font-variant-numeric:tabular-nums; }
+
+.bottom-scrim{display:none;}</style></head>
+<body><div class="screen"><div class="sb"><span>22:45</span><span style="font-size:10px;letter-spacing:0.5px">5G ▂▄▆ 100%</span></div>
+<div class="sub-top">
+  <div class="rbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none;"><path d="M15 4.5 7.5 12l7.5 7.5"/></svg></div>
+  <div class="st-title">分享图片</div>
+  <div style="min-width:44px;"></div>
+</div>
+<div style="position:absolute;top:86px;left:0;right:0;text-align:center;font-size:11px;line-height:16px;color:#616975;">比分分享海报 · 新增「本场转折点」模块</div>
+<div style="position:absolute;top:108px;bottom:104px;left:0;right:0;display:flex;align-items:center;justify-content:center;">
+<div style="width:336px;background:#F2F2F7;border-radius:20px;border:0.5px solid #CFD8E4;box-shadow:0 10px 28px rgba(20,30,60,0.10);padding:10px;box-sizing:border-box;">
+  <div style="background:#FFFFFF;border-radius:16px;padding:12px 12px 10px;border:0.5px solid #E8ECF2;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div style="height:22px;border-radius:11px;background:#EEF1F6;padding:0 10px;display:inline-flex;align-items:center;font-size:11px;font-weight:600;color:#10141F;">NBA常规赛</div>
+      <div style="height:22px;border-radius:11px;background:#EEF1F6;padding:0 10px;display:inline-flex;align-items:center;font-size:11px;font-weight:600;color:#616975;">已结束</div>
+    </div>
+    <div style="display:flex;align-items:center;margin-top:12px;">
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;">
+        <img src="assets/nba_bos.png" style="width:42px;height:42px;border-radius:21px;object-fit:contain;background:#fff;flex:none;"><span style="font-size:13px;font-weight:700;color:#10141F;">凯尔特人</span><span style="font-size:10px;color:#616975;">客</span>
+      </div>
+      <div style="width:120px;text-align:center;flex:none;">
+        <div style="font-size:32px;line-height:36px;font-weight:800;" class="tnum"><span style="color:#10141F;">129</span><span style="color:#A8B1BE;margin:0 4px;">:</span><span style="color:#A8B1BE;">119</span></div>
+        <div style="font-size:10px;line-height:15px;color:#616975;margin-top:4px;">12月31日 10:00 北京时间</div>
+      </div>
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;">
+        <img src="assets/nba_uta.png" style="width:42px;height:42px;border-radius:21px;object-fit:contain;background:#fff;flex:none;"><span style="font-size:13px;font-weight:700;color:#10141F;">爵士</span><span style="font-size:10px;color:#616975;">主</span>
+      </div>
+    </div>
+    <div style="margin-top:14px;background:#F4F6F9;border-radius:14px;padding:9px 10px 6px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:13px;font-weight:700;color:#10141F;">本场转折点</span>
+        <div style="display:flex;align-items:center;"><span style="width:62px;text-align:right;font-size:10px;color:#616975;">爵士胜率</span></div>
+      </div>
+      <div style="margin-top:4px;">
+    <div style="height:36px;display:flex;align-items:center;border-bottom:0.5px solid rgba(16,20,31,0.07);">
+      <div style="width:52px;height:21px;border-radius:8px;background:#FFFFFF;color:#C11010;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;" class="tnum">Q2 09:03</div>
+      <div style="flex:1;min-width:0;margin-left:7px;font-size:12px;font-weight:600;color:#10141F;" class="ell">凯尔特人 11-0 攻击波</div>
+      <div style="width:62px;text-align:right;flex:none;margin-left:4px;font-size:11px;color:#616975;" class="tnum">46%→26%</div>
+    </div>
+    <div style="height:36px;display:flex;align-items:center;border-bottom:0.5px solid rgba(16,20,31,0.07);">
+      <div style="width:52px;height:21px;border-radius:8px;background:#FFFFFF;color:#C11010;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;" class="tnum">Q3 03:06</div>
+      <div style="flex:1;min-width:0;margin-left:7px;font-size:12px;font-weight:600;color:#10141F;" class="ell">凯尔特人 9-0 高潮</div>
+      <div style="width:62px;text-align:right;flex:none;margin-left:4px;font-size:11px;color:#616975;" class="tnum">45%→22%</div>
+    </div>
+    <div style="height:36px;display:flex;align-items:center;">
+      <div style="width:52px;height:21px;border-radius:8px;background:#FFFFFF;color:#C11010;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;" class="tnum">Q4 10:47</div>
+      <div style="flex:1;min-width:0;margin-left:7px;font-size:12px;font-weight:600;color:#10141F;" class="ell">凯尔特人 8-0 跨节攻势</div>
+      <div style="width:62px;text-align:right;flex:none;margin-left:4px;font-size:11px;color:#616975;" class="tnum">42%→20%</div>
+    </div></div>
+    </div>
+    <div style="margin-top:10px;background:#F4F6F9;border-radius:14px;padding:9px 10px 8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:13px;font-weight:700;color:#10141F;">两队数据对比</span>
+        <span style="font-size:10px;color:#616975;">左凯尔特人 · 右爵士</span>
+      </div>
+      <div style="display:flex;align-items:center;margin-top:6px;line-height:24px;">
+        <span style="width:56px;font-size:14px;font-weight:700;color:#10141F;text-align:left;" class="tnum">51%</span>
+        <span style="flex:1;text-align:center;font-size:11px;color:#5A6069;">投篮命中率</span>
+        <span style="width:56px;font-size:14px;font-weight:600;color:#5A6069;text-align:right;" class="tnum">47%</span>
+      </div>
+      <div style="display:flex;align-items:center;line-height:24px;">
+        <span style="width:56px;font-size:14px;font-weight:700;color:#10141F;text-align:left;" class="tnum">44</span>
+        <span style="flex:1;text-align:center;font-size:11px;color:#5A6069;">总篮板</span>
+        <span style="width:56px;font-size:14px;font-weight:600;color:#5A6069;text-align:right;" class="tnum">40</span>
+      </div>
+    </div>
+    <div style="margin-top:10px;background:#F4F6F9;border-radius:14px;padding:9px 10px 10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:13px;font-weight:700;color:#10141F;">场次数据王</span>
+        <span style="font-size:10px;color:#616975;">得分</span>
+      </div>
+      <div style="display:flex;align-items:center;margin-top:8px;">
+        <div style="flex:1;display:flex;align-items:center;gap:6px;min-width:0;">
+          <img src="assets/hp_box_home.png" style="width:32px;height:32px;border-radius:16px;object-fit:cover;flex:none;background:#E8EEF5;">
+          <div style="min-width:0;"><div style="font-size:18px;font-weight:800;color:#C11010;" class="tnum">37</div></div>
+        </div>
+        <div style="width:36px;text-align:center;font-size:11px;color:#616975;flex:none;">爵士</div>
+        <div style="flex:1;display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;">
+          <div style="font-size:18px;font-weight:800;color:#10141F;" class="tnum">27</div>
+          <img src="assets/hp_box_away.png" style="width:32px;height:32px;border-radius:16px;object-fit:cover;flex:none;background:#E8EEF5;">
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;margin-top:3px;font-size:10px;color:#616975;">
+        <div style="flex:1;" class="ell">Keyonte George</div>
+        <div style="width:36px;flex:none;"></div>
+        <div style="flex:1;text-align:right;" class="ell">Derrick White</div>
+      </div>
+    </div>
+    <div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;">
+      <div style="display:flex;align-items:center;gap:6px;"><img src="assets/ic_brand_logo.png" style="width:20px;height:20px;border-radius:5px;flex:none;"><span style="font-size:11px;font-weight:700;color:#10141F;">一域 OneField · 不止于比赛</span></div>
+      <span style="font-size:9px;color:#616975;">非官方客户端</span>
+    </div>
+  </div>
+</div></div>
+<div style="position:absolute;left:28px;right:28px;bottom:36px;display:flex;gap:10px;z-index:20;">
+  <div style="flex:1;height:48px;border-radius:24px;background:rgba(118,118,128,0.12);color:#10141F;font-size:17px;font-weight:500;display:flex;align-items:center;justify-content:center;">保存图片</div>
+  <div style="flex:1;height:48px;border-radius:24px;background:#E81313;color:#FFFFFF;font-size:17px;font-weight:600;display:flex;align-items:center;justify-content:center;">分享图片</div>
+</div>
+<div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>

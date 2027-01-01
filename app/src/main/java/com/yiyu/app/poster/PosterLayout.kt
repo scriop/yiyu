@@ -4,10 +4,14 @@ import com.yiyu.app.data.EspnMatchMapping
 import com.yiyu.app.data.GameLeaderItem
 import com.yiyu.app.data.InjuryItem
 import com.yiyu.app.data.PregameProb
+import com.yiyu.app.data.TeamDetailLogic
+import com.yiyu.app.data.TeamDirectory
 import com.yiyu.app.data.TeamInjuries
 import com.yiyu.app.data.TeamSeasonProfileStats
 import com.yiyu.app.data.TeamLeaders
 import com.yiyu.app.data.TeamStatItem
+import com.yiyu.app.data.WinProbPoint
+import com.yiyu.app.data.WinProbTurningLogic
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -206,6 +210,46 @@ data class PosterStatRow(
 )
 data class PosterLeaderRow(val label: String, val home: PosterLeaderSlot?, val away: PosterLeaderSlot?)
 
+data class PosterTurningEvent(
+    val timeTag: String,
+    val desc: String,
+    val homeWpBefore: Int,
+    val homeWpAfter: Int,
+)
+
+fun posterTurnBoxHeight(n: Int): Int = if (n <= 0) 0 else 116 + n * 92
+
+fun buildPosterTurningEvents(
+    points: List<WinProbPoint>,
+    awayShort: String,
+    homeShort: String,
+    maxCount: Int = 3,
+): List<PosterTurningEvent> {
+    return WinProbTurningLogic.findTurningPoints(points, maxCount).map { tp ->
+        val rawClock = tp.clockEnd.substringBefore('.').trim()
+        val totalSec = if (rawClock.contains(':')) {
+            val parts = rawClock.split(':')
+            val mPart = parts.getOrNull(parts.size - 2)?.toIntOrNull() ?: 0
+            val sPart = parts.lastOrNull()?.toIntOrNull() ?: 0
+            mPart.coerceAtLeast(0) * 60 + sPart.coerceIn(0, 59)
+        } else {
+            (rawClock.toIntOrNull() ?: 0).coerceAtLeast(0)
+        }
+        val clockMmss = String.format(Locale.US, "%02d:%02d", totalSec / 60, totalSec % 60)
+        val pTag = if (tp.periodEnd > 4) "加时" else "第${tp.periodEnd}节"
+        val rawTeam = if (tp.side == "home") homeShort else awayShort
+        val key = TeamDirectory.keyForInLeague("basketball/nba", rawTeam)
+        val cnName = TeamDetailLogic.teamShortCn(rawTeam.trim(), key)
+        val teamShort = shortPosterText(cnName, 8)
+        PosterTurningEvent(
+            timeTag = "$pTag $clockMmss",
+            desc = "$teamShort ${tp.ownPoints}-0 攻势",
+            homeWpBefore = tp.homePctBefore.roundToInt(),
+            homeWpAfter = tp.homePctAfter.roundToInt(),
+        )
+    }
+}
+
 data class MatchPosterLayout(
     val canvasWidth: Int,
     val canvasHeight: Int,
@@ -221,6 +265,7 @@ data class MatchPosterLayout(
     val teamBox: PosterBox?,
     val footerY: Int,
     val cardBottom: Int,
+    val turnBox: PosterBox? = null,
 )
 
 private fun pregamePosterProb(pregame: PregameProb): PosterProb {
@@ -392,7 +437,7 @@ fun posterInjBoxHeight(homeCount: Int, awayCount: Int): Int {
     return 96 + counts.sumOf { 102 + it * 108 } + (counts.size - 1) * 22 + 80
 }
 
-fun computeMatchPosterLayout(hasProb: Boolean, statCount: Int, injHomeCount: Int, injAwayCount: Int, leaderCount: Int = 0, teamCount: Int = 0): MatchPosterLayout {
+fun computeMatchPosterLayout(hasProb: Boolean, statCount: Int, injHomeCount: Int, injAwayCount: Int, leaderCount: Int = 0, teamCount: Int = 0, turnCount: Int = 0): MatchPosterLayout {
     val innerLeft = 80
     val innerW = 920
     val topBox = PosterBox(80, 80, 920, 52)
@@ -408,6 +453,10 @@ fun computeMatchPosterLayout(hasProb: Boolean, statCount: Int, injHomeCount: Int
     if (teamCount > 0) {
         kinds.add("team")
         heights.add(posterTeamBoxHeight(teamCount))
+    }
+    if (turnCount > 0) {
+        kinds.add("turn")
+        heights.add(posterTurnBoxHeight(turnCount))
     }
     if (leaderCount > 0) {
         kinds.add("leader")
@@ -429,6 +478,7 @@ fun computeMatchPosterLayout(hasProb: Boolean, statCount: Int, injHomeCount: Int
     var injBox: PosterBox? = null
     var leaderBox: PosterBox? = null
     var teamBox: PosterBox? = null
+    var turnBox: PosterBox? = null
     kinds.forEachIndexed { i, kind ->
         when (kind) {
             "prob" -> probBox = stack.boxes[i]
@@ -436,6 +486,7 @@ fun computeMatchPosterLayout(hasProb: Boolean, statCount: Int, injHomeCount: Int
             "stat" -> statBox = stack.boxes[i]
             "inj" -> injBox = stack.boxes[i]
             "leader" -> leaderBox = stack.boxes[i]
+            "turn" -> turnBox = stack.boxes[i]
         }
     }
     val card = PosterBox(36, 36, 1008, stack.cardBottom - 36)
@@ -454,6 +505,7 @@ fun computeMatchPosterLayout(hasProb: Boolean, statCount: Int, injHomeCount: Int
         teamBox = teamBox,
         footerY = stack.footerY,
         cardBottom = stack.cardBottom,
+        turnBox = turnBox,
     )
 }
 

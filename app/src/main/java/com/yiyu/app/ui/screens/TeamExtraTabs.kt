@@ -1,6 +1,9 @@
 package com.yiyu.app.ui.screens
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -42,6 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
@@ -65,6 +70,7 @@ import com.yiyu.app.ui.components.AppIcon
 import com.yiyu.app.ui.components.AppIcons
 import com.yiyu.app.ui.components.liquidRowPress
 import com.yiyu.app.ui.liquidglass.LiquidTheme
+import com.yiyu.app.ui.liquidglass.LocalMotionReduced
 import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.liquidglass.solidGlassButton
 import com.yiyu.app.ui.state.TeamDetailViewModel
@@ -131,10 +137,32 @@ private fun StageLabelDropdown(
     val colors = LiquidTheme.colors
     val density = LocalDensity.current
     var menuOpen by remember { mutableStateOf(false) }
+    var popupMounted by remember { mutableStateOf(false) }
+    val menuProgress = remember { Animatable(0f) }
+    val dropdownReduceMotion = LocalMotionReduced.current
+
+    LaunchedEffect(popupMounted, menuOpen, dropdownReduceMotion) {
+        if (!popupMounted) return@LaunchedEffect
+        if (menuOpen) {
+            if (dropdownReduceMotion) menuProgress.snapTo(1f)
+            else menuProgress.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
+        } else {
+            if (dropdownReduceMotion) menuProgress.snapTo(0f)
+            else menuProgress.animateTo(0f, tween(160, easing = FastOutLinearInEasing))
+            menuProgress.snapTo(0f)
+            popupMounted = false
+        }
+    }
+
     Box(
         modifier = Modifier
             .heightIn(min = 44.dp)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { menuOpen = !menuOpen },
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
+                if (menuOpen) menuOpen = false else {
+                    popupMounted = true
+                    menuOpen = true
+                }
+            },
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(
@@ -152,7 +180,7 @@ private fun StageLabelDropdown(
                 softWrap = false,
             )
         }
-        if (menuOpen) {
+        if (popupMounted) {
             Popup(
                 alignment = Alignment.TopStart,
                 offset = IntOffset(0, with(density) { 44.dp.roundToPx() }),
@@ -162,6 +190,14 @@ private fun StageLabelDropdown(
                 Column(
                     modifier = Modifier
                         .width(108.dp)
+                        .graphicsLayer {
+                            val p = menuProgress.value
+                            alpha = p
+                            scaleX = 0.88f + 0.12f * p
+                            scaleY = 0.78f + 0.22f * p
+                            translationY = (1f - p) * (-8.dp.toPx())
+                            transformOrigin = TransformOrigin(0f, 0f)
+                        }
                         .shadow(10.dp, RoundedCornerShape(32.dp))
                         .clip(RoundedCornerShape(32.dp))
                         .background(colors.l1Bg.copy(alpha = 1f))

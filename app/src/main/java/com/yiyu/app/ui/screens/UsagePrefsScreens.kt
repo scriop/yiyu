@@ -41,7 +41,9 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.shapes.Capsule
+import com.yiyu.app.data.AppRepository
 import com.yiyu.app.data.SettingsStore
+import com.yiyu.app.data.parseVisibleHomeChannelIds
 import com.yiyu.app.data.decodeBlockedThreadKeywords
 import com.yiyu.app.remind.MatchReminderManager
 import com.yiyu.app.remind.MatchResultReminderLogic
@@ -151,6 +153,7 @@ fun UsagePrefsScreen(
     onOpenSportPicker: () -> Unit,
     motionReduced: Boolean = false,
     onOpenBlockedKeywords: () -> Unit = {},
+    onOpenHomeChannels: () -> Unit = {},
 ) {
     val settings by settingsStore.settings.collectAsStateWithLifecycle()
 
@@ -205,6 +208,12 @@ fun UsagePrefsScreen(
                         ) {
                             settingsStore.setHomeFavSchedule(it)
                         }
+                        URowHairline()
+                        val homeChannelCount = parseVisibleHomeChannelIds(
+                            settings.homeVisibleChannelIds,
+                            AppRepository.HOME_CHANNELS.map { it.id },
+                        ).size
+                        UNavRow("首页顶栏展示", "${homeChannelCount} 个频道", onOpenHomeChannels)
                     }
                     SectionFooter("关闭自动应用后，已选球队仍保留，可在比赛页随时恢复筛选。首页显示关注球队赛程与比赛页筛选互不影响。")
                 }

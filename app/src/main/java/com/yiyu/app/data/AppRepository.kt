@@ -126,7 +126,10 @@ class AppRepository(
             "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
 
+        const val HOME_FOLLOW_CHANNEL_ID = "follow"
+
         val HOME_CHANNELS = listOf(
+            HomeChannel("follow", "关注"),
             HomeChannel("recommend", "推荐"),
             HomeChannel("hot", "热帖"),
             HomeChannel("gambia", "步行街"),
@@ -147,7 +150,7 @@ class AppRepository(
         private const val SHOT_POINTS_CACHE_TTL_MS = 30L * 24L * 3600L * 1000L
 
         private val ALLOWED_HOST_SUFFIXES = listOf(".hupu.com", ".hoopchina.com.cn", ".espn.com", ".espncdn.com")
-        private val ALLOWED_EXACT_HOSTS = setOf("hupu.com", "hoopchina.com.cn", "espn.com", "api.mymemory.translated.net")
+        private val ALLOWED_EXACT_HOSTS = setOf("hupu.com", "hoopchina.com.cn", "espn.com", "api.mymemory.translated.net", "www.salaryswish.com")
         private val SCHEDULE_BUSINESS_IDS = setOf("nba", "epl", "cba", "lol", "lpl")
         private val ESPN_LEAGUES = setOf("basketball/nba", "soccer/eng.1")
         val ALLOWED_ATHLETE_SORTS = setOf(
@@ -471,24 +474,42 @@ class AppRepository(
                 memoryGet<String>(memKey, 60_000L)?.let { return@runCatching TradeHubLogic.parseTransactions(it, playerCn) }
                 tradeCache.read(diskKey, 120_000L)?.let { return@runCatching TradeHubLogic.parseTransactions(it, playerCn) }
             }
-            val url = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/transactions?limit=100"
-            val raw = httpGet(
-                url,
-                ua = ESPN_UA,
-                referer = "https://www.espn.com/",
-                isHupu = false,
-                connectTimeoutSec = 10,
-                readTimeoutSec = 15,
-            )
+            val baseUrl = "https://site.web.api.espn.com/apis/site/v2/sports/basketball/nba/transactions?limit=100"
+            val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Shanghai"))
+            val curYr = cal.get(java.util.Calendar.YEAR)
+            var raw: String? = null
+            for (yr in listOf(curYr, curYr - 1)) {
+                val url = "$baseUrl&dates=$yr&page=1"
+                val rawTry = httpGet(
+                    url,
+                    ua = ESPN_UA,
+                    referer = "https://www.espn.com/",
+                    isHupu = false,
+                    connectTimeoutSec = 10,
+                    readTimeoutSec = 15,
+                )
+                val hasItems = rawTry != null && runCatching {
+                    val arr = org.json.JSONObject(rawTry).optJSONArray("transactions")
+                    arr != null && arr.length() > 0
+                }.getOrDefault(false)
+                if (hasItems) {
+                    raw = rawTry
+                    break
+                }
+            }
             val valid = raw != null && raw.trimStart().startsWith("{") &&
                 runCatching { org.json.JSONObject(raw).has("transactions") }.getOrDefault(false)
             if (raw != null && valid) {
                 memoryPut(memKey, raw)
                 tradeCache.write(diskKey, raw)
-                TradeHubLogic.parseTransactions(raw, playerCn)
-            } else {
-                error("交易数据加载失败")
+                return@runCatching TradeHubLogic.parseTransactions(raw, playerCn)
             }
+            val staleRaw = tradeCache.readAnyAge(diskKey)
+            val staleValid = staleRaw != null && runCatching { org.json.JSONObject(staleRaw).has("transactions") }.getOrDefault(false)
+            if (staleRaw != null && staleValid) {
+                return@runCatching TradeHubLogic.parseTransactions(staleRaw, playerCn)
+            }
+            error("交易数据加载失败")
         }
     }
 
@@ -1065,7 +1086,7 @@ class AppRepository(
         val body = raw.substring(idx + 1).trim()
         val age = System.currentTimeMillis() - ts
         return when {
-            body == "NONE" && age in 0 until 24L * 3600_000L -> "NONE"
+            body == "NONE" && age in 0 until 2L * 3600_000L -> "NONE"
             body.contains('|') && age in 0 until 30L * 24L * 3600_000L -> body
             else -> null
         }
@@ -1091,6 +1112,7 @@ class AppRepository(
             readCachedHupuPidBody(cacheKey, forceRefresh)?.let { body ->
                 return@withLock if (body == "NONE") null else parseHupuIdsBody(body)
             }
+            if (playerNameEn.isBlank() && teamNameCn.isBlank()) return@withLock null
             val teamKeyCandidates = listOf(
                 TeamDirectory.keyForInLeague("basketball/nba", playerNameEn),
                 TeamDirectory.teamKeyFromEspn("basketball/nba", playerNameEn, null, null, playerNameEn),
@@ -1214,7 +1236,7 @@ class AppRepository(
         urlForPid: (String) -> String,
         isValid: (String) -> Boolean,
     ): String? {
-        val pid = resolveHupuIds(athleteId, playerNameEn, teamNameCn, false)?.internalPid
+        val pid = resolveHupuIds(athleteId, playerNameEn, teamNameCn, forceRefresh)?.internalPid
             ?: lastKnownHupuInternalPid(athleteId)
         if (pid.isNullOrBlank()) return null
         val cacheKey = cacheKeyForPid(pid)
@@ -2039,6 +2061,54 @@ class AppRepository(
             TeamHistoryLiveLogic.parseFromNextData(HupuHtml.extractNextData(old))?.let { return@withContext it }
         }
         null
+    }
+
+    private val swAssetMemCache = java.util.concurrent.ConcurrentHashMap<String, SwTeamAsset>()
+
+    fun peekSalarySwishTeamAsset(espnTeamId: String): SwTeamAsset? {
+        swAssetMemCache[espnTeamId]?.let { return it }
+        val raw = runCatching { playerTeamExtCache.readAnyAge("sw_team_asset_v1_$espnTeamId") }.getOrNull() ?: return null
+        return try {
+            val obj = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+            val asset = obj.decodeFromString(SwTeamAsset.serializer(), raw)
+            swAssetMemCache[espnTeamId] = asset
+            asset
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun fetchSalarySwishTeamAsset(espnTeamId: String, teamKey: String?, forceRefresh: Boolean = false): SwTeamAsset? {
+        val now = System.currentTimeMillis()
+        val old = peekSalarySwishTeamAsset(espnTeamId)
+        val hours = settingsStore.settings.value.tradeAssetRefreshHours
+        if (!SalarySwishParser.shouldFetchNetwork(now, old?.fetchedAtMs ?: 0L, hours, forceRefresh) && old != null) {
+            return old
+        }
+        val slug = SalarySwishParser.slugFor(teamKey, espnTeamId) ?: return old
+        return try {
+            val html = httpGet(
+                "https://www.salaryswish.com/teams/$slug",
+                ua = ESPN_UA,
+                referer = "https://www.salaryswish.com/",
+                isHupu = false,
+                connectTimeoutSec = 10L,
+                readTimeoutSec = 14L,
+            )
+            val parsed = if (!html.isNullOrBlank()) SalarySwishParser.parse(html, espnTeamId, slug, System.currentTimeMillis()) else null
+            if (parsed != null) {
+                val ser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                runCatching { playerTeamExtCache.write("sw_team_asset_v1_$espnTeamId", ser.encodeToString(SwTeamAsset.serializer(), parsed)) }
+                swAssetMemCache[espnTeamId] = parsed
+                parsed
+            } else {
+                old
+            }
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (_: Exception) {
+            old
+        }
     }
 
     fun playerCnFor(englishName: String): String? = playerNameDictionary.cnNameFor(englishName)

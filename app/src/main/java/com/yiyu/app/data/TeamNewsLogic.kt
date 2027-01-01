@@ -53,6 +53,31 @@ object TeamNewsLogic {
         }
     }
 
+    fun relativeTimeToMs(timeText: String?, nowMs: Long): Long {
+        val t = timeText?.trim().orEmpty()
+        if (t.isEmpty()) return 0L
+        if (t == "刚刚") return nowMs
+        Regex("""^(\d+)分钟前$""").matchEntire(t)?.let { m ->
+            return nowMs - (m.groupValues[1].toLongOrNull() ?: 0L) * 60_000L
+        }
+        Regex("""^(\d+)小时前$""").matchEntire(t)?.let { m ->
+            return nowMs - (m.groupValues[1].toLongOrNull() ?: 0L) * 3_600_000L
+        }
+        Regex("""^(\d+)天前$""").matchEntire(t)?.let { m ->
+            return nowMs - (m.groupValues[1].toLongOrNull() ?: 0L) * 86_400_000L
+        }
+        val md = Regex("""^(\d{1,2})月(\d{1,2})日""").matchEntire(t) ?: return 0L
+        val mo = md.groupValues[1].toIntOrNull() ?: return 0L
+        val dy = md.groupValues[2].toIntOrNull() ?: return 0L
+        val cal = java.util.Calendar.getInstance()
+        cal.timeInMillis = nowMs
+        var yr = cal.get(java.util.Calendar.YEAR)
+        val sdf = SimpleDateFormat("yyyy-M-d", Locale.CHINA).apply { isLenient = false }
+        val thisYear = runCatching { sdf.parse("$yr-$mo-$dy")?.time }.getOrNull() ?: return 0L
+        if (thisYear > nowMs + 86_400_000L) yr -= 1
+        return runCatching { sdf.parse("$yr-$mo-$dy")?.time }.getOrNull() ?: thisYear
+    }
+
     fun filterBlockedNews(items: List<FeedItem>, keywords: List<String>): Pair<List<FeedItem>, Int> {
         val validKws = keywords.map { it.trim() }.filter { it.isNotEmpty() }
         if (validKws.isEmpty()) return items to 0

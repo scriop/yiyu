@@ -4,6 +4,8 @@ data class AppVersionLogEntry(
     val version: String,
     val date: String,
     val groups: List<Pair<String, List<String>>>,
+    val level: String = "recommended",
+    val headline: String = "",
 )
 
 private fun parseVersionParts(raw: String): Pair<List<Int>, Int?> {
@@ -48,6 +50,33 @@ fun resolveCurrentLogEntry(
 
 val BUILT_IN_VERSION_LOGS: List<AppVersionLogEntry> = listOf(
     AppVersionLogEntry(
+        version = "1.1.3",
+        date = "2027-01-01",
+        groups = listOf(
+            "新增" to listOf(
+                "胜率曲线新增转折点标记与快捷回放胶囊，比分分享海报同步加入本场转折点模块",
+                "首页顶栏频道支持开启「关注」频道，聚合关注球队赛程、关注球员动态与关注球队官方资讯",
+                "「我的收藏」支持本地关键词搜索、按板块筛选与点亮数排序",
+                "交易与流言新增「交易模拟」：读取真实球队薪资台账，校验薪资匹配、硬帽与选秀权规则并生成方案海报",
+                "「提醒」页新增 Shams 爆料提醒开关与免打扰时段设置，免打扰期间爆料自动汇总补发",
+                "球队详情赛程页新增「未来赛程强度」卡，展示对手胜率、主客场与背靠背安排",
+            ),
+            "优化" to listOf(
+                "更新弹窗与「当前版本日志」展示更新级别胶囊与一句话亮点，便于判断是否升级",
+                "下拉菜单统一展开收起动画与勾选样式，交易模拟规则明细支持原地展开收起",
+                "交易模拟默认不预选球队，选秀权筹码完整显示年份、轮次与数量",
+            ),
+            "修复" to listOf(
+                "修复开启「关注」频道后冷启动可能闪退的问题",
+                "修复部分首轮选秀权名称残留英文词汇的问题",
+                "修复交易模拟已生成海报但未弹出预览窗口的问题",
+                "修复球员数据页资料未加载完成时偶发显示空态且重试不生效的问题",
+            ),
+        ),
+        level = "major",
+        headline = "交易模拟与胜率转折点上线，新增爆料提醒",
+    ),
+    AppVersionLogEntry(
         version = "1.1.2",
         date = "2027-01-01",
         groups = listOf(
@@ -65,6 +94,8 @@ val BUILT_IN_VERSION_LOGS: List<AppVersionLogEntry> = listOf(
                 "修复桌面快捷方式先显示默认首页再跳转的问题，冷启动与后台唤醒均可直接落到目标页面或比赛页",
             ),
         ),
+        level = "recommended",
+        headline = "外号搜索直达、本地备份恢复与桌面快捷方式",
     ),
     AppVersionLogEntry(
         version = "1.1.1",
@@ -88,6 +119,8 @@ val BUILT_IN_VERSION_LOGS: List<AppVersionLogEntry> = listOf(
                 "修复数据页球队排名横滑到头或从队名列滑动时误切换到其他主页的问题",
             ),
         ),
+        level = "recommended",
+        headline = "球队官方资讯页、版本日志与数据清理中心",
     ),
     AppVersionLogEntry(
         version = "1.1.0",
@@ -107,6 +140,8 @@ val BUILT_IN_VERSION_LOGS: List<AppVersionLogEntry> = listOf(
                 "帖子海报保留段落换行、标题正文放全且高度自适应",
             ),
         ),
+        level = "recommended",
+        headline = "季后赛模拟对阵、球员 PK 与 10 指标球员榜",
     ),
     AppVersionLogEntry(
         version = "1.0.10",
@@ -125,6 +160,8 @@ val BUILT_IN_VERSION_LOGS: List<AppVersionLogEntry> = listOf(
                 "完赛首查提前约 2 小时、每 5 分钟复查并固定首查时间显示",
             ),
         ),
+        level = "recommended",
+        headline = "球员对比海报、伤病速览与标题屏蔽词",
     ),
     AppVersionLogEntry(
         version = "1.0.9",
@@ -143,6 +180,8 @@ val BUILT_IN_VERSION_LOGS: List<AppVersionLogEntry> = listOf(
                 "历史比赛误显现队、串筛选与换队逐场归属",
             ),
         ),
+        level = "recommended",
+        headline = "球员详情五页签、生涯极值与赛季逐场页",
     ),
     AppVersionLogEntry(
         version = "1.0.8",
@@ -160,6 +199,8 @@ val BUILT_IN_VERSION_LOGS: List<AppVersionLogEntry> = listOf(
                 "球队赛程回今天、季后赛空态与筹码叠字空白",
             ),
         ),
+        level = "major",
+        headline = "交易与流言聚合上线，新增 14 区热图与球队六页签",
     ),
     AppVersionLogEntry(
         version = "1.0.7",
@@ -177,6 +218,8 @@ val BUILT_IN_VERSION_LOGS: List<AppVersionLogEntry> = listOf(
                 "联赛显示同步比赛页",
             ),
         ),
+        level = "recommended",
+        headline = "完赛比分提醒、帖子收藏与亮评排序",
     ),
     AppVersionLogEntry(
         version = "1.0.6",
@@ -195,5 +238,7 @@ val BUILT_IN_VERSION_LOGS: List<AppVersionLogEntry> = listOf(
                 "未开赛文字直播误报与日期栏卡顿",
             ),
         ),
+        level = "major",
+        headline = "文字直播自动跟新与球队球员搜索直达，修复卡顿误报",
     ),
 )

@@ -8,6 +8,13 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,6 +54,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -55,7 +63,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -140,6 +150,7 @@ fun TradeHubScreen(
     onBack: () -> Unit,
     onOpenTeam: (TeamDetailRoute) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenTradeSim: () -> Unit = {},
 ) {
     val colors = LiquidTheme.colors
     val context = LocalContext.current
@@ -349,6 +360,27 @@ fun TradeHubScreen(
                 )
             }
 
+            item(key = "th_trade_sim_entry", contentType = "entry") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 64.dp)
+                        .glassCard(20.dp)
+                        .liquidRowPress(RoundedCornerShape(20.dp), role = Role.Button) { onOpenTradeSim() }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    TradeSimSolidSwapGlyph()
+                    Column(modifier = Modifier.weight(1f)) {
+                        BasicText("交易模拟", style = thText(colors.text1, 15, 20, FontWeight.SemiBold))
+                        Spacer(Modifier.height(2.dp))
+                        BasicText("NBA 薪资匹配与选秀规则校验", style = thText(colors.text2, 12, 16), maxLines = 1, softWrap = false)
+                    }
+                    AppIcon(pathData = AppIcons.Chevron, tint = colors.text3, size = 16.dp, strokeWidth = 2f)
+                }
+            }
+
             val allEmpty = ui.trades.isEmpty() && ui.shams.isEmpty()
             val bothFailed = ui.txFailed && ui.shamsFailed && allEmpty
             if ((ui.txFailed || ui.shamsFailed) && !bothFailed) {
@@ -539,12 +571,14 @@ private fun TradeEntryCard(
     translation: String? = null,
 ) {
     val colors = LiquidTheme.colors
+    val reduceMotion = LocalMotionReduced.current
     val nowMs = remember(entry.id, entry.timeMs) { System.currentTimeMillis() }
     val twoWay = entry.teamAGets.isNotEmpty() && entry.teamBGets.isNotEmpty()
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .animateContentSize(animationSpec = if (reduceMotion) snap() else tween(220, easing = FastOutSlowInEasing))
             .glassCard(20.dp)
             .padding(12.dp),
     ) {
@@ -1083,27 +1117,53 @@ private fun TradeFilterSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = LiquidTheme.colors
+    val reduceMotion = LocalMotionReduced.current
+    val enterAnim = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    var closing by remember { mutableStateOf(false) }
+    val sheetScope = rememberCoroutineScope()
+    val latestOnDismiss = rememberUpdatedState(onDismiss)
+    val requestClose: () -> Unit = {
+        if (!closing) {
+            closing = true
+            if (reduceMotion) {
+                onDismiss()
+            } else {
+                sheetScope.launch {
+                    enterAnim.animateTo(0f, tween(180, easing = FastOutLinearInEasing))
+                    latestOnDismiss.value()
+                }
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (reduceMotion) enterAnim.snapTo(1f)
+        else enterAnim.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
+    }
+
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { requestClose() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val maxPanelH = maxHeight - 96.dp
+            val travelPx = with(LocalDensity.current) { maxHeight.toPx() }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .graphicsLayer { alpha = enterAnim.value }
                     .background(LiquidDialogOverlayColor(colors.isDark))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                    ) { onDismiss() },
+                    ) { requestClose() },
             )
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(start = 16.dp, end = 16.dp, bottom = 20.dp)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .graphicsLayer { translationY = (1f - enterAnim.value) * travelPx },
             ) {
                 LiquidDialogPanel(modifier = Modifier.fillMaxWidth()) {
                     Column(
@@ -1297,5 +1357,41 @@ private fun TradeSwitchRow(
             onCheckedChange = onCheckedChange,
             reduceMotion = LocalMotionReduced.current,
         )
+    }
+}
+
+
+@Composable
+private fun TradeSimSolidSwapGlyph() {
+    Box(
+        modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Color.White),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(20.dp)) {
+            val w = size.width
+            val h = size.height
+            val p1 = androidx.compose.ui.graphics.Path().apply {
+                moveTo(0.08f * w, 0.2f * h)
+                lineTo(0.66f * w, 0.2f * h)
+                lineTo(0.66f * w, 0.08f * h)
+                lineTo(0.96f * w, 0.29f * h)
+                lineTo(0.66f * w, 0.5f * h)
+                lineTo(0.66f * w, 0.38f * h)
+                lineTo(0.08f * w, 0.38f * h)
+                close()
+            }
+            val p2 = androidx.compose.ui.graphics.Path().apply {
+                moveTo(0.92f * w, 0.62f * h)
+                lineTo(0.34f * w, 0.62f * h)
+                lineTo(0.34f * w, 0.5f * h)
+                lineTo(0.04f * w, 0.71f * h)
+                lineTo(0.34f * w, 0.92f * h)
+                lineTo(0.34f * w, 0.8f * h)
+                lineTo(0.92f * w, 0.8f * h)
+                close()
+            }
+            drawPath(path = p1, color = Color(0xFFD93025))
+            drawPath(path = p2, color = Color(0xFFD93025))
+        }
     }
 }

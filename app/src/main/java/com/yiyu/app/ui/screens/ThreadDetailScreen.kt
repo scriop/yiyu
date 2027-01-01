@@ -4,6 +4,10 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -113,6 +117,7 @@ import com.yiyu.app.ui.liquidglass.LargeSegmentedControl
 import com.yiyu.app.ui.liquidglass.LiquidIconButton
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
+import com.yiyu.app.ui.liquidglass.LocalMotionReduced
 import com.yiyu.app.ui.liquidglass.TopBarIconButton
 import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.liquidglass.solidGlassButton
@@ -935,6 +940,7 @@ private fun ReplyRowItem(
     onQuoteClick: () -> Unit,
 ) {
     val colors = LiquidTheme.colors
+    val reduceMotion = LocalMotionReduced.current
     val rowShape = when {
         totalCount == 1 -> RoundedCornerShape(26.dp)
         idx == 0 -> RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
@@ -945,6 +951,7 @@ private fun ReplyRowItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .animateContentSize(animationSpec = if (reduceMotion) snap() else tween(220, easing = FastOutSlowInEasing))
             .clip(rowShape)
             .background(colors.l1Bg),
     ) {

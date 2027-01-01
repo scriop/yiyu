@@ -8,6 +8,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
@@ -40,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -80,6 +82,7 @@ import com.yiyu.app.ui.liquidglass.LocalHapticsEnabled
 import com.yiyu.app.ui.liquidglass.LocalMotionReduced
 import com.yiyu.app.ui.navigation.MatchDetailRoute
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 private fun sText(color: androidx.compose.ui.graphics.Color, sp: Int, lh: Int, weight: FontWeight = FontWeight.Normal) = TextStyle(
     color = color,
@@ -254,10 +257,30 @@ fun MatchReminderSheetDialog(
     val minFlingOffsetPx = with(density) { 24.dp.toPx() }
     val minFlingVelPx = with(density) { 1100.dp.toPx() }
     val slideExtraPx = with(density) { 120.dp.toPx() }
+    var closing by remember { mutableStateOf(false) }
+    val closeScope = rememberCoroutineScope()
+    val requestClose: () -> Unit = {
+        if (stage != "main") {
+            onDismiss()
+        } else if (!closing) {
+            closing = true
+            closeScope.launch {
+                if (reduceMotion) dragY.snapTo(panelHeightPx + slideExtraPx)
+                else dragY.animateTo(panelHeightPx + slideExtraPx, tween(200, easing = LinearEasing))
+                onDismiss()
+            }
+        }
+    }
     LaunchedEffect(stage) { if (stage != "main") dragY.snapTo(0f) }
+    LaunchedEffect(Unit) {
+        if (!reduceMotion) {
+            dragY.snapTo(panelHeightPx + slideExtraPx)
+            dragY.animateTo(0f, tween(260, easing = FastOutSlowInEasing))
+        }
+    }
 
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { requestClose() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -269,7 +292,7 @@ fun MatchReminderSheetDialog(
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                    ) { onDismiss() },
+                    ) { requestClose() },
             )
             if (stage == "main") {
                 Box(

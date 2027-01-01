@@ -633,10 +633,10 @@ fun DataSourcesScreen(onBack: () -> Unit) {
                         .glassCard(26.dp)
                         .padding(18.dp),
                 ) {
-                    SettingLabel("社区与赛程比分")
+                    SettingLabel("社区与文字直播")
                     Spacer(Modifier.height(10.dp))
                     BasicText(
-                        "社区帖子、回帖、板块与搜索内容来自虎扑公开网页与公开接口；比赛赛程与比分主要来自虎扑公开赛程接口，NBA 比赛结合 ESPN 公开比分数据补全状态与队徽；文字直播实录与部分球员中文名参考虎扑公开比赛资料。内容版权归虎扑平台与原用户作者所有。",
+                        "信息流、板块列表、帖子正文、分页回复与楼中楼、搜索及「篮球资讯」官方板块的球队资讯来自虎扑公开网页与接口；文字直播采用虎扑中文实录（按虎扑比赛日赛程定位实录页）。球员中文名映射参考虎扑统计页与阵容页公开名单。内容版权与商标归虎扑及原作者。",
                         style = TextStyle(color = colors.text1, fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                     )
                 }
@@ -649,10 +649,10 @@ fun DataSourcesScreen(onBack: () -> Unit) {
                         .glassCard(26.dp)
                         .padding(18.dp),
                 ) {
-                    SettingLabel("胜率与模型预测")
+                    SettingLabel("赛程比分与胜率模型")
                     Spacer(Modifier.height(10.dp))
                     BasicText(
-                        "比赛胜率走势与赛前模型预测概率来自 ESPN 公开赛况模型（winprobability 与 predictor）。概率数值仅作观赛参考，不代表任何结果承诺；部分场次未提供赛前模型预测时，应用内不展示该概率。",
+                        "NBA 赛程比分优先结合 ESPN 公开赛程比分补全，CBA、足球、电竞等来自虎扑公开赛程；赛前模型预测（predictor）与实时/回放胜率（winprobability）来自 ESPN。模型概率仅供参考，不构成结果承诺；未提供时不展示赛前模型。",
                         style = TextStyle(color = colors.text1, fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                     )
                 }
@@ -665,17 +665,65 @@ fun DataSourcesScreen(onBack: () -> Unit) {
                         .glassCard(26.dp)
                         .padding(18.dp),
                 ) {
-                    SettingLabel("球队、球员与场馆数据")
+                    SettingLabel("球队、球员与热区数据")
                     Spacer(Modifier.height(10.dp))
                     BasicText(
-                        "积分榜、球队战绩、球员技术统计与赛季场均、伤停报告、数据王、交锋与场馆信息来自 ESPN 公开赛况与统计接口；队徽、赛事名称与相关商标权利归 ESPN、虎扑或各自原始权利人所有。",
+                        "积分排名（含赛区 13 列）、球员与球队场均榜单、逐场日志、伤停与伤病速览、赛后技术统计来自 ESPN 公开接口；虎扑补充中文名与合同明细，并提供 14 区投篮热区、球员基础/进阶与生涯极值、队史与退役球衣公开数据；散点图坐标来自 ESPN。",
+                        style = TextStyle(color = colors.text1, fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    )
+                }
+            }
+
+            item(key = "ds_card_trade_media", contentType = "card") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassCard(26.dp)
+                        .padding(18.dp),
+                ) {
+                    SettingLabel("交易流言与机器翻译")
+                    Spacer(Modifier.height(10.dp))
+                    BasicText(
+                        "官方交易达成记录与 Shams Charania 爆料来自 ESPN 公开交易与专栏接口；英文机器翻译调用 MyMemory 公开翻译接口，译文本地缓存节省配额，仅供参考（球员名优先用虎扑词典）。",
+                        style = TextStyle(color = colors.text1, fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    )
+                }
+            }
+
+            item(key = "ds_card_trade_sim", contentType = "card") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassCard(26.dp)
+                        .padding(18.dp),
+                ) {
+                    SettingLabel("交易模拟（薪资与选秀资产）")
+                    Spacer(Modifier.height(10.dp))
+                    BasicText(
+                        "按需读取 SalarySwish（salaryswish.com）公开球队台账并缓存：标准/双向人数与薪资、死钱与帽占、工资帽/奢侈税/一土二土空间、硬帽状态、交易特例余额与到期日、未来 7 年选秀权及保护/互换/条件说明。规则公式参考 2023 年 NBA 劳资协议公开条款与 Fanspo 公开规则手册（三档匹配、帽下空间、硬帽与禁聚合、Stepien 规则）。模拟结果仅供娱乐参考，以官方公告为准。",
+                        style = TextStyle(color = colors.text1, fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                    )
+                }
+            }
+
+            item(key = "ds_card_update_local", contentType = "card") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassCard(26.dp)
+                        .padding(18.dp),
+                ) {
+                    SettingLabel("版本更新与本机数据")
+                    Spacer(Modifier.height(10.dp))
+                    BasicText(
+                        "应用内检查更新匿名只读 Gitee 公开仓库 scrip_shr/release 的版本清单与安装包（不读取个人令牌或 Cookie）。收藏、关注、最近浏览、搜索历史、屏蔽词、阅读位置与备份文件均存于本机私有目录，不上传服务器。",
                         style = TextStyle(color = colors.text1, fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
                     )
                 }
             }
 
             item(key = "ds_footer", contentType = "footer") {
-                SectionFooter("一域为非官方第三方客户端，与虎扑、ESPN 均无隶属、合作或背书关系。")
+                SectionFooter("一域为非官方第三方客户端，与虎扑、ESPN、MyMemory、SalarySwish、Fanspo 均无隶属、合作或背书关系。")
             }
         }
     }

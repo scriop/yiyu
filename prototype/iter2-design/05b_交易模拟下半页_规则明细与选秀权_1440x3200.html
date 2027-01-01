@@ -1,0 +1,187 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+
+.bottom-scrim { z-index:5; }
+.sub-top { position:absolute; left:0; right:0; top:24px; height:56px; padding:0 16px; display:flex; align-items:center; justify-content:space-between; z-index:30; background:linear-gradient(180deg, rgba(242,242,247,0.98) 0%, rgba(242,242,247,0.95) 85%, rgba(242,242,247,0) 100%); }
+.sub-top .st-title { position:absolute; left:108px; right:108px; text-align:center; font-size:17px; line-height:22px; font-weight:600; color:#10141F; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.page { position:absolute; left:16px; right:16px; top:98px; }
+.cap { font-size:12px; line-height:18px; font-weight:600; color:#5A6069; margin:0 0 7px 2px; }
+.ell { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.inner { background:rgba(118,118,128,0.09); }
+.hair { height:0.5px; background:rgba(16,20,31,0.08); }
+.milk { background:#F9FAFD; border:1px solid #C4D0E2; }
+.tnum { font-variant-numeric:tabular-nums; }
+
+.bottom-scrim{display:none;}</style></head>
+<body><div class="screen"><div class="sb"><span>22:45</span><span style="font-size:10px;letter-spacing:0.5px">5G ▂▄▆ 100%</span></div>
+<div class="sub-top">
+      <div class="rbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none;"><path d="M15 4.5 7.5 12l7.5 7.5"/></svg></div>
+      <div class="st-title">交易模拟</div>
+      <div style="min-width:44px;display:flex;justify-content:flex-end;flex:none;"><div class="rbtn"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none;"><path d="M12 15V3.5m0 0L8.5 7M12 3.5 15.5 7M5 12.5v6A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-6"/></svg></div></div>
+    </div>
+<div class="page" style="top:96px;">
+  <div class="glass-card" style="border-radius:20px;padding:9px 14px 7px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <span style="font-size:15px;line-height:20px;font-weight:600;color:#10141F;">规则校验明细（8 项）</span>
+      <span style="font-size:12px;font-weight:600;color:#C11010;">2 项受阻</span>
+    </div>
+    <div class="hair" style="margin-top:5px;"></div>
+    
+    <div style="padding:4px 0;display:flex;align-items:flex-start;gap:8px;border-bottom:0.5px solid rgba(16,20,31,0.07);">
+      <div style="padding-top:2px;"><div style="width:18px;height:18px;border-radius:9px;background:rgba(193,16,16,0.12);color:#C11010;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;">×</div></div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:13px;line-height:18px;font-weight:600;color:#C11010;">1. 湖人薪资匹配（一土 100% 档）</div>
+        <div style="font-size:11px;line-height:16px;color:#5A6069;margin-top:1px;">送出 $8.45M 上限 $8.45M，实接 $18.62M（超 $10.17M）</div>
+      </div>
+    </div>
+    <div style="padding:4px 0;display:flex;align-items:flex-start;gap:8px;border-bottom:0.5px solid rgba(16,20,31,0.07);">
+      <div style="padding-top:2px;"><div style="width:18px;height:18px;border-radius:9px;background:rgba(193,16,16,0.12);color:#C11010;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;">×</div></div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:13px;line-height:18px;font-weight:600;color:#C11010;">2. 湖人既有硬帽线检查</div>
+        <div style="font-size:11px;line-height:16px;color:#5A6069;margin-top:1px;">交易后 $212.61M 超一土硬帽 $209.02M（超 $3.59M）</div>
+      </div>
+    </div>
+    <div style="padding:4px 0;display:flex;align-items:flex-start;gap:8px;border-bottom:0.5px solid rgba(16,20,31,0.07);">
+      <div style="padding-top:2px;"><div style="width:18px;height:18px;border-radius:9px;background:rgba(46,158,91,0.14);color:#2E9E5B;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;">✓</div></div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:13px;line-height:18px;font-weight:600;color:#10141F;">3. 凯尔特人薪资匹配（超帽中档）</div>
+        <div style="font-size:11px;line-height:16px;color:#5A6069;margin-top:1px;">送出 $18.62M 上限 $27.72M（+$9.1M 档），实接 $8.45M</div>
+      </div>
+    </div>
+    <div style="padding:4px 0;display:flex;align-items:flex-start;gap:8px;border-bottom:0.5px solid rgba(16,20,31,0.07);">
+      <div style="padding-top:2px;"><div style="width:18px;height:18px;border-radius:9px;background:rgba(46,158,91,0.14);color:#2E9E5B;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;">✓</div></div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:13px;line-height:18px;font-weight:600;color:#10141F;">4. 凯尔特人既有硬帽线检查</div>
+        <div style="font-size:11px;line-height:16px;color:#5A6069;margin-top:1px;">交易后 $188.56M 低于一土硬帽 $209.02M（余 $20.46M）</div>
+      </div>
+    </div>
+    <div style="padding:4px 0;display:flex;align-items:flex-start;gap:8px;border-bottom:0.5px solid rgba(16,20,31,0.07);">
+      <div style="padding-top:2px;"><div style="width:18px;height:18px;border-radius:9px;background:rgba(46,158,91,0.14);color:#2E9E5B;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;">✓</div></div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:13px;line-height:18px;font-weight:600;color:#10141F;">5. 第二土豪线禁聚合检查</div>
+        <div style="font-size:11px;line-height:16px;color:#5A6069;margin-top:1px;">两队交易后薪资均未超二土线 $221.69M，允许聚合</div>
+      </div>
+    </div>
+    <div style="padding:4px 0;display:flex;align-items:flex-start;gap:8px;border-bottom:0.5px solid rgba(16,20,31,0.07);">
+      <div style="padding-top:2px;"><div style="width:18px;height:18px;border-radius:9px;background:rgba(46,158,91,0.14);color:#2E9E5B;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;">✓</div></div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:13px;line-height:18px;font-weight:600;color:#10141F;">6. 交易窗口与 Stepien 首轮条款</div>
+        <div style="font-size:11px;line-height:16px;color:#5A6069;margin-top:1px;">在 2027年2月12日 截止日前；本队首轮无连年断档</div>
+      </div>
+    </div>
+    <div style="padding:4px 0;display:flex;align-items:flex-start;gap:8px;border-bottom:0.5px solid rgba(16,20,31,0.07);">
+      <div style="padding-top:2px;"><div style="width:18px;height:18px;border-radius:9px;background:rgba(46,158,91,0.14);color:#2E9E5B;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;">✓</div></div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:13px;line-height:18px;font-weight:600;color:#10141F;">7. 标准合同人数检查（14–15 人）</div>
+        <div style="font-size:11px;line-height:16px;color:#5A6069;margin-top:1px;">凯尔特人交易后 14 人、湖人 15 人，双向合同未动</div>
+      </div>
+    </div>
+    <div style="padding:4px 0;display:flex;align-items:flex-start;gap:8px;">
+      <div style="padding-top:2px;"><div style="width:18px;height:18px;border-radius:9px;background:rgba(201,138,0,0.14);color:#C98A00;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;">!</div></div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:13px;line-height:18px;font-weight:600;color:#10141F;">8. 选秀权条件条款提示</div>
+        <div style="font-size:11px;line-height:16px;color:#5A6069;margin-top:1px;">条件签/归属竞争签详情可在右侧条款说明查看</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:10px;margin-top:9px;">
+    
+    <div class="glass-card" style="flex:1;min-width:0;border-radius:20px;padding:10px 11px 10px;box-sizing:border-box;">
+      <div style="font-size:12px;line-height:17px;font-weight:600;color:#10141F;" class="ell">凯尔特人送出的选秀权</div>
+      <div style="font-size:10px;line-height:15px;color:#616975;margin-top:1px;">归湖人得到 · 已剔除欠出签</div>
+      <div class="hair" style="margin:6px 0 0;"></div>
+      
+    <div style="height:42px;display:flex;align-items:center;gap:7px;border-bottom:0.5px solid rgba(16,20,31,0.07);">
+      <div style="width:18px;height:18px;border-radius:9px;border:1.5px solid rgba(142,149,162,0.45);flex:none;box-sizing:border-box;"></div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:12px;line-height:16px;font-weight:600;color:#10141F;">2028 首轮</div>
+        <div style="font-size:10px;line-height:14px;color:#5A6069;" class="ell">原快船签 · 前16保护</div>
+      </div>
+    </div>
+    <div style="height:42px;display:flex;align-items:center;gap:7px;border-bottom:0.5px solid rgba(16,20,31,0.07);">
+      <div style="width:18px;height:18px;border-radius:9px;border:1.5px solid rgba(142,149,162,0.45);flex:none;box-sizing:border-box;"></div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:12px;line-height:16px;font-weight:600;color:#10141F;">2028 次轮</div>
+        <div style="font-size:10px;line-height:14px;color:#5A6069;" class="ell">原勇士签</div>
+      </div>
+    </div>
+    <div style="height:42px;display:flex;align-items:center;gap:7px;">
+      <div style="width:18px;height:18px;border-radius:9px;background:#E81313;display:flex;align-items:center;justify-content:center;flex:none;"><span style="color:#fff;font-size:11px;font-weight:700;line-height:11px;">✓</span></div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:12px;line-height:16px;font-weight:600;color:#10141F;">2030 首轮</div>
+        <div style="font-size:10px;line-height:14px;color:#5A6069;" class="ell">本队签</div>
+      </div>
+    </div>
+      <div class="milk" style="margin-top:7px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#C11010;">+ 自定义补充选秀权</div>
+    </div>
+    
+    <div class="glass-card" style="flex:1;min-width:0;border-radius:20px;padding:10px 11px 10px;box-sizing:border-box;">
+      <div style="font-size:12px;line-height:17px;font-weight:600;color:#10141F;" class="ell">湖人送出的选秀权</div>
+      <div style="font-size:10px;line-height:15px;color:#616975;margin-top:1px;">归凯尔特人得到 · 已剔除欠出签</div>
+      <div class="hair" style="margin:6px 0 0;"></div>
+      
+    <div style="height:42px;display:flex;align-items:center;gap:7px;border-bottom:0.5px solid rgba(16,20,31,0.07);">
+      <div style="width:18px;height:18px;border-radius:9px;border:1.5px solid rgba(142,149,162,0.45);flex:none;box-sizing:border-box;"></div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:12px;line-height:16px;font-weight:600;color:#10141F;">2027 首轮</div>
+        <div style="font-size:10px;line-height:14px;color:#5A6069;" class="ell">本队签</div>
+      </div>
+    </div>
+    <div style="height:42px;display:flex;align-items:center;gap:7px;border-bottom:0.5px solid rgba(16,20,31,0.07);">
+      <div style="width:18px;height:18px;border-radius:9px;border:1.5px solid rgba(142,149,162,0.45);flex:none;box-sizing:border-box;"></div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:12px;line-height:16px;font-weight:600;color:#10141F;">2028 首轮</div>
+        <div style="font-size:10px;line-height:14px;color:#5A6069;" class="ell">本队签</div>
+      </div>
+    </div>
+    <div style="height:42px;display:flex;align-items:center;gap:7px;">
+      <div style="width:18px;height:18px;border-radius:9px;background:#E81313;display:flex;align-items:center;justify-content:center;flex:none;"><span style="color:#fff;font-size:11px;font-weight:700;line-height:11px;">✓</span></div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:12px;line-height:16px;font-weight:600;color:#10141F;">2032 首轮</div>
+        <div style="font-size:10px;line-height:14px;color:#5A6069;" class="ell">本队签</div>
+      </div>
+    </div>
+      <div class="milk" style="margin-top:7px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#C11010;">+ 自定义补充选秀权</div>
+    </div>
+  </div>
+
+  <div class="glass-card" style="margin-top:8px;border-radius:20px;">
+    <div style="height:50px;padding:0 14px;display:flex;align-items:center;">
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:14px;line-height:20px;font-weight:500;color:#10141F;">薪资与选秀资产更新</div>
+        <div style="font-size:10px;line-height:14px;color:#616975;">仅前台按需同步，不在后台定时唤醒</div>
+      </div>
+      <span style="font-size:14px;color:#5A6069;margin-left:8px;">每 12 小时</span>
+      <div style="margin-left:6px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8E95A2" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none;"><path d="M9 5.5 15.5 12 9 18.5"/></svg></div>
+    </div>
+  </div>
+
+  <div class="glass-card" style="margin-top:8px;border-radius:20px;">
+    <div style="height:46px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;">
+      <span style="font-size:13px;font-weight:600;color:#10141F;">校验口径与未建模项说明</span>
+      <span style="font-size:12px;color:#C11010;font-weight:500;">展开说明</span>
+    </div>
+  </div>
+</div>
+<div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>

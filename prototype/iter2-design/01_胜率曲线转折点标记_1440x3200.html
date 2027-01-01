@@ -1,0 +1,99 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+html, body { background: #F2F2F7; font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; color: #10141F; }
+.screen { width: 384px; height: 853.333333px; position: relative; overflow: hidden; background: #F2F2F7; }
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 24px; padding: 4px 22px 0 26px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: #10141F; z-index: 20; pointer-events: none; }
+.sb.dark-ic { color: #10141F; }
+.glass-card { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 20px; }
+.glass-card26 { background: rgba(255,255,255,0.97); border: 0.5px solid #CFD8E4; border-radius: 26px; }
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+.topbar-title { font-size: 24px; line-height: 30px; font-weight: 700; }
+.icon-row { display: flex; gap: 10px; align-items: center; }
+.rbtn { width: 44px; height: 44px; border-radius: 22px; background: #F9FAFD; border: 1px solid #C4D0E2; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ch-bar { background: rgba(118,118,128,0.14); border: 1px solid rgba(196,208,226,0.55); border-radius: 22px; height: 44px; padding: 4px; display: flex; margin: 4px 16px 0; }
+.ch-cell { flex: 1; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; color: #10141F; white-space: nowrap; }
+.ch-cell.on { background: #F9FAFD; color: #C11010; font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,0.08), 0 2px 8px rgba(16,24,32,0.04); }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 20px; height: 62px; border-radius: 31px; background: rgba(249,250,253,0.96); border: 0.5px solid #C4D0E2; box-shadow: 0 2px 8px rgba(30,40,60,0.06); display: flex; align-items: center; justify-content: space-around; z-index: 15; }
+.tab { flex: 1; height: 54px; margin: 4px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 13px; color: #5A6069; }
+.tab svg { width: 20px; height: 20px; }
+.tab.on { color: #C11010; font-weight: 600; background: rgba(249,250,253,1); box-shadow: 0 0 0 0.5px #E2E7F0; }
+.bottom-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: linear-gradient(180deg, rgba(242,242,247,0), rgba(242,242,247,0.92) 78%, #F2F2F7); z-index: 5; pointer-events: none; }
+.home-bar { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 120px; height: 5px; border-radius: 3px; background: rgba(30,35,45,0.32); z-index: 60; pointer-events: none; }
+
+
+.bottom-scrim { z-index:5; }
+.sub-top { position:absolute; left:0; right:0; top:24px; height:56px; padding:0 16px; display:flex; align-items:center; justify-content:space-between; z-index:30; background:linear-gradient(180deg, rgba(242,242,247,0.98) 0%, rgba(242,242,247,0.94) 80%, rgba(242,242,247,0.0) 100%); }
+.sub-top .st-title { position:absolute; left:108px; right:108px; text-align:center; font-size:17px; line-height:22px; font-weight:600; color:#10141F; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.page { position:absolute; left:16px; right:16px; top:100px; }
+.cap { font-size:13px; line-height:18px; font-weight:600; color:#5A6069; margin:0 0 8px 4px; display:flex; justify-content:space-between; align-items:center; }
+.ell { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.inner { background:rgba(118,118,128,0.09); }
+.hair { height:0.5px; background:rgba(16,20,31,0.08); }
+.milk { background:#F9FAFD; border:1px solid #C4D0E2; }
+.tnum { font-variant-numeric:tabular-nums; }
+
+.bottom-scrim{display:none;}</style></head>
+<body><div class="screen"><div class="sb"><span>22:45</span><span style="font-size:10px;letter-spacing:0.5px">5G ▂▄▆ 100%</span></div>
+<div class="sub-top">
+      <div class="rbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none;"><path d="M15 4.5 7.5 12l7.5 7.5"/></svg></div>
+      <div class="st-title">凯尔特人 vs 爵士</div>
+      <div style="min-width:44px;display:flex;justify-content:flex-end;flex:none;"><div class="rbtn"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none;"><path d="M12 15V3.5m0 0L8.5 7M12 3.5 15.5 7M5 12.5v6A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-6"/></svg></div><div style="width:10px;"></div><div class="rbtn"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#10141F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none;"><path d="M18 9a6 6 0 0 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9ZM10.5 20a1.8 1.8 0 0 0 3 0"/></svg></div></div>
+    </div>
+<div class="page">
+  <div class="glass-card" style="padding:12px 14px;border-radius:20px;">
+    <div style="display:flex;align-items:center;">
+      <div style="flex:1;display:flex;align-items:center;gap:6px;min-width:0;"><img src="assets/nba_bos.png" style="width:30px;height:30px;border-radius:15px;object-fit:contain;background:#fff;flex:none;"><span style="font-size:14px;font-weight:600;" class="ell">凯尔特人</span></div>
+      <div style="width:116px;text-align:center;flex:none;">
+        <div style="font-size:28px;line-height:32px;font-weight:800;" class="tnum"><span style="color:#10141F;">129</span><span style="color:#A8B1BE;margin:0 4px;">:</span><span style="color:#A8B1BE;">119</span></div>
+        <div style="font-size:11px;line-height:14px;color:#616975;margin-top:2px;">比赛结束 · 全场</div>
+      </div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;"><span style="font-size:14px;font-weight:600;">爵士</span><img src="assets/nba_uta.png" style="width:30px;height:30px;border-radius:15px;object-fit:contain;background:#fff;flex:none;"></div>
+    </div>
+    <div class="hair" style="margin:9px 0 6px;"></div>
+    <div style="display:flex;align-items:center;line-height:18px;"><div style="flex:1;text-align:left;color:#616975;font-size:11px;">节次</div><div style="width:36px;text-align:center;color:#616975;font-size:11px;">Q1</div><div style="width:36px;text-align:center;color:#616975;font-size:11px;">Q2</div><div style="width:36px;text-align:center;color:#616975;font-size:11px;">Q3</div><div style="width:36px;text-align:center;color:#616975;font-size:11px;">Q4</div></div>
+    <div style="display:flex;align-items:center;line-height:18px;"><div style="flex:1;font-size:11px;color:#5A6069;">凯尔特人</div><div style="width:36px;text-align:center;font-size:11px;color:#10141F;" class="tnum">31</div><div style="width:36px;text-align:center;font-size:11px;color:#10141F;" class="tnum">28</div><div style="width:36px;text-align:center;font-size:11px;color:#10141F;" class="tnum">40</div><div style="width:36px;text-align:center;font-size:11px;color:#10141F;" class="tnum">30</div></div>
+    <div style="display:flex;align-items:center;line-height:18px;"><div style="flex:1;font-size:11px;color:#5A6069;">爵士</div><div style="width:36px;text-align:center;font-size:11px;color:#10141F;" class="tnum">38</div><div style="width:36px;text-align:center;font-size:11px;color:#10141F;" class="tnum">26</div><div style="width:36px;text-align:center;font-size:11px;color:#10141F;" class="tnum">32</div><div style="width:36px;text-align:center;font-size:11px;color:#10141F;" class="tnum">23</div></div>
+  </div>
+
+  <div style="margin-top:10px;"><div style="height:40px;background:rgba(118,118,128,0.13);border-radius:20px;padding:3px;display:flex;align-items:center;"><div style="flex:1;height:100%;border-radius:17px;display:flex;align-items:center;justify-content:center;font-size:14px;white-space:nowrap;background:#F9FAFD;color:#C11010;font-weight:600;border:0.5px solid #D5DCE6;box-shadow:0 1px 3px rgba(16,24,32,0.08);">胜率走势</div><div style="flex:1;height:100%;border-radius:17px;display:flex;align-items:center;justify-content:center;font-size:14px;white-space:nowrap;color:#5A6069;font-weight:500;">球员数据</div><div style="flex:1;height:100%;border-radius:17px;display:flex;align-items:center;justify-content:center;font-size:14px;white-space:nowrap;color:#5A6069;font-weight:500;">文字直播</div></div></div>
+
+  <div class="glass-card" style="margin-top:10px;padding:12px 14px;border-radius:20px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <span style="font-size:17px;line-height:22px;font-weight:600;">胜率走势</span>
+      <span style="font-size:11px;line-height:16px;color:#616975;">主队爵士胜率</span>
+    </div>
+    <div style="margin-top:6px;width:324px;height:140px;position:relative;"><svg width="324" height="140" viewBox="0 0 324 140" style="display:block;overflow:visible;">
+  <defs><linearGradient id="wpg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#C11010" stop-opacity="0.16"/><stop offset="100%" stop-color="#C11010" stop-opacity="0.01"/></linearGradient></defs>
+  <line x1="6" y1="65.0" x2="318" y2="65.0" stroke="#B8C2CF" stroke-width="1" stroke-dasharray="4 4"/>
+  <text x="316" y="61.0" text-anchor="end" font-size="9.5" fill="#8E95A2">50%</text>
+  <path d="M 6.0,124.0 L 6.0,88.3 L 7.2,88.1 L 7.9,88.0 L 10.1,83.2 L 11.4,79.9 L 14.5,79.7 L 15.6,76.6 L 17.8,76.4 L 20.3,76.2 L 22.4,78.9 L 23.4,75.8 L 26.8,70.2 L 28.0,71.7 L 28.4,63.3 L 30.2,59.9 L 32.3,59.6 L 34.9,62.5 L 36.4,62.3 L 37.1,59.1 L 39.6,65.1 L 41.8,64.9 L 43.1,64.7 L 46.5,60.9 L 49.4,66.6 L 51.3,69.9 L 52.3,66.3 L 53.2,60.0 L 53.8,56.7 L 57.4,61.9 L 58.2,60.2 L 59.3,55.9 L 62.1,62.1 L 65.7,67.3 L 67.3,64.4 L 68.3,68.0 L 69.3,71.0 L 70.9,74.1 L 72.4,74.0 L 74.9,76.9 L 75.7,73.7 L 77.5,67.4 L 78.0,69.1 L 79.3,76.1 L 81.3,67.1 L 81.8,66.9 L 83.7,62.9 L 84.9,69.0 L 87.2,72.1 L 89.4,81.0 L 90.2,81.9 L 91.9,80.8 L 93.4,78.9 L 94.4,80.6 L 95.3,80.6 L 96.8,78.6 L 97.3,77.7 L 99.3,83.7 L 102.3,84.4 L 103.2,92.2 L 105.7,87.5 L 107.0,88.8 L 107.8,92.0 L 109.7,94.8 L 113.7,98.9 L 115.1,104.0 L 118.2,105.7 L 121.5,100.0 L 122.6,101.1 L 123.4,100.0 L 124.2,97.1 L 126.0,94.3 L 128.0,85.2 L 129.9,88.5 L 134.5,90.1 L 135.8,88.5 L 137.9,87.9 L 139.6,84.5 L 140.8,87.7 L 142.8,84.4 L 144.8,85.1 L 145.9,80.8 L 147.4,80.7 L 148.2,76.9 L 151.2,72.8 L 156.0,61.4 L 158.4,52.1 L 161.6,58.6 L 162.0,57.8 L 165.5,58.7 L 168.1,66.9 L 170.7,74.8 L 172.9,74.7 L 175.7,78.7 L 176.4,82.6 L 177.6,78.6 L 180.7,82.2 L 184.5,78.3 L 187.5,85.0 L 188.9,89.6 L 193.5,85.6 L 196.2,78.2 L 197.2,68.2 L 200.2,67.8 L 202.9,62.7 L 204.9,67.3 L 209.0,66.7 L 210.9,71.3 L 213.7,71.0 L 216.9,85.0 L 218.9,89.6 L 222.0,89.7 L 225.1,85.0 L 225.9,89.7 L 227.1,84.8 L 229.1,85.1 L 231.6,80.3 L 233.2,70.7 L 233.9,74.6 L 235.6,80.2 L 235.7,74.5 L 236.7,74.3 L 239.3,84.5 L 240.0,87.5 L 243.6,93.8 L 247.6,90.8 L 248.2,94.0 L 250.6,102.0 L 251.2,100.0 L 252.0,97.1 L 254.8,95.0 L 255.6,78.9 L 259.3,77.5 L 260.7,94.1 L 263.7,94.3 L 266.4,104.3 L 268.4,104.7 L 268.8,108.7 L 270.1,109.0 L 272.6,109.5 L 276.2,110.7 L 279.0,107.9 L 281.9,100.3 L 283.1,103.1 L 284.8,104.7 L 287.0,109.6 L 290.6,116.2 L 295.2,118.8 L 298.8,117.9 L 300.1,118.2 L 300.7,116.4 L 305.0,120.5 L 308.6,121.8 L 310.6,121.8 L 311.6,120.9 L 313.5,121.7 L 314.8,121.9 L 318.0,122.0 L 318.0,124.0 Z" fill="url(#wpg)"/>
+  <polyline points="6.0,88.3 7.2,88.1 7.9,88.0 10.1,83.2 11.4,79.9 14.5,79.7 15.6,76.6 17.8,76.4 20.3,76.2 22.4,78.9 23.4,75.8 26.8,70.2 28.0,71.7 28.4,63.3 30.2,59.9 32.3,59.6 34.9,62.5 36.4,62.3 37.1,59.1 39.6,65.1 41.8,64.9 43.1,64.7 46.5,60.9 49.4,66.6 51.3,69.9 52.3,66.3 53.2,60.0 53.8,56.7 57.4,61.9 58.2,60.2 59.3,55.9 62.1,62.1 65.7,67.3 67.3,64.4 68.3,68.0 69.3,71.0 70.9,74.1 72.4,74.0 74.9,76.9 75.7,73.7 77.5,67.4 78.0,69.1 79.3,76.1 81.3,67.1 81.8,66.9 83.7,62.9 84.9,69.0 87.2,72.1 89.4,81.0 90.2,81.9 91.9,80.8 93.4,78.9 94.4,80.6 95.3,80.6 96.8,78.6 97.3,77.7 99.3,83.7 102.3,84.4 103.2,92.2 105.7,87.5 107.0,88.8 107.8,92.0 109.7,94.8 113.7,98.9 115.1,104.0 118.2,105.7 121.5,100.0 122.6,101.1 123.4,100.0 124.2,97.1 126.0,94.3 128.0,85.2 129.9,88.5 134.5,90.1 135.8,88.5 137.9,87.9 139.6,84.5 140.8,87.7 142.8,84.4 144.8,85.1 145.9,80.8 147.4,80.7 148.2,76.9 151.2,72.8 156.0,61.4 158.4,52.1 161.6,58.6 162.0,57.8 165.5,58.7 168.1,66.9 170.7,74.8 172.9,74.7 175.7,78.7 176.4,82.6 177.6,78.6 180.7,82.2 184.5,78.3 187.5,85.0 188.9,89.6 193.5,85.6 196.2,78.2 197.2,68.2 200.2,67.8 202.9,62.7 204.9,67.3 209.0,66.7 210.9,71.3 213.7,71.0 216.9,85.0 218.9,89.6 222.0,89.7 225.1,85.0 225.9,89.7 227.1,84.8 229.1,85.1 231.6,80.3 233.2,70.7 233.9,74.6 235.6,80.2 235.7,74.5 236.7,74.3 239.3,84.5 240.0,87.5 243.6,93.8 247.6,90.8 248.2,94.0 250.6,102.0 251.2,100.0 252.0,97.1 254.8,95.0 255.6,78.9 259.3,77.5 260.7,94.1 263.7,94.3 266.4,104.3 268.4,104.7 268.8,108.7 270.1,109.0 272.6,109.5 276.2,110.7 279.0,107.9 281.9,100.3 283.1,103.1 284.8,104.7 287.0,109.6 290.6,116.2 295.2,118.8 298.8,117.9 300.1,118.2 300.7,116.4 305.0,120.5 308.6,121.8 310.6,121.8 311.6,120.9 313.5,121.7 314.8,121.9 318.0,122.0" fill="none" stroke="#C11010" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="219.8" y1="6" x2="219.8" y2="124" stroke="#C11010" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.7"/>
+  <circle cx="103.2" cy="92.2" r="4.5" fill="#FFFFFF" stroke="#C11010" stroke-width="2"/><circle cx="219.8" cy="97.4" r="10" fill="rgba(193,16,16,0.14)"/><circle cx="219.8" cy="97.4" r="5.5" fill="#C11010" stroke="#FFFFFF" stroke-width="2"/><circle cx="247.9" cy="99.0" r="4.5" fill="#FFFFFF" stroke="#C11010" stroke-width="2"/>
+</svg></div>
+    <div style="display:flex;justify-content:space-between;font-size:11px;line-height:14px;color:#616975;padding:0 2px;margin-top:2px;" class="tnum"><span>0分</span><span>12分</span><span>24分</span><span>36分</span><span>48分</span></div>
+    <div style="height:30px;display:flex;align-items:center;position:relative;margin-top:2px;">
+      <div style="position:absolute;left:0;right:0;height:6px;border-radius:3px;background:rgba(118,118,128,0.16);"></div>
+      <div style="position:absolute;left:0;height:6px;border-radius:3px;background:#C11010;width:68.5%;"></div>
+      <div style="position:absolute;left:68.5%;transform:translateX(-50%);width:32px;height:22px;border-radius:11px;background:#fff;border:1px solid #D5DCE6;box-shadow:0 2px 5px rgba(16,24,32,0.14);"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;height:26px;">
+      <span style="font-size:12px;color:#5A6069;" class="tnum">第 3 节 · 03:06</span>
+      <span style="font-size:11px;color:#616975;">已定位转折点</span>
+      <span style="font-size:12px;font-weight:600;color:#C11010;">跳至终场</span>
+    </div>
+    <div style="display:flex;gap:6px;margin-top:4px;"><div style="flex:1;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:12px;background:rgba(118,118,128,0.09);color:#10141F;font-weight:500;">Q1</div><div style="flex:1;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:12px;background:rgba(118,118,128,0.09);color:#10141F;font-weight:500;">Q2</div><div style="flex:1;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:12px;background:#F9FAFD;color:#C11010;font-weight:600;border:1px solid #C4D0E2;">Q3</div><div style="flex:1.7;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:12px;background:rgba(118,118,128,0.09);color:#10141F;font-weight:500;">Q4 决胜时刻</div></div>
+    <div class="hair" style="margin:10px 0 8px;"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <span style="font-size:12px;font-weight:600;color:#5A6069;">转折点</span>
+      <span style="font-size:11px;color:#616975;">点击胶囊或圆点跳转</span>
+    </div>
+    <div style="display:flex;gap:6px;margin-top:6px;"><div style="flex:1;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:12px;white-space:nowrap;background:rgba(118,118,128,0.09);color:#10141F;font-weight:500;">Q2 · 11-0</div><div style="flex:1;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:12px;white-space:nowrap;background:#F9FAFD;color:#C11010;font-weight:600;border:1px solid #C4D0E2;box-shadow:0 1px 3px rgba(16,24,32,0.08);">Q3 · 9-0</div><div style="flex:1;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:12px;white-space:nowrap;background:rgba(118,118,128,0.09);color:#10141F;font-weight:500;">Q3末 · 8-0</div></div>
+    <div class="inner" style="border-radius:14px;padding:9px 12px;margin-top:10px;">
+      <div style="font-size:13px;line-height:20px;font-weight:600;color:#C11010;" class="tnum">客 94 - 88 主 · 爵士胜 22%</div>
+      <div style="font-size:11px;line-height:16px;color:#616975;margin-top:2px;">对应比赛时钟 03:06 · 凯尔特人 9-0 攻势结束</div>
+    </div>
+  </div>
+  <div style="margin:8px 4px 0;font-size:12px;line-height:17px;color:#616975;">圆点与胶囊对应得分潮转折点，点击回放当时胜率；比分牌保持实时比分。</div>
+</div>
+<div class="bottom-scrim"></div><div class="home-bar"></div></div></body></html>

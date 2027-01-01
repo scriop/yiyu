@@ -2,7 +2,11 @@ package com.yiyu.app.ui.screens
 
 import android.graphics.Bitmap
 import android.graphics.Paint
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -57,6 +61,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.nativeCanvas
@@ -112,6 +118,7 @@ import com.yiyu.app.ui.liquidglass.LargeSegmentedControl
 import com.yiyu.app.ui.liquidglass.LiquidLineHeightStyle
 import com.yiyu.app.ui.liquidglass.LiquidTheme
 import com.yiyu.app.ui.liquidglass.LocalContentBackdrop
+import com.yiyu.app.ui.liquidglass.LocalMotionReduced
 import com.yiyu.app.ui.liquidglass.TopBarIconButton
 import com.yiyu.app.ui.liquidglass.glassCard
 import com.yiyu.app.ui.components.pressScaleFeedback
@@ -593,7 +600,7 @@ fun PlayerDetailScreen(
                         }
                     }
                     1 -> {
-                        LaunchedEffect(Unit) { vm.ensureDataTabLoaded() }
+                        LaunchedEffect(vm.detail != null) { if (vm.detail != null) vm.ensureDataTabLoaded() }
                         LazyColumn(
                             state = daListState,
                             modifier = Modifier.fillMaxSize(),
@@ -939,6 +946,22 @@ private fun SeasonAveragesCard(vm: PlayerDetailViewModel, d: NbaPlayerDetail, on
     val isCareer = vm.selectedSeasonYear == PlayerDetailViewModel.CAREER_YEAR
     val av = vm.displayedAverages ?: NbaPlayerSeasonAverages()
     var menuOpen by remember { mutableStateOf(false) }
+    var popupMounted by remember { mutableStateOf(false) }
+    val menuProgress = remember { Animatable(0f) }
+    val dropdownReduceMotion = LocalMotionReduced.current
+
+    LaunchedEffect(popupMounted, menuOpen, dropdownReduceMotion) {
+        if (!popupMounted) return@LaunchedEffect
+        if (menuOpen) {
+            if (dropdownReduceMotion) menuProgress.snapTo(1f)
+            else menuProgress.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
+        } else {
+            if (dropdownReduceMotion) menuProgress.snapTo(0f)
+            else menuProgress.animateTo(0f, tween(160, easing = FastOutLinearInEasing))
+            menuProgress.snapTo(0f)
+            popupMounted = false
+        }
+    }
 
     Column(modifier = Modifier.fillMaxWidth().glassCard(26.dp).padding(16.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -946,7 +969,12 @@ private fun SeasonAveragesCard(vm: PlayerDetailViewModel, d: NbaPlayerDetail, on
             Box(
                 modifier = Modifier
                     .heightIn(min = 44.dp)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) { menuOpen = !menuOpen },
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button) {
+                        if (menuOpen) menuOpen = false else {
+                            popupMounted = true
+                            menuOpen = true
+                        }
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
@@ -967,12 +995,13 @@ private fun SeasonAveragesCard(vm: PlayerDetailViewModel, d: NbaPlayerDetail, on
                         BasicText(
                             text = "▾",
                             style = TextStyle(color = colors.text2, fontSize = 11.sp, fontWeight = FontWeight.Normal, lineHeight = 14.sp, letterSpacing = 0.sp, lineHeightStyle = LiquidLineHeightStyle),
+                            modifier = Modifier.graphicsLayer { rotationZ = -180f * menuProgress.value },
                             maxLines = 1,
                             softWrap = false,
                         )
                     }
                 }
-                if (menuOpen) {
+                if (popupMounted) {
                     val years = vm.currentAvgMap.keys.sortedDescending()
                     Popup(
                         alignment = Alignment.TopEnd,
@@ -983,6 +1012,14 @@ private fun SeasonAveragesCard(vm: PlayerDetailViewModel, d: NbaPlayerDetail, on
                         Column(
                             modifier = Modifier
                                 .width(124.dp)
+                                .graphicsLayer {
+                                    val p = menuProgress.value
+                                    alpha = p
+                                    scaleX = 0.88f + 0.12f * p
+                                    scaleY = 0.78f + 0.22f * p
+                                    translationY = (1f - p) * (-8.dp.toPx())
+                                    transformOrigin = TransformOrigin(1f, 0f)
+                                }
                                 .shadow(10.dp, RoundedCornerShape(32.dp))
                                 .clip(RoundedCornerShape(32.dp))
                                 .background(colors.l1Bg.copy(alpha = 1f))
@@ -1645,8 +1682,15 @@ private fun CareerTableCard(career: List<NbaPlayerCareerSeason>, motionReduced: 
         arrayOf("罚球", "48"),
     )
     val rightTotalW = 400.dp
+    val reduceMotion = LocalMotionReduced.current
 
-    Column(modifier = Modifier.fillMaxWidth().glassCard(20.dp).padding(vertical = 10.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(animationSpec = if (reduceMotion) snap() else tween(220, easing = FastOutSlowInEasing))
+            .glassCard(20.dp)
+            .padding(vertical = 10.dp),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,

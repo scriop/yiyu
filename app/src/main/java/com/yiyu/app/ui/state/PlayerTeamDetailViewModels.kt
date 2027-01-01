@@ -355,6 +355,10 @@ class PlayerDetailViewModel(
         loadDataGames(force = true)
     }
 
+    fun retryDataStats() {
+        loadDataSeasonStats(force = true)
+    }
+
     private fun rebuildDataStatsFromRaw(raw: String?) {
         val reg = dataStageType == REG_TYPE
         dataBasic = raw?.let { runCatching { PlayerTeamExtraLogic.parseHupuSeasonStageQuotas(it, reg, false) }.getOrDefault(emptyList()) } ?: emptyList()
@@ -362,6 +366,11 @@ class PlayerDetailViewModel(
     }
 
     private fun loadDataSeasonStats(force: Boolean) {
+        val p = detail?.profile
+        if (p == null || (p.nameEn.isBlank() && p.teamNameCn.isBlank())) {
+            dataLoading = (detail == null && loading)
+            return
+        }
         val y = dataYear
         if (!force && dataStatsYearLoaded == y && dataStatsRawJson != null) {
             rebuildDataStatsFromRaw(dataStatsRawJson)
@@ -371,7 +380,6 @@ class PlayerDetailViewModel(
         dataLoading = true
         viewModelScope.launch {
             try {
-                val p = detail?.profile
                 val raw = runCatching {
                     repo.loadHupuPlayerSeasonStats(athleteId, p?.nameEn.orEmpty(), p?.teamNameCn.orEmpty(), y, force)
                 }.getOrNull()

@@ -264,7 +264,7 @@ fun TeamNewsTab(
 }
 
 @Composable
-private fun TeamNewsCard(
+internal fun TeamNewsCard(
     item: FeedItem,
     teamShort: String,
     logoUrl: String?,

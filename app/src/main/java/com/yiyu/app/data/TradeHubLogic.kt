@@ -130,7 +130,7 @@ object TradeHubLogic {
         val seg = en.trim().replace(POS_PREFIX_RE, "").trim()
         if (seg.isBlank()) return ""
         val low = seg.lowercase(Locale.ROOT).replace('-', ' ').replace(Regex("""\s+"""), " ").trim()
-        val noArt = low.replace(LEAD_ARTICLE_RE, "").trim()
+        val noArt = low.replace(LEAD_ARTICLE_RE, "").replace(Regex("""\bdraft\s+(?=pick)"""), "").trim()
         when {
             "draft consideration" in noArt -> return "选秀权补偿"
             "second round pick swap" in noArt -> return "次轮签互换权"
@@ -163,6 +163,7 @@ object TradeHubLogic {
             .replace(Regex("""\b1st\b"""), "first")
             .replace(Regex("""\b2nd\b"""), "second")
             .replace("rounder", "round pick")
+            .replace(Regex("""\bdraft\s+(?=pick)"""), "")
             .replace(Regex("""\s+"""), " ")
             .trim()
         val kind = when {
